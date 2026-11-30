@@ -8,6 +8,9 @@ on:
   push:
     tags: ['v*']
 
+permissions:
+  contents: write   # lets the job attach the .ipa to a GitHub Release
+
 jobs:
   build:
     runs-on: macos-latest
@@ -67,3 +70,11 @@ jobs:
           name: RideLink-unsigned-ipa
           path: RideLink-unsigned.ipa
           retention-days: 14
+
+      - name: Publish as a GitHub Release (easy download)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "ios-build-${{ github.run_number }}" RideLink-unsigned.ipa \
+            --title "RideLink iOS build ${{ github.run_number }} (unsigned)" \
+            --notes "Unsigned .ipa. Sign and install with Sideloadly/AltStore using a free Apple ID. See docs/IOS.md. Not affiliated with KTM."
