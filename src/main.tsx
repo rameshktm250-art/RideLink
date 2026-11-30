@@ -4,9 +4,10 @@ import { HashRouter } from 'react-router-dom';
 import './index.css';
 import App from './App';
 import { AuthProvider } from './lib/auth/AuthContext';
-import { useSettings } from './state/settings';
+import { useSettings, applyAccent } from './state/settings';
 
 document.documentElement.classList.toggle('dark', useSettings.getState().theme === 'dark');
+applyAccent(useSettings.getState().accent);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

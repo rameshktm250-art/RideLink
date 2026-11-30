@@ -14,9 +14,15 @@ export function BottomNav() {
       <ul className="mx-auto flex max-w-xl">
         {tabs.map((t) => (
           <li key={t.to} className="flex-1">
-            <NavLink to={t.to} end={t.to === '/'} className={({ isActive }) => `flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold tracking-wide ${isActive ? 'text-accent' : 'text-muted'}`}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={t.d} /></svg>
-              {t.label.toUpperCase()}
+            <NavLink to={t.to} end={t.to === '/'} className={({ isActive }) => `press flex flex-col items-center gap-1 py-2 text-[11px] font-semibold tracking-wide ${isActive ? 'text-accent' : 'text-muted'}`}>
+              {({ isActive }) => (
+                <>
+                  <span className={`grid h-8 w-14 place-items-center rounded-full transition-all duration-300 ${isActive ? 'bg-accent/15 scale-100' : 'scale-90'}`}>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={t.d} /></svg>
+                  </span>
+                  {t.label.toUpperCase()}
+                </>
+              )}
             </NavLink>
           </li>
         ))}

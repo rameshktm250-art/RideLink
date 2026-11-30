@@ -1,7 +1,8 @@
 import type { LatLng } from '../geo';
 import { cumulativeDistances, decodePolyline } from '../geo';
-import type { Maneuver, Route, RouteStep } from '../nav/types';
+import type { Maneuver, Route, RouteStep, TrafficSpan } from '../nav/types';
 import { MAPS_KEY } from './loader';
+import { bikeIssue, mainRoads } from './bikeRules';
 
 export interface RouteRequest {
   origin: LatLng;
@@ -14,6 +15,10 @@ export interface RouteRequest {
   /** try the two-wheeler travel mode first (only offered by Google in some countries) */
   preferTwoWheeler?: boolean;
   alternatives?: boolean;
+  /** live-traffic ETA + coloured traffic on the line (Google bills this as a higher SKU; still inside the free cap for one rider) */
+  trafficAware?: boolean;
+  /** drop routes that use roads motorcycles may not use (Sri Lankan expressways). Default true. */
+  bikeLegalOnly?: boolean;
   language?: string;
   units?: 'METRIC' | 'IMPERIAL';
 }
@@ -24,6 +29,7 @@ const FIELD_MASK = [
   'routes.polyline.encodedPolyline',
   'routes.legs.steps.distanceMeters', 'routes.legs.steps.staticDuration',
   'routes.legs.steps.navigationInstruction',
+  'routes.routeLabels', 'routes.travelAdvisory.speedReadingIntervals',
 ].join(',');
 
 const ll = (p: LatLng) => ({ location: { latLng: { latitude: p.lat, longitude: p.lng } } });
@@ -62,15 +68,22 @@ export function parseRoutesResponse(json: any, mode: Route['travelMode']): Route
       }
     }
     if (steps.length) steps[steps.length - 1].endAlongM = geomTotal; // absorb rounding
-    return {
+    const traffic: TrafficSpan[] = (r.travelAdvisory?.speedReadingIntervals ?? []).map((x: any) => ({
+      start: x.startPolylinePointIndex ?? 0, end: x.endPolylinePointIndex ?? 0, speed: x.speed ?? 'NORMAL',
+    }));
+    const base = {
       id: `${Date.now()}-${ri}`,
       summary: r.description || (ri === 0 ? 'Best route' : `Alternative ${ri}`),
       distanceM: geomTotal,
       durationS: secs(r.staticDuration) || secs(r.duration),
-      trafficDurationS: mode === 'DRIVE' && r.duration ? secs(r.duration) : undefined,
+      // duration = with live traffic (when requested), staticDuration = without traffic
+      trafficDurationS: r.duration ? secs(r.duration) : undefined,
       path, steps, cum, travelMode: mode,
       warnings: r.warnings ?? [],
+      labels: r.routeLabels ?? [],
+      traffic: traffic.length ? traffic : undefined,
     } satisfies Route;
+    return { ...base, roads: mainRoads(base), bikeIssue: bikeIssue(base) } satisfies Route;
   });
 }
 
@@ -87,8 +100,11 @@ async function call(req: RouteRequest, mode: 'TWO_WHEELER' | 'DRIVE'): Promise<R
   };
   if (req.via?.length) body.intermediates = req.via.map((p) => ({ ...ll(p), via: false }));
   else if (req.alternatives !== false) body.computeAlternativeRoutes = true;
-  // Traffic-aware routing is a DRIVE-only option; TWO_WHEELER must not set it.
-  if (mode === 'DRIVE') body.routingPreference = 'TRAFFIC_AWARE';
+  // Google allows routingPreference for DRIVE and TWO_WHEELER.
+  if (req.trafficAware !== false) {
+    body.routingPreference = 'TRAFFIC_AWARE';
+    body.extraComputations = ['TRAFFIC_ON_POLYLINE'];
+  }
 
   const res = await fetch(ENDPOINT, {
     method: 'POST',
@@ -107,10 +123,31 @@ async function call(req: RouteRequest, mode: 'TWO_WHEELER' | 'DRIVE'): Promise<R
   return routes;
 }
 
-/** Google Routes API (v2). Tries TWO_WHEELER where requested, falls back to DRIVE if unsupported for the area. */
-export async function computeRoutes(req: RouteRequest): Promise<Route[]> {
+async function raw(req: RouteRequest): Promise<Route[]> {
   if (req.preferTwoWheeler) {
     try { return await call(req, 'TWO_WHEELER'); } catch { /* not available here → car routing */ }
   }
   return call(req, 'DRIVE');
+}
+
+export class NoBikeRouteError extends Error {
+  constructor(public routes: Route[]) { super('Google only found routes that use an expressway. Motorcycles are not allowed there. Try adding a stop on a normal road, or a nearby destination.'); }
+}
+
+/**
+ * Google Routes API (v2). Two-wheeler mode first (supported in Sri Lanka), car mode as fallback.
+ * Motorcycle-illegal routes are removed; if nothing legal is left we retry once with every avoidance on,
+ * and only then give up with NoBikeRouteError (never silently hand an expressway route to the dashboard).
+ */
+export async function computeRoutes(req: RouteRequest): Promise<Route[]> {
+  const legalOnly = req.bikeLegalOnly !== false;
+  let routes = await raw(req);
+  if (!legalOnly) return routes;
+  let ok = routes.filter((r) => !r.bikeIssue);
+  if (!ok.length) {
+    routes = await raw({ ...req, avoidHighways: true, avoidTolls: true });
+    ok = routes.filter((r) => !r.bikeIssue);
+  }
+  if (!ok.length) throw new NoBikeRouteError(routes);
+  return ok;
 }

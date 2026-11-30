@@ -32,7 +32,17 @@ export interface Route {
   warnings: string[];
   /** cumulative metres along path[i] */
   cum: number[];
+  /** Google route labels, e.g. DEFAULT_ROUTE, DEFAULT_ROUTE_ALTERNATE, FUEL_EFFICIENT */
+  labels?: string[];
+  /** traffic speed per polyline span (indices into path), when live traffic was requested */
+  traffic?: TrafficSpan[];
+  /** main roads, in order, for a "via …" summary */
+  roads?: string[];
+  /** set when the route uses a road motorcycles may not use (e.g. a Sri Lankan expressway) */
+  bikeIssue?: string;
 }
+
+export interface TrafficSpan { start: number; end: number; speed: 'NORMAL' | 'SLOW' | 'TRAFFIC_JAM' }
 
 export interface Place {
   id: string;

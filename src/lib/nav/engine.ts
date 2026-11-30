@@ -81,8 +81,8 @@ export class NavEngine {
       nextRoad: route.steps[1]?.roadName ?? '',
       distanceToTurnM: first?.endAlongM ?? route.distanceM,
       remainingDistanceM: route.distanceM,
-      remainingDurationS: route.durationS,
-      etaMs: nowMs + route.durationS * 1000,
+      remainingDurationS: route.trafficDurationS ?? route.durationS,
+      etaMs: nowMs + (route.trafficDurationS ?? route.durationS) * 1000,
     };
     this.emit(announce ? { type: 'announce', text: first ? `Starting navigation. ${first.instruction}` : 'Starting navigation' } : undefined);
   }
@@ -137,7 +137,7 @@ export class NavEngine {
     const upcoming = route.steps[idx + 1];
     const distanceToTurn = Math.max(0, step.endAlongM - along);
     const remaining = Math.max(0, total - along);
-    const avgSpeed = route.distanceM / Math.max(1, route.durationS);
+    const avgSpeed = route.distanceM / Math.max(1, route.trafficDurationS ?? route.durationS);
     const remainingS = remaining / avgSpeed;
 
     this.snap = {

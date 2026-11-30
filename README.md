@@ -4,6 +4,16 @@ Independent project; **not affiliated with KTM**. Free for riders: no ads, subsc
 
 **Read first:** [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md). Short version: a plain browser cannot reliably put Google Maps on a Gen 3 TFT (encrypted dash link; no iOS Web Bluetooth; no background execution). So RideLink also ships as a **free iPhone app** (Capacitor shell, built on GitHub's free Macs, signed with your free Apple ID — [`docs/IOS.md`](docs/IOS.md)), and includes an **experimental, unverified** dashboard link ported from an MIT project ([`docs/BCCU_PORT.md`](docs/BCCU_PORT.md)).
 
+## What's new (v2)
+- **Motorcycle routes for Sri Lanka**: Google two-wheeler mode, live-traffic ETA, coloured traffic on the line, Fastest/Shortest badges, turn list per route.
+- **Expressways blocked**: motorcycles may not use Sri Lankan E-roads. Avoid-highways and avoid-tolls are on, and every route is re-checked; any route that touches an expressway is never shown or sent to the dashboard (`src/lib/maps/bikeRules.ts`).
+- **Fast location**: instant Wi-Fi/mobile fix, upgraded to GPS; accuracy shown on screen.
+- **New home screen**: Where-to search, quick tiles (fuel, workshop, food, hospital, police, ATM), park-here / find-my-bike, share location, SOS (1990 ambulance, 119 police), expandable animated bottom sheet.
+- **Garage**: number plate (Sri Lankan format), up to 12 photos per bike (stored on the phone), colour, tank size and range.
+- **Google Maps key can be pasted in Settings**, no rebuild needed.
+
+Google bills live-traffic routing at a higher SKU than basic routing, but one rider stays well inside the free monthly cap. Google requires a billing account to issue a key.
+
 ## What works today
 - Google Maps (JS API), search (Places New), routing (Routes API v2, two-wheeler where offered, alternatives, traffic, avoid options, multi-stop)
 - Turn-by-turn engine: snapping, next-turn distance, ETA/remaining, voice, off-route → reroute, arrival, GPS-gap recovery, wake lock

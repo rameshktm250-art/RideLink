@@ -19,6 +19,11 @@ interface Props {
   onMapClick?: (p: LatLng) => void;
   onPinClick?: (p: Place) => void;
   recenterSignal?: number;
+  accuracy?: number | null;
+  traffic?: boolean;
+  mapType?: 'roadmap' | 'hybrid';
+  /** px hidden by the bottom sheet, so fitted routes stay visible */
+  bottomInset?: number;
 }
 
 const dot = (color: string, size = 18) => {
@@ -33,7 +38,7 @@ export function MapView(p: Props) {
   return <GoogleMapView {...p} dark={theme === 'dark'} />;
 }
 
-function GoogleMapView({ routes, selected, onSelectRoute, position, heading, destination, via, pins = [], following, onMapClick, onPinClick, recenterSignal, dark }: Props & { dark: boolean }) {
+function GoogleMapView({ routes, selected, onSelectRoute, position, heading, destination, via, pins = [], following, onMapClick, onPinClick, recenterSignal, dark, accuracy, traffic, mapType = 'roadmap', bottomInset = 360 }: Props & { dark: boolean }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<google.maps.Map | null>(null);
   const lines = useRef<google.maps.Polyline[]>([]);
@@ -41,7 +46,10 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
   const pinMarkers = useRef<google.maps.marker.AdvancedMarkerElement[]>([]);
   const rider = useRef<google.maps.marker.AdvancedMarkerElement | null>(null);
   const riderArrow = useRef<HTMLDivElement | null>(null);
+  const accCircle = useRef<google.maps.Circle | null>(null);
+  const trafficLayer = useRef<google.maps.TrafficLayer | null>(null);
   const [ready, setReady] = useState(false);
+  const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff6a00';
   const [err, setErr] = useState<string | null>(null);
   const clickRef = useRef(onMapClick);
   clickRef.current = onMapClick;
@@ -68,25 +76,39 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
   }, []);
 
   useEffect(() => { map.current?.setOptions({ colorScheme: dark ? google.maps.ColorScheme.DARK : google.maps.ColorScheme.LIGHT }); }, [dark, ready]);
+  useEffect(() => { if (ready) map.current?.setMapTypeId(mapType === 'hybrid' ? 'hybrid' : 'roadmap'); }, [mapType, ready]);
+  useEffect(() => {
+    if (!ready || !map.current) return;
+    if (traffic && !trafficLayer.current) trafficLayer.current = new google.maps.TrafficLayer();
+    trafficLayer.current?.setMap(traffic ? map.current : null);
+  }, [traffic, ready]);
 
   // routes
   useEffect(() => {
     if (!ready || !map.current) return;
     lines.current.forEach((l) => l.setMap(null));
-    lines.current = routes.map((r, i) => {
-      const line = new google.maps.Polyline({
-        path: r.path, map: map.current!, zIndex: i === selected ? 10 : 1,
-        strokeColor: i === selected ? '#ff6a00' : '#8a8f9a', strokeOpacity: i === selected ? 0.95 : 0.7, strokeWeight: i === selected ? 8 : 6,
-      });
+    const acc = accent();
+    lines.current = routes.flatMap((r, i) => {
+      const sel = i === selected;
+      const casing = new google.maps.Polyline({ path: r.path, map: map.current!, zIndex: sel ? 9 : 0, strokeColor: sel ? '#000' : '#3f3f46', strokeOpacity: sel ? 0.55 : 0.5, strokeWeight: sel ? 12 : 9 });
+      const line = new google.maps.Polyline({ path: r.path, map: map.current!, zIndex: sel ? 10 : 1, strokeColor: sel ? acc : '#9aa0aa', strokeOpacity: sel ? 1 : 0.85, strokeWeight: sel ? 8 : 6 });
       line.addListener('click', () => onSelectRoute?.(i));
-      return line;
+      casing.addListener('click', () => onSelectRoute?.(i));
+      const out = [casing, line];
+      if (sel && r.traffic) {
+        for (const t of r.traffic) {
+          if (t.speed === 'NORMAL') continue;
+          out.push(new google.maps.Polyline({ path: r.path.slice(t.start, t.end + 1), map: map.current!, zIndex: 11, strokeColor: t.speed === 'TRAFFIC_JAM' ? '#ef4444' : '#f59e0b', strokeOpacity: 1, strokeWeight: 8 }));
+        }
+      }
+      return out;
     });
     if (!following && routes[selected]) {
       const b = new google.maps.LatLngBounds();
       routes[selected].path.forEach((pt) => b.extend(pt));
-      map.current.fitBounds(b, { top: 120, bottom: 360, left: 40, right: 40 });
+      map.current.fitBounds(b, { top: 140, bottom: Math.round(bottomInset) + 20, left: 40, right: 70 });
     }
-  }, [routes, selected, ready, following, onSelectRoute]);
+  }, [routes, selected, ready, following, onSelectRoute]); // eslint-disable-line
 
   // destination + via markers
   useEffect(() => {
@@ -125,9 +147,13 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
       rider.current = new google.maps.marker.AdvancedMarkerElement({ map: map.current, position, content: wrap, zIndex: 100 });
     }
     rider.current.position = position;
+    if (accuracy != null && accuracy > 8 && !following) {
+      if (!accCircle.current) accCircle.current = new google.maps.Circle({ map: map.current, strokeOpacity: 0.4, strokeWeight: 1, strokeColor: accent(), fillColor: accent(), fillOpacity: 0.12, clickable: false });
+      accCircle.current.setCenter(position); accCircle.current.setRadius(accuracy); accCircle.current.setMap(map.current);
+    } else accCircle.current?.setMap(null);
     if (riderArrow.current && heading != null) riderArrow.current.style.transform = `rotate(${heading}deg)`;
     if (following) map.current.moveCamera({ center: position, zoom: 17, heading: heading ?? 0, tilt: 45 });
-  }, [position, heading, following, ready]);
+  }, [position, heading, following, ready, accuracy]); // eslint-disable-line
 
   useEffect(() => {
     if (!recenterSignal || !map.current || !position) return;

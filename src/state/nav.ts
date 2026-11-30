@@ -5,7 +5,9 @@ import { NavEngine, type Fix } from '../lib/nav/engine';
 import { RouteSimulator } from '../lib/nav/simulator';
 import { demoLoop, routeFromWaypoints } from '../lib/nav/synthetic';
 import { EMPTY_SNAPSHOT, type NavSnapshot, type Place, type Route } from '../lib/nav/types';
-import { computeRoutes } from '../lib/maps/routes';
+import { computeRoutes, NoBikeRouteError } from '../lib/maps/routes';
+import { nearby } from '../lib/maps/places';
+import { formatClock, formatDuration } from '../lib/format';
 import { hasMapsKey } from '../lib/maps/loader';
 import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
 import { speak } from '../lib/nav/voice';
@@ -18,6 +20,10 @@ import type { Trip } from '../lib/data/types';
 
 interface NavStore {
   position: LatLng | null;
+  /** metres (68% radius) of the last fix */
+  accuracy: number | null;
+  /** coarse = Wi-Fi/cell-tower quick fix, precise = satellite-quality fix */
+  fixQuality: 'none' | 'coarse' | 'precise';
   gpsError: string | null;
   destination: Place | null;
   via: Place[];
@@ -46,6 +52,12 @@ interface NavStore {
   clear(): void;
   addVia(p: Place): Promise<void>;
   removeVia(i: number): Promise<void>;
+  /** one-shot fast fix (Wi-Fi/cell first), used by the locate button */
+  locateNow(): Promise<void>;
+  /** add the nearest fuel station as a stop and re-plan */
+  addFuelStop(): Promise<string>;
+  /** text for sharing the trip/ETA */
+  shareText(): string;
 }
 
 const engine = new NavEngine();
@@ -57,6 +69,14 @@ let lastSpeedAlert = 0;
 let rerouting = false;
 
 const origin = (s: { position: LatLng | null }) => s.position ?? DEFAULT_CENTRE;
+const routeOpts = () => {
+  const st = useSettings.getState();
+  return {
+    preferTwoWheeler: st.preferTwoWheeler, avoidHighways: st.avoidHighways, avoidTolls: st.avoidTolls, avoidFerries: st.avoidFerries,
+    trafficAware: st.trafficAware, bikeLegalOnly: st.bikeLegalOnly, units: (st.units === 'metric' ? 'METRIC' : 'IMPERIAL') as 'METRIC' | 'IMPERIAL',
+  };
+};
+const quality = (acc: number | null | undefined): 'coarse' | 'precise' => (acc != null && acc <= 25 ? 'precise' : 'coarse');
 
 /** Offline stand-in used only when no Google key exists. Two plausible dog-leg routes, clearly labelled synthetic. */
 function syntheticRoutes(from: LatLng, to: LatLng): Route[] {
@@ -98,7 +118,7 @@ export const useNav = create<NavStore>((set, get) => {
         const d = get().destination!;
         let r: Route;
         if (hasMapsKey) {
-          const rs = await computeRoutes({ origin: ev.from, destination: d.location, alternatives: false, preferTwoWheeler: st.preferTwoWheeler, avoidHighways: st.avoidHighways, avoidTolls: st.avoidTolls, avoidFerries: st.avoidFerries });
+          const rs = await computeRoutes({ ...routeOpts(), origin: ev.from, destination: d.location, via: get().via.map((v) => v.location), alternatives: false });
           r = rs[0];
         } else r = syntheticRoutes(ev.from, d.location)[0];
         set({ routes: [r], selected: 0, error: null });
@@ -120,12 +140,12 @@ export const useNav = create<NavStore>((set, get) => {
   });
 
   const onFix = (fix: Fix) => {
-    set({ position: fix.pos });
+    set({ position: fix.pos, accuracy: fix.accuracy ?? null, fixQuality: quality(fix.accuracy) });
     if (get().mode === 'navigating') engine.update(fix);
   };
 
   return {
-    position: null, gpsError: null, destination: null, via: [], routes: [], selected: 0,
+    position: null, accuracy: null, fixQuality: 'none', gpsError: null, destination: null, via: [], routes: [], selected: 0,
     loading: false, error: null, mode: 'idle', simulating: false, simSpeed: 40,
     snapshot: EMPTY_SNAPSHOT, startedAt: 0, maxSpeed: 0, pendingTrip: null,
     ackTrip: () => set({ pendingTrip: null }),
@@ -133,6 +153,9 @@ export const useNav = create<NavStore>((set, get) => {
     watchLocation() {
       if (!('geolocation' in navigator)) { set({ gpsError: 'Geolocation is not available in this browser.' }); return () => {}; }
       if (geoWatch != null) return () => {};
+      // 1) instant approximate fix from Wi-Fi / mobile network (fast, works indoors)
+      if (!get().position) get().locateNow();
+      // 2) continuous precise fixes (GPS + Wi-Fi fused by the phone)
       geoWatch = navigator.geolocation.watchPosition(
         (p) => {
           set({ gpsError: null });
@@ -147,19 +170,14 @@ export const useNav = create<NavStore>((set, get) => {
 
     async plan(to, via = []) {
       set({ destination: to, via, loading: true, error: null, routes: [], selected: 0, mode: 'preview' });
-      const st = useSettings.getState();
       const from = origin(get());
       try {
         const routes = hasMapsKey
-          ? await computeRoutes({
-              origin: from, destination: to.location, via: via.map((v) => v.location),
-              preferTwoWheeler: st.preferTwoWheeler, avoidHighways: st.avoidHighways, avoidTolls: st.avoidTolls, avoidFerries: st.avoidFerries,
-              units: st.units === 'metric' ? 'METRIC' : 'IMPERIAL',
-            })
+          ? await computeRoutes({ ...routeOpts(), origin: from, destination: to.location, via: via.map((v) => v.location) })
           : syntheticRoutes(from, to.location);
         set({ routes, loading: false });
       } catch (e: any) {
-        set({ loading: false, error: e.message ?? 'Could not calculate a route' });
+        set({ loading: false, error: e instanceof NoBikeRouteError ? e.message : (e.message ?? 'Could not calculate a route') });
       }
     },
 
@@ -221,5 +239,55 @@ export const useNav = create<NavStore>((set, get) => {
 
     async addVia(p) { const d = get().destination; if (d) await get().plan(d, [...get().via, p]); },
     async removeVia(i) { const d = get().destination; if (d) await get().plan(d, get().via.filter((_, k) => k !== i)); },
+
+    locateNow() {
+      return new Promise<void>((resolve) => {
+        if (!('geolocation' in navigator)) return resolve();
+        navigator.geolocation.getCurrentPosition(
+          (p) => {
+            if (!get().simulating && !nativeWatcherActive()) {
+              const acc = p.coords.accuracy;
+              // never replace a precise fix with a worse quick one
+              if (!(get().fixQuality === 'precise' && quality(acc) === 'coarse')) set({ position: { lat: p.coords.latitude, lng: p.coords.longitude }, accuracy: acc, fixQuality: quality(acc), gpsError: null });
+            }
+            resolve();
+          },
+          () => resolve(),
+          { enableHighAccuracy: false, maximumAge: 5 * 60_000, timeout: 6000 },
+        );
+      });
+    },
+
+    async addFuelStop() {
+      const s = get();
+      const at = s.position ?? origin(s);
+      const list = await nearby('fuel', at);
+      if (!list.length) return 'No fuel stations found nearby.';
+      const best = list.sort((a, b) => haversine(at, a.location) - haversine(at, b.location))[0];
+      if (s.mode === 'navigating') {
+        const d = s.destination!;
+        set({ via: [best, ...s.via] });
+        const rs = hasMapsKey ? await computeRoutes({ ...routeOpts(), origin: at, destination: d.location, via: [best, ...s.via].map((v) => v.location), alternatives: false }) : syntheticRoutes(at, best.location);
+        set({ routes: [rs[0]], selected: 0 });
+        engine.replaceRoute(rs[0]);
+        sim?.setRoute(rs[0], null);
+        speak(`Adding fuel stop, ${best.name}`);
+      } else if (s.destination) await get().addVia(best);
+      else await get().plan(best);
+      return `Fuel stop: ${best.name}`;
+    },
+
+    shareText() {
+      const s = get(); const snap = s.snapshot; const p = s.position;
+      const here = p ? `https://maps.google.com/?q=${p.lat.toFixed(6)},${p.lng.toFixed(6)}` : '';
+      if (s.mode === 'navigating' && s.destination) {
+        return `I'm riding to ${s.destination.name}. ETA ${formatClock(new Date(snap.etaMs))} (${formatDuration(snap.remainingDurationS)} left). I'm here: ${here}`;
+      }
+      if (s.destination && s.routes[s.selected]) {
+        const r = s.routes[s.selected];
+        return `Heading to ${s.destination.name}, about ${formatDuration(r.trafficDurationS ?? r.durationS)} by motorcycle. I'm here: ${here}`;
+      }
+      return `My location: ${here}`;
+    },
   };
 });

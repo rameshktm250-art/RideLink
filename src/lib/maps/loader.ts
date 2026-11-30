@@ -1,5 +1,14 @@
-export const MAPS_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) ?? '';
-export const MAP_ID = (import.meta.env.VITE_GOOGLE_MAP_ID as string | undefined) || 'DEMO_MAP_ID';
+const ls = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
+/** A key typed in Settings (stored on this phone) wins over the one baked in at build time. */
+export const MAPS_KEY = ls('rl.mapsKey') || ((import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) ?? '');
+export const MAP_ID = ls('rl.mapId') || (import.meta.env.VITE_GOOGLE_MAP_ID as string | undefined) || 'DEMO_MAP_ID';
+export const mapsKeySource: 'phone' | 'build' | 'none' = ls('rl.mapsKey') ? 'phone' : MAPS_KEY ? 'build' : 'none';
+export function setRuntimeMapsKey(key: string, mapId = '') {
+  try {
+    if (key.trim()) localStorage.setItem('rl.mapsKey', key.trim()); else localStorage.removeItem('rl.mapsKey');
+    if (mapId.trim()) localStorage.setItem('rl.mapId', mapId.trim()); else localStorage.removeItem('rl.mapId');
+  } catch { /* ignore */ }
+}
 export const hasMapsKey = MAPS_KEY.length > 10;
 
 let loading: Promise<void> | null = null;

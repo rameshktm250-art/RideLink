@@ -11,6 +11,18 @@ interface Settings {
   avoidHighways: boolean;
   avoidTolls: boolean;
   avoidFerries: boolean;
+  /** hide routes that touch Sri Lankan expressways (motorcycles banned) */
+  bikeLegalOnly: boolean;
+  /** live-traffic ETA + coloured route */
+  trafficAware: boolean;
+  /** Google traffic layer on the map */
+  trafficLayer: boolean;
+  mapType: 'roadmap' | 'hybrid';
+  /** rider-chosen accent colour */
+  accent: string;
+  /** bike shown on the home screen */
+  activeBikeId: string;
+  v: number;
   region: string;
   widgets: Record<WidgetId, boolean>;
   safetyLock: boolean;       // lock the UI while the phone is moving fast
@@ -23,11 +35,20 @@ interface Settings {
 const KEY = 'rl.settings';
 const defaults = {
   theme: 'dark' as const, units: 'metric' as Units, voice: true, preferTwoWheeler: true,
-  avoidHighways: false, avoidTolls: false, avoidFerries: false, region: 'lk',
+  avoidHighways: true, avoidTolls: true, avoidFerries: false, region: 'lk',
+  bikeLegalOnly: true, trafficAware: true, trafficLayer: false, mapType: 'roadmap' as const, accent: '#ff6a00', activeBikeId: '', v: 2,
   widgets: { eta: true, remaining: true, speed: true, tft: false },
   safetyLock: true, speedAlertKmh: 0, notifyMaintenance: true,
 };
-const load = () => { try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return defaults; } };
+const load = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    // v2: Sri Lanka bike rules on by default (expressways are closed to motorcycles)
+    if (!saved.v || saved.v < 2) { saved.avoidHighways = true; saved.avoidTolls = true; saved.bikeLegalOnly = true; saved.v = 2; }
+    return { ...defaults, ...saved };
+  } catch { return defaults; }
+};
+export const applyAccent = (hex: string) => document.documentElement.style.setProperty('--accent', hex);
 
 export const useSettings = create<Settings>((set, get) => ({
   ...load(),
@@ -36,6 +57,7 @@ export const useSettings = create<Settings>((set, get) => ({
     const { set: _s, toggleWidget: _t, ...rest } = get();
     localStorage.setItem(KEY, JSON.stringify(rest));
     if (k === 'theme') document.documentElement.classList.toggle('dark', v === 'dark');
+    if (k === 'accent') applyAccent(v as string);
   },
   toggleWidget: (w) => get().set('widgets', { ...get().widgets, [w]: !get().widgets[w] }),
 }));

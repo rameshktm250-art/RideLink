@@ -11,6 +11,15 @@ export interface Bike {
   /** manually entered odometer — live odometer is only shown if the bike exposes it (it doesn't over any verified interface) */
   odometerKm: number;
   createdAt: number;
+  /** registration number, e.g. "WP BKX-1234" */
+  plate?: string;
+  colour?: string;
+  /** IndexedDB photo ids (photos stay on this phone) */
+  photoIds?: string[];
+  coverId?: string;
+  tankL?: number;
+  kmPerL?: number;
+  notes?: string;
 }
 
 export interface SavedPlace {
@@ -18,7 +27,7 @@ export interface SavedPlace {
   name: string;
   address: string;
   location: LatLng;
-  kind: 'home' | 'work' | 'favourite' | 'recent';
+  kind: 'home' | 'work' | 'favourite' | 'recent' | 'parking';
   ts: number;
 }
 

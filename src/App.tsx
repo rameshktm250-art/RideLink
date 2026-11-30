@@ -18,6 +18,7 @@ export default function App() {
   const { user, loading } = useAuth();
   const trips = useCollection<Trip>('trips');
   const pending = useNav((n) => n.pendingTrip);
+  const navigating = useNav((n) => n.mode === 'navigating');
   useEffect(() => {
     if (pending && user) { trips.upsert(pending); useNav.getState().ackTrip(); }
   }, [pending]); // eslint-disable-line
@@ -35,7 +36,7 @@ export default function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Redirect to="/" replace />} />
       </Routes>
-      <BottomNav />
+      {!navigating && <BottomNav />}
     </>
   );
 }

@@ -50,7 +50,7 @@ export async function placeDetails(s: Suggestion): Promise<Place> {
   return { id: j.id, name: j.displayName?.text ?? s.main, address: j.formattedAddress ?? s.secondary, location: { lat: j.location.latitude, lng: j.location.longitude } };
 }
 
-export type NearbyKind = 'fuel' | 'workshop' | 'hospital' | 'police';
+export type NearbyKind = 'fuel' | 'workshop' | 'hospital' | 'police' | 'food' | 'atm';
 
 const MASK = 'places.id,places.displayName,places.formattedAddress,places.location';
 const toPlace = (p: any): Place => ({
@@ -66,7 +66,7 @@ export async function nearby(kind: NearbyKind, at: LatLng, radiusM = 8000): Prom
     const j = await post('places:searchText', { textQuery: 'motorcycle repair workshop', locationBias: { circle }, maxResultCount: 15 }, MASK);
     return (j.places ?? []).map(toPlace);
   }
-  const types = { fuel: ['gas_station'], hospital: ['hospital'], police: ['police'] }[kind];
+  const types = { fuel: ['gas_station'], hospital: ['hospital'], police: ['police'], food: ['restaurant'], atm: ['atm'] }[kind];
   const j = await post('places:searchNearby', { includedTypes: types, maxResultCount: 15, rankPreference: 'DISTANCE', locationRestriction: { circle } }, MASK);
   return (j.places ?? []).map(toPlace);
 }
@@ -92,3 +92,6 @@ export function googleMapsNavUrl(to: LatLng, via: LatLng[] = [], twoWheeler = tr
   if (via.length) q.set('waypoints', via.slice(0, 3).map((v) => `${v.lat},${v.lng}`).join('|'));
   return `https://www.google.com/maps/dir/?${q.toString()}`;
 }
+
+/** Walking directions back to a parked bike, in the Google Maps app. */
+export const walkToUrl = (to: LatLng) => `https://www.google.com/maps/dir/?api=1&destination=${to.lat},${to.lng}&travelmode=walking`;
