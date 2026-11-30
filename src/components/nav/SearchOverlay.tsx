@@ -24,13 +24,13 @@ export function SearchOverlay({ open, onClose, onPick, bias, saved, title = 'Whe
   useEffect(() => { if (open) { setQ(''); setList([]); setErr(null); setTimeout(() => input.current?.focus(), 80); } }, [open]);
   useEffect(() => {
     clearTimeout(t.current);
-    if (q.trim().length < 2) { setList([]); return; }
+    if (q.trim().length < 3) { setList([]); setBusy(false); return; }
     setBusy(true);
     t.current = setTimeout(async () => {
       try { setList(await autocomplete(q, bias ?? undefined, region)); setErr(null); }
       catch (e: any) { setErr(e.message); setList([]); }
       finally { setBusy(false); }
-    }, 220);
+    }, 350); // gentle on the free search server
     return () => clearTimeout(t.current);
   }, [q, bias, region]);
 
@@ -62,7 +62,7 @@ export function SearchOverlay({ open, onClose, onPick, bias, saved, title = 'Whe
             <span className="min-w-0"><span className="block truncate font-semibold">{s.main}</span><span className="block truncate text-xs text-muted">{s.secondary}</span></span>
           </button>
         ))}
-        {q.trim().length < 2 && (
+        {q.trim().length < 3 && (
           <>
             <div className="label px-2 pb-1 pt-3">Saved & recent</div>
             {ordered.length === 0 && <div className="px-2 py-6 text-center text-sm text-muted">Places you visit will show up here. Set Home and Work on the Places tab.</div>}

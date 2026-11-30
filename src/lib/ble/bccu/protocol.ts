@@ -70,3 +70,54 @@ export function labelPayload(text: string, max: number, vis: Vis = Visibility.FU
 export const turnIconPayload = (icon: number, vis: Vis = Visibility.FULL) => Uint8Array.of(vis & 0xff, icon & 0xff);
 export const navigationStatePayload = (guidanceOn: boolean, gpsIconOn: boolean, volume = 255) =>
   Uint8Array.of((guidanceOn ? 1 : 0) | ((gpsIconOn ? 1 : 0) << 1), volume & 0xff);
+
+// ───────── Engine data (read-only "telemetry" RPC), ported from NavGen3 (MIT); exploratory upstream too ─────────
+export const SVC_PRPC = u('0600');
+export const PRPC = { REQUEST: u('0601'), RESPONSE: u('0602'), NOTIFICATION: u('0603') } as const;
+export const RPC_TELEMETRY_CONFIGURE = 3;
+export const RPC_TELEMETRY_CONTROL = 4;
+export const TELEMETRY_START = 1;
+export const TELEMETRY_STOP = 0;
+
+export type DpType = 'u8' | 'u16' | 'f32';
+/** Only the datapoints RideLink displays. Ids/types as published by NavGen3; all little-endian. */
+export const DATAPOINTS: Record<number, { key: 'rpm' | 'gear' | 'wheelKmh' | 'coolantC' | 'fuelRaw' | 'voltage'; type: DpType; rateMs: number }> = {
+  303: { key: 'rpm', type: 'u16', rateMs: 300 },
+  314: { key: 'gear', type: 'u8', rateMs: 500 },
+  326: { key: 'wheelKmh', type: 'f32', rateMs: 300 },
+  302: { key: 'coolantC', type: 'f32', rateMs: 5000 },
+  355: { key: 'fuelRaw', type: 'u8', rateMs: 10000 },
+  202: { key: 'voltage', type: 'f32', rateMs: 5000 },
+};
+const LEN: Record<DpType, number> = { u8: 1, u16: 2, f32: 4 };
+
+/** opcode u16 | sid u8 | len u8 | datapointId u16 | sampleRateMs u32 */
+export function telemetryConfigure(sid: number, id: number, rateMs: number): Uint8Array {
+  const b = new Uint8Array(10); const v = new DataView(b.buffer);
+  v.setUint16(0, RPC_TELEMETRY_CONFIGURE, true); b[2] = sid & 0xff; b[3] = 6; v.setUint16(4, id, true); v.setUint32(6, rateMs, true);
+  return b;
+}
+/** opcode u16 | sid u8 | len u8 | command u16 */
+export function telemetryControl(sid: number, cmd: number): Uint8Array {
+  const b = new Uint8Array(6); const v = new DataView(b.buffer);
+  v.setUint16(0, RPC_TELEMETRY_CONTROL, true); b[2] = sid & 0xff; b[3] = 2; v.setUint16(4, cmd, true);
+  return b;
+}
+/** notifyCode u16 (7 = telemetry) | len u8 | { timestamp u64, datapointId u16, value N }* */
+export function parseTelemetry(d: Uint8Array): { id: number; value: number }[] {
+  if (d.length < 4) return [];
+  const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  if (v.getUint16(0, true) !== 7) return [];
+  const out: { id: number; value: number }[] = [];
+  let o = 3;
+  while (d.length - o >= 10) {
+    const id = v.getUint16(o + 8, true);
+    const dp = DATAPOINTS[id];
+    o += 10;
+    if (!dp || d.length - o < LEN[dp.type]) break; // unknown length → cannot continue safely
+    const value = dp.type === 'u8' ? v.getUint8(o) : dp.type === 'u16' ? v.getUint16(o, true) : v.getFloat32(o, true);
+    out.push({ id, value });
+    o += LEN[dp.type];
+  }
+  return out;
+}

@@ -33,7 +33,9 @@ export function destination(a: LatLng, brg: number, dist: number): LatLng {
 }
 
 /** Decode a Google encoded polyline (precision 5). */
-export function decodePolyline(str: string): LatLng[] {
+/** Google uses precision 5; Valhalla (OpenStreetMap routing) uses 6. */
+export function decodePolyline(str: string, precision = 5): LatLng[] {
+  const f = 10 ** precision;
   const out: LatLng[] = [];
   let i = 0, lat = 0, lng = 0;
   while (i < str.length) {
@@ -47,12 +49,13 @@ export function decodePolyline(str: string): LatLng[] {
       const delta = result & 1 ? ~(result >> 1) : result >> 1;
       if (axis === 0) lat += delta; else lng += delta;
     }
-    out.push({ lat: lat / 1e5, lng: lng / 1e5 });
+    out.push({ lat: lat / f, lng: lng / f });
   }
   return out;
 }
 
-export function encodePolyline(points: LatLng[]): string {
+export function encodePolyline(points: LatLng[], precision = 5): string {
+  const f = 10 ** precision;
   let lastLat = 0, lastLng = 0, out = '';
   const enc = (v: number) => {
     v = v < 0 ? ~(v << 1) : v << 1;
@@ -61,7 +64,7 @@ export function encodePolyline(points: LatLng[]): string {
     return s + String.fromCharCode(v + 63);
   };
   for (const p of points) {
-    const la = Math.round(p.lat * 1e5), ln = Math.round(p.lng * 1e5);
+    const la = Math.round(p.lat * f), ln = Math.round(p.lng * f);
     out += enc(la - lastLat) + enc(ln - lastLng);
     lastLat = la; lastLng = ln;
   }

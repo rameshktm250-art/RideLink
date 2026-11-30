@@ -3,6 +3,8 @@ import { cumulativeDistances, decodePolyline } from '../geo';
 import type { Maneuver, Route, RouteStep, TrafficSpan } from '../nav/types';
 import { MAPS_KEY } from './loader';
 import { bikeIssue, mainRoads } from './bikeRules';
+import { engine } from './engine';
+import { valhallaRoutes } from './osm';
 
 export interface RouteRequest {
   origin: LatLng;
@@ -124,6 +126,7 @@ async function call(req: RouteRequest, mode: 'TWO_WHEELER' | 'DRIVE'): Promise<R
 }
 
 async function raw(req: RouteRequest): Promise<Route[]> {
+  if (engine() === 'osm') return valhallaRoutes(req);
   if (req.preferTwoWheeler) {
     try { return await call(req, 'TWO_WHEELER'); } catch { /* not available here → car routing */ }
   }

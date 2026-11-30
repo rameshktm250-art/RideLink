@@ -28,7 +28,7 @@ export interface Route {
   trafficDurationS?: number;
   path: LatLng[];
   steps: RouteStep[];
-  travelMode: 'TWO_WHEELER' | 'DRIVE' | 'DEMO';
+  travelMode: 'TWO_WHEELER' | 'DRIVE' | 'DEMO' | 'OSM_MOTORCYCLE';
   warnings: string[];
   /** cumulative metres along path[i] */
   cum: number[];

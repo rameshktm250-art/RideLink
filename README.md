@@ -4,6 +4,14 @@ Independent project; **not affiliated with KTM**. Free for riders: no ads, subsc
 
 **Read first:** [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md). Short version: a plain browser cannot reliably put Google Maps on a Gen 3 TFT (encrypted dash link; no iOS Web Bluetooth; no background execution). So RideLink also ships as a **free iPhone app** (Capacitor shell, built on GitHub's free Macs, signed with your free Apple ID — [`docs/IOS.md`](docs/IOS.md)), and includes an **experimental, unverified** dashboard link ported from an MIT project ([`docs/BCCU_PORT.md`](docs/BCCU_PORT.md)).
 
+## What's new (v3): free maps, gauges
+- **No Google key needed.** Default engine is the free OpenStreetMap stack: OpenFreeMap vector tiles (MapLibre GL), **Valhalla motorcycle routing** (FOSSGIS public server) with alternatives, Photon search and Overpass for nearby fuel, workshops, food, hospitals, police and ATMs. Google stays available in Settings if you add a key. No live traffic in free mode.
+- Expressway guard still applies to every route from either engine.
+- **Rotor gauge cluster**: 270° blade tachometer, digital speed that turns **orange above your speed alert**, gear hex, shift-light flash near redline. Full-screen Gauges view.
+- **Live RPM / gear / wheel speed / coolant / battery** requested read-only from the bike over the dashboard link (PRPC service `…0600`, ported from NavGen3, which marks it exploratory). Shown as BIKE when live, SIM during test rides, and never invented on a real ride.
+
+Map data © OpenStreetMap contributors. Free community services have fair-use rules; one rider is well within them.
+
 ## What's new (v2)
 - **Motorcycle routes for Sri Lanka**: Google two-wheeler mode, live-traffic ETA, coloured traffic on the line, Fastest/Shortest badges, turn list per route.
 - **Expressways blocked**: motorcycles may not use Sri Lankan E-roads. Avoid-highways and avoid-tolls are on, and every route is re-checked; any route that touches an expressway is never shown or sent to the dashboard (`src/lib/maps/bikeRules.ts`).

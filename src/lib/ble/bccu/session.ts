@@ -10,6 +10,7 @@ import type { DashPayload } from '../../nav/types';
 import { formatClock, formatDistance } from '../../format';
 import * as C from './crypto';
 import * as P from './protocol';
+import { useTelemetry } from '../telemetry';
 
 export type SessionState = 'idle' | 'handshaking' | 'ready' | 'failed';
 
@@ -43,7 +44,8 @@ export class BccuSession {
   private active: Uint8Array | null = null;
   private recoveries = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private queue: { ch: string; data: Uint8Array }[] = [];
+  private queue: { ch: string; data: Uint8Array; svc: string; key: string }[] = [];
+  private sid = 0;
   private pumping = false;
   private last = new Map<string, string>();
   private rnd: (n: number) => Uint8Array;
@@ -71,7 +73,15 @@ export class BccuSession {
     this.log(known ? 'Waiting for dashboard (known phone)…' : 'Waiting for dashboard (first pairing: approve on the bike)…');
   }
 
-  stop() { this.reset(); this.set('idle'); }
+  stop() {
+    if (this.active && useTelemetry.getState().status === 'live') {
+      // best effort: tell the bike to stop streaming
+      const data = C.encryptData(P.telemetryControl(this.nextSid(), P.TELEMETRY_STOP), this.active, this.tempIv!);
+      this.o.backend.write(this.o.deviceId, P.SVC_PRPC, P.PRPC.REQUEST, data).catch(() => {});
+    }
+    if (useTelemetry.getState().source === 'bike') useTelemetry.getState().reset();
+    this.reset(); this.set('idle');
+  }
   private reset() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null; this.tempIv = this.tempSecret = this.keys = this.active = null;
@@ -125,16 +135,55 @@ export class BccuSession {
         this.set('ready');
         this.log(`Authenticated (key ${idx})`);
         this.write(P.CH.NAVIGATION_STATE, P.navigationStatePayload(true, true));
+        void this.startTelemetry();
       }
     }
   }
 
-  private write(ch: string, payload: Uint8Array) {
+  /** Nav slots are de-duplicated (only the newest value matters); RPC requests must all be sent. */
+  private write(ch: string, payload: Uint8Array, svc = P.SVC_MAIN, dedupe = true) {
     if (!this.active || !this.tempIv) return;
     const data = C.encryptData(payload, this.active, this.tempIv);
-    const i = this.queue.findIndex((q) => q.ch === ch);
-    if (i >= 0) this.queue[i] = { ch, data }; else this.queue.push({ ch, data });
+    const key = dedupe ? ch : `${ch}#${Math.random()}`;
+    const i = this.queue.findIndex((q) => q.key === key);
+    if (i >= 0) this.queue[i] = { ch, data, svc, key }; else this.queue.push({ ch, data, svc, key });
     void this.pump();
+  }
+
+  /**
+   * Ask the bike to stream RPM, gear, wheel speed, coolant, fuel and battery (read-only).
+   * Bikes without the engine-data service simply report "unsupported"; navigation is unaffected.
+   */
+  async startTelemetry() {
+    const tel = useTelemetry.getState();
+    tel.set({ status: 'waiting', source: null });
+    const { backend, deviceId } = this.o;
+    try {
+      await backend.subscribe(deviceId, P.SVC_PRPC, P.PRPC.NOTIFICATION, (v) => this.onTelemetry(v));
+    } catch {
+      this.log('This bike does not offer live engine data (no PRPC service).');
+      tel.set({ status: 'unsupported' });
+      return;
+    }
+    try { await backend.subscribe(deviceId, P.SVC_PRPC, P.PRPC.RESPONSE, () => {}); } catch { /* optional */ }
+    for (const [id, dp] of Object.entries(P.DATAPOINTS)) {
+      this.write(P.PRPC.REQUEST, P.telemetryConfigure(this.nextSid(), Number(id), dp.rateMs), P.SVC_PRPC, false);
+    }
+    this.write(P.PRPC.REQUEST, P.telemetryControl(this.nextSid(), P.TELEMETRY_START), P.SVC_PRPC, false);
+    this.log('Requested live RPM / gear / speed from the bike');
+  }
+  private nextSid() { this.sid = (this.sid + 1) & 0xff; return this.sid; }
+
+  /** Public for tests. */
+  onTelemetry(value: Uint8Array) {
+    if (!this.active || !this.tempIv) return;
+    let dec: Uint8Array;
+    try { dec = C.decryptData(value, this.active, this.tempIv); } catch { return; }
+    const vals = P.parseTelemetry(dec);
+    if (!vals.length) return;
+    const patch: Record<string, number> = {};
+    for (const { id, value: x } of vals) patch[P.DATAPOINTS[id].key] = Math.round(x * 10) / 10;
+    useTelemetry.getState().set({ ...patch, source: 'bike', status: 'live' });
   }
 
   private async pump() {
@@ -143,7 +192,7 @@ export class BccuSession {
     try {
       while (this.queue.length) {
         const q = this.queue.shift()!;
-        try { await this.o.backend.write(this.o.deviceId, P.SVC_MAIN, q.ch, q.data); }
+        try { await this.o.backend.write(this.o.deviceId, q.svc, q.ch, q.data); }
         catch (e: any) { this.log(`write failed: ${e?.message ?? e}`); }
       }
     } finally { this.pumping = false; }

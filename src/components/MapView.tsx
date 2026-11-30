@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { LatLng } from '../lib/geo';
 import type { Place, Route } from '../lib/nav/types';
 import { hasMapsKey, loadGoogleMaps, MAP_ID } from '../lib/maps/loader';
 import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
 import { DemoMap } from './DemoMap';
 import { useSettings } from '../state/settings';
+import { engine } from '../lib/maps/engine';
+
+const OsmMap = lazy(() => import('./OsmMap'));
 
 interface Props {
   routes: Route[];
@@ -34,7 +37,10 @@ const dot = (color: string, size = 18) => {
 
 export function MapView(p: Props) {
   const theme = useSettings((s) => s.theme);
-  if (!hasMapsKey) return <DemoMap routes={p.routes} selected={p.selected} position={p.position} dest={p.destination?.location ?? null} onPick={p.onSelectRoute} follow={p.following} />;
+  useSettings((s) => s.engine); // re-render on engine change
+  const e = engine();
+  if (e === 'osm') return <Suspense fallback={<div className="h-full w-full shimmer" />}><OsmMap {...p} dark={theme === 'dark'} /></Suspense>;
+  if (e === 'demo' || !hasMapsKey) return <DemoMap routes={p.routes} selected={p.selected} position={p.position} dest={p.destination?.location ?? null} onPick={p.onSelectRoute} follow={p.following} />;
   return <GoogleMapView {...p} dark={theme === 'dark'} />;
 }
 

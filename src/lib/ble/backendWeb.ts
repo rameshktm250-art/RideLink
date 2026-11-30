@@ -1,6 +1,6 @@
 import type { BleBackend, BleRef, GattService } from './backend';
 import { STANDARD_UUIDS, normUuid } from './backend';
-import { SVC_MAIN } from './bccu/protocol';
+import { SVC_MAIN, SVC_PRPC } from './bccu/protocol';
 import { bluetoothSupportReport, connectGatt, getRememberedDevices, requestMotorcycle, watchRssi } from './webBluetooth';
 
 const devices = new Map<string, BluetoothDevice>();
@@ -22,7 +22,7 @@ export const webBackend: BleBackend = {
   support: bluetoothSupportReport,
 
   async request({ showAll, prefixes, declared }) {
-    return remember(await requestMotorcycle({ showAll, namePrefixes: prefixes, extraServices: [...new Set([...declared, SVC_MAIN])] }));
+    return remember(await requestMotorcycle({ showAll, namePrefixes: prefixes, extraServices: [...new Set([...declared, SVC_MAIN, SVC_PRPC])] }));
   },
   async connect(id, onDrop) {
     const d = devices.get(id);

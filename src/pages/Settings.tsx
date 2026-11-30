@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth/AuthContext';
 import { Page, PageHeader } from '../components/Header';
 import { hasMapsKey, mapsKeySource, MAPS_KEY, MAP_ID, setRuntimeMapsKey } from '../lib/maps/loader';
 import { firebaseConfigured } from '../lib/auth/firebase';
+import { engine, ENGINE_LABEL } from '../lib/maps/engine';
 
 const Row = ({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) => (
   <div className="flex items-center justify-between gap-3 py-3"><div><div className="font-semibold">{label}</div>{hint && <div className="text-xs text-muted">{hint}</div>}</div>{children}</div>
@@ -35,26 +36,52 @@ export default function Settings() {
         </section>
 
         <section className="card space-y-3 p-4">
-          <div className="label">Google Maps</div>
-          <div className={`text-sm ${hasMapsKey ? 'text-green-400' : 'text-amber-400'}`}>
-            {hasMapsKey ? `Live Google Maps is on (key from ${mapsKeySource === 'phone' ? 'this phone' : 'the app build'}).` : 'Demo mode: no Google Maps key yet.'}
+          <div className="label">Maps & routing engine</div>
+          <div className="grid gap-2">
+            {([['osm', 'OpenStreetMap', 'Free, no key, no card. Motorcycle routes, search, nearby places. No live traffic.'],
+               ['google', 'Google Maps', 'Needs your own API key (Google requires a billing card). Live traffic.'],
+               ['demo', 'Offline demo', 'Synthetic map for testing without internet.']] as const).map(([id, name, hint]) => (
+              <button key={id} className={`press rounded-2xl border p-3 text-left ${s.engine === id ? 'border-accent bg-accent/10' : 'border-line'}`} onClick={() => { s.set('engine', id); setTimeout(() => location.reload(), 150); }}>
+                <div className="flex items-center justify-between font-bold">{name}{s.engine === id && <span className="badge bg-accent text-accentfg">Active</span>}</div>
+                <div className="text-xs text-muted">{hint}</div>
+              </button>
+            ))}
           </div>
-          <input className="input font-mono text-sm" type="password" autoComplete="off" placeholder="Paste API key (AIza…)" value={key} onChange={(e) => setKey(e.target.value)} />
-          <input className="input font-mono text-sm" placeholder="Map ID (optional)" value={mapId} onChange={(e) => setMapId(e.target.value)} />
-          <div className="flex gap-2">
-            <button className="btn btn-primary press flex-1" onClick={() => { setRuntimeMapsKey(key, mapId); location.reload(); }}>Save & restart</button>
-            {mapsKeySource === 'phone' && <button className="btn press" onClick={() => { setRuntimeMapsKey('', ''); location.reload(); }}>Remove</button>}
-          </div>
-          <p className="text-xs text-muted">The key is stored only on this phone. Restrict it in Google Cloud to the APIs RideLink uses (Maps JavaScript, Routes, Places (New), Geocoding) and to the referrer <code>https://localhost/*</code>.</p>
+          {s.engine === 'google' && (
+            <div className="space-y-2 pt-1">
+              <div className={`text-sm ${hasMapsKey ? 'text-green-400' : 'text-amber-400'}`}>
+                {hasMapsKey ? `Google key found (${mapsKeySource === 'phone' ? 'this phone' : 'app build'}).` : 'No Google key yet: using OpenStreetMap until you add one.'}
+              </div>
+              <input className="input font-mono text-sm" type="password" autoComplete="off" placeholder="Paste API key (AIza…)" value={key} onChange={(e) => setKey(e.target.value)} />
+              <input className="input font-mono text-sm" placeholder="Map ID (optional)" value={mapId} onChange={(e) => setMapId(e.target.value)} />
+              <div className="flex gap-2">
+                <button className="btn btn-primary press flex-1" onClick={() => { setRuntimeMapsKey(key, mapId); location.reload(); }}>Save & restart</button>
+                {mapsKeySource === 'phone' && <button className="btn press" onClick={() => { setRuntimeMapsKey('', ''); location.reload(); }}>Remove</button>}
+              </div>
+            </div>
+          )}
+          <p className="text-[11px] text-muted">OpenStreetMap mode uses free community services: OpenFreeMap tiles, Valhalla routing (FOSSGIS), Photon search and Overpass. Map data © OpenStreetMap contributors.</p>
+        </section>
+
+        <section className="card divide-y divide-line px-4">
+          <div className="pt-3 label">Speed & engine gauges</div>
+          <Row label="Speed alert" hint={s.speedAlertKmh ? `Speed turns orange and you hear a warning above ${s.speedAlertKmh} km/h` : 'Off'}>
+            <div className="flex items-center gap-2"><input type="range" min={0} max={140} step={5} value={s.speedAlertKmh} onChange={(e) => s.set('speedAlertKmh', +e.target.value)} className="w-28 accent-orange-500" aria-label="Speed alert threshold" /><span className="display w-10 text-right text-lg">{s.speedAlertKmh || 'Off'}</span></div>
+          </Row>
+          <Row label="Redline" hint="Blades turn red from here">
+            <select className="input !w-28" value={s.redlineRpm} onChange={(e) => s.set('redlineRpm', +e.target.value)}>{[8000, 8500, 9000, 9500, 10000, 10500, 11000, 12000].map((r) => <option key={r} value={r}>{r.toLocaleString()}</option>)}</select>
+          </Row>
+          <Row label="Tachometer scale"><select className="input !w-28" value={s.rpmMax} onChange={(e) => s.set('rpmMax', +e.target.value)}>{[10000, 11000, 12000, 13000, 14000].map((r) => <option key={r} value={r}>{(r / 1000)}k</option>)}</select></Row>
+          <div className="py-3 text-xs text-muted">RPM and gear come live from your bike through the dashboard link, if the bike streams them (this channel is exploratory, so not every bike or firmware may send it). During a test ride they are simulated and marked SIM.</div>
         </section>
 
         <section className="card divide-y divide-line px-4">
           <div className="pt-3 label">Motorcycle routing · Sri Lanka</div>
-          <Row label="Motorcycle (two-wheeler) routes" hint="Google supports two-wheeler routing in Sri Lanka"><Toggle label="Two-wheeler routing" on={s.preferTwoWheeler} set={(v) => s.set('preferTwoWheeler', v)} /></Row>
+          {s.engine === 'google' && <Row label="Motorcycle (two-wheeler) routes" hint="Google supports two-wheeler routing in Sri Lanka"><Toggle label="Two-wheeler routing" on={s.preferTwoWheeler} set={(v) => s.set('preferTwoWheeler', v)} /></Row>}
           <Row label="Block expressways" hint="Routes touching E-roads are never shown or sent to the dash"><span className="badge bg-sky-950 text-sky-300">Always on</span></Row>
           <Row label="Avoid toll roads" hint="Sri Lankan tolls are on the expressways"><Toggle label="Avoid tolls" on={s.avoidTolls} set={(v) => s.set('avoidTolls', v)} /></Row>
           <Row label="Avoid highways"><Toggle label="Avoid highways" on={s.avoidHighways} set={(v) => s.set('avoidHighways', v)} /></Row>
-          <Row label="Live traffic" hint="Traffic-aware ETA and coloured route"><Toggle label="Live traffic" on={s.trafficAware} set={(v) => s.set('trafficAware', v)} /></Row>
+          {s.engine === 'google' && <Row label="Live traffic" hint="Traffic-aware ETA and coloured route"><Toggle label="Live traffic" on={s.trafficAware} set={(v) => s.set('trafficAware', v)} /></Row>}
         </section>
 
         <section className="card p-4">
@@ -79,9 +106,6 @@ export default function Settings() {
         <section className="card divide-y divide-line px-4">
           <div className="pt-3 label">Rider safety</div>
           <Row label="Lock controls while moving" hint="Above ~15 km/h only End is available"><Toggle label="Safety lock" on={s.safetyLock} set={(v) => s.set('safetyLock', v)} /></Row>
-          <Row label="Speed alert" hint={s.speedAlertKmh ? `Spoken warning above ${s.speedAlertKmh} km/h` : 'Off'}>
-            <input type="range" min={0} max={140} step={10} value={s.speedAlertKmh} onChange={(e) => s.set('speedAlertKmh', +e.target.value)} className="w-32 accent-orange-500" aria-label="Speed alert threshold" />
-          </Row>
           <Row label="Maintenance alerts"><Toggle label="Maintenance alerts" on={s.notifyMaintenance} set={(v) => s.set('notifyMaintenance', v)} /></Row>
         </section>
 
@@ -89,7 +113,7 @@ export default function Settings() {
 
         <section className="card space-y-2 p-4 text-xs text-muted">
           <div className="font-bold text-fg">Build status</div>
-          <div>Google Maps: {hasMapsKey ? 'configured' : 'no key → offline demo map & synthetic routes'}</div>
+          <div>Map engine: {ENGINE_LABEL[engine()]}</div>
           <div>Cloud accounts: {firebaseConfigured ? 'configured' : 'not configured → on-device storage'}</div>
           <Link to="/maintenance" className="text-accent underline">Open service & fuel log</Link>
         </section>

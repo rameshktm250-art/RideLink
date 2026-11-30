@@ -8,13 +8,14 @@ import { EMPTY_SNAPSHOT, type NavSnapshot, type Place, type Route } from '../lib
 import { computeRoutes, NoBikeRouteError } from '../lib/maps/routes';
 import { nearby } from '../lib/maps/places';
 import { formatClock, formatDuration } from '../lib/format';
-import { hasMapsKey } from '../lib/maps/loader';
+import { isDemo } from '../lib/maps/engine';
 import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
 import { speak } from '../lib/nav/voice';
 import { isNative } from '../lib/native/platform';
 import { nativeWatcherActive, startBackgroundFixes, stopBackgroundFixes } from '../lib/native/location';
 import { simulatedTft, companion, ktmGen3 } from '../lib/ble/dashLink';
 import { useSettings } from './settings';
+import { useTelemetry, simulatedEngine } from '../lib/ble/telemetry';
 import { uid } from '../lib/format';
 import type { Trip } from '../lib/data/types';
 
@@ -105,6 +106,8 @@ export const useNav = create<NavStore>((set, get) => {
     set({ snapshot: snap, maxSpeed: Math.max(get().maxSpeed, snap.speedKmh) });
     pushDash();
     const st = useSettings.getState();
+    const tel = useTelemetry.getState();
+    if (get().simulating && tel.source !== 'bike') tel.set({ ...simulatedEngine(snap.speedKmh, st.redlineRpm), wheelKmh: null, source: 'sim', status: 'live' });
     if (ev?.type === 'announce') speak(ev.text);
     if (ev?.type === 'arrived') { const ap = engine.toDashPayload(); simulatedTft.send(ap); if (ktmGen3.available()) ktmGen3.send(ap); get().stop(true); }
     if (st.speedAlertKmh > 0 && snap.speedKmh > st.speedAlertKmh && Date.now() - lastSpeedAlert > 20000) {
@@ -117,7 +120,7 @@ export const useNav = create<NavStore>((set, get) => {
       try {
         const d = get().destination!;
         let r: Route;
-        if (hasMapsKey) {
+        if (!isDemo()) {
           const rs = await computeRoutes({ ...routeOpts(), origin: ev.from, destination: d.location, via: get().via.map((v) => v.location), alternatives: false });
           r = rs[0];
         } else r = syntheticRoutes(ev.from, d.location)[0];
@@ -172,7 +175,7 @@ export const useNav = create<NavStore>((set, get) => {
       set({ destination: to, via, loading: true, error: null, routes: [], selected: 0, mode: 'preview' });
       const from = origin(get());
       try {
-        const routes = hasMapsKey
+        const routes = !isDemo()
           ? await computeRoutes({ ...routeOpts(), origin: from, destination: to.location, via: via.map((v) => v.location) })
           : syntheticRoutes(from, to.location);
         set({ routes, loading: false });
@@ -208,6 +211,7 @@ export const useNav = create<NavStore>((set, get) => {
 
     stop(save = true) {
       sim?.stop(); sim = null;
+      if (useTelemetry.getState().source === 'sim') useTelemetry.getState().reset();
       stopBackgroundFixes();
       wakeLock?.release().catch(() => {}); wakeLock = null;
       const s = get();
@@ -267,7 +271,7 @@ export const useNav = create<NavStore>((set, get) => {
       if (s.mode === 'navigating') {
         const d = s.destination!;
         set({ via: [best, ...s.via] });
-        const rs = hasMapsKey ? await computeRoutes({ ...routeOpts(), origin: at, destination: d.location, via: [best, ...s.via].map((v) => v.location), alternatives: false }) : syntheticRoutes(at, best.location);
+        const rs = !isDemo() ? await computeRoutes({ ...routeOpts(), origin: at, destination: d.location, via: [best, ...s.via].map((v) => v.location), alternatives: false }) : syntheticRoutes(at, best.location);
         set({ routes: [rs[0]], selected: 0 });
         engine.replaceRoute(rs[0]);
         sim?.setRoute(rs[0], null);

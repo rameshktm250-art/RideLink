@@ -18,7 +18,9 @@ import { formatClock, formatDistance, formatDuration, uid } from '../lib/format'
 import { reverseGeocode, nearby, googleMapsNavUrl, walkToUrl, type NearbyKind } from '../lib/maps/places';
 import { routeBadges } from '../lib/maps/bikeRules';
 import { setVoiceEnabled } from '../lib/nav/voice';
-import { hasMapsKey } from '../lib/maps/loader';
+import { engine } from '../lib/maps/engine';
+import { RideCluster, EngineStats } from '../components/RideCluster';
+import { createPortal } from 'react-dom';
 import { haversine } from '../lib/geo';
 import type { Place } from '../lib/nav/types';
 import type { Bike, SavedPlace } from '../lib/data/types';
@@ -54,6 +56,8 @@ export default function Navigate() {
   const [sos, setSos] = useState(false);
   const [toast, setToast] = useState('');
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [gauges, setGauges] = useState(false);
+  const eng = engine();
   const [, tick] = useState(0);
 
   const navigating = nav.mode === 'navigating';
@@ -230,16 +234,18 @@ export default function Navigate() {
       {/* ───────── floating buttons ───────── */}
       <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: navigating ? 'calc(env(safe-area-inset-top) + 180px)' : 'calc(env(safe-area-inset-top) + 120px)' }}>
         <button className="fab press" onClick={() => { nav.locateNow(); setRecenter((n) => n + 1); }} aria-label="My location"><Icon name="locate" /></button>
-        <button className={`fab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>
-        {!navigating && <button className={`fab press ${st.mapType === 'hybrid' ? 'on' : ''}`} onClick={() => st.set('mapType', st.mapType === 'hybrid' ? 'roadmap' : 'hybrid')} aria-label="Satellite view"><Icon name="layers" /></button>}
+        {eng === 'google' && <button className={`fab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>}
+        {eng === 'google' && !navigating && <button className={`fab press ${st.mapType === 'hybrid' ? 'on' : ''}`} onClick={() => st.set('mapType', st.mapType === 'hybrid' ? 'roadmap' : 'hybrid')} aria-label="Satellite view"><Icon name="layers" /></button>}
+        {eng === 'osm' && <button className="fab press" onClick={() => st.set('theme', st.theme === 'dark' ? 'light' : 'dark')} aria-label="Day / night map"><Icon name="layers" /></button>}
+        <button className="fab press" onClick={() => setGauges(true)} aria-label="Gauges"><Icon name="gauge" /></button>
         <button className="fab press !bg-red-600 !text-white" onClick={() => setSos(true)} aria-label="Emergency"><Icon name="sos" /></button>
       </div>
 
-      {/* speedometer */}
+      {/* rotor cluster: speed (orange above your alert) + RPM + gear */}
       {navigating && (
-        <div className={`speedo pop absolute left-3 z-10 ${overSpeed ? 'over' : ''}`} style={{ bottom: sheetPeek + 14 }}>
-          <div className="text-center leading-none"><div className="display text-3xl">{Math.round(s.speedKmh)}</div><div className="text-[10px] font-bold opacity-70">KM/H</div></div>
-        </div>
+        <button className="pop absolute left-2 z-10 rounded-full" style={{ bottom: sheetPeek + 8 }} onClick={() => setGauges(true)} aria-label="Open gauges">
+          <RideCluster speedKmh={s.speedKmh} size={150} compact />
+        </button>
       )}
 
       {/* dropped pin card */}
@@ -295,11 +301,12 @@ export default function Navigate() {
               </section>
             )}
 
-            {!hasMapsKey && (
+            {eng === 'demo' && (
               <Link to="/settings" className="block rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">
-                <b>Demo mode.</b> Add your free Google Maps key in Settings to get real search, live traffic and motorcycle routes.
+                <b>Offline demo.</b> Switch the map engine to OpenStreetMap in Settings for real maps and routes (free, no key).
               </Link>
             )}
+            {eng === 'osm' && <p className="px-1 text-center text-[11px] text-muted">Free maps & motorcycle routing from OpenStreetMap. No live traffic.</p>}
           </div>
         )}
 
@@ -336,12 +343,13 @@ export default function Navigate() {
               </button>
               <Expand open={optionsOpen}>
                 <div className="space-y-1 px-4 pb-4">
-                  <OptRow label="Motorcycle routing" hint="Google two-wheeler mode (supported in Sri Lanka)" on={st.preferTwoWheeler} set={(v) => replan('preferTwoWheeler', v)} />
+                  {eng === 'google' ? <OptRow label="Motorcycle routing" hint="Google two-wheeler mode (supported in Sri Lanka)" on={st.preferTwoWheeler} set={(v) => replan('preferTwoWheeler', v)} />
+                    : <OptRow label="Motorcycle routing" hint="OpenStreetMap motorcycle profile" on locked />}
                   <OptRow label="Avoid expressways" hint="Always on: motorcycles may not use E-roads" on locked />
                   <OptRow label="Avoid toll roads" on={st.avoidTolls} set={(v) => replan('avoidTolls', v)} />
                   <OptRow label="Avoid highways" on={st.avoidHighways} set={(v) => replan('avoidHighways', v)} />
                   <OptRow label="Avoid ferries" on={st.avoidFerries} set={(v) => replan('avoidFerries', v)} />
-                  <OptRow label="Live traffic" hint="Traffic-aware ETA and colours" on={st.trafficAware} set={(v) => replan('trafficAware', v)} />
+                  {eng === 'google' && <OptRow label="Live traffic" hint="Traffic-aware ETA and colours" on={st.trafficAware} set={(v) => replan('trafficAware', v)} />}
                 </div>
               </Expand>
             </section>
@@ -360,11 +368,12 @@ export default function Navigate() {
             <div className="grid grid-cols-4 gap-2">
               <QuickTile icon="share" label="Share ETA" tint="bg-teal-500/15 text-teal-300" disabled={locked} onClick={share} i={0} />
               <QuickTile icon="fuel" label="Fuel stop" tint="bg-amber-500/15 text-amber-400" disabled={locked} onClick={async () => setToast(await nav.addFuelStop())} i={1} />
-              <QuickTile icon="route" label="Overview" tint="bg-sky-500/15 text-sky-300" disabled={locked} onClick={() => setSnap('full')} i={2} />
+              <QuickTile icon="gauge" label="Gauges" tint="bg-orange-500/15 text-orange-400" onClick={() => setGauges(true)} i={2} />
               <QuickTile icon="sos" label="SOS" tint="bg-red-500/20 text-red-400" onClick={() => setSos(true)} i={3} />
             </div>
             {locked && <div className="text-center text-xs text-amber-400">Eyes on the road. Some controls are locked while moving.</div>}
 
+            <EngineStats />
             {(st.widgets.tft || nav.simulating) && <TftDashboard units={st.units} compact />}
 
             {nav.simulating && (
@@ -398,6 +407,13 @@ export default function Navigate() {
 
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} onPick={choose} bias={nav.position} saved={places.items} />
       <SearchOverlay open={stopSearch} title="Add a stop" onClose={() => setStopSearch(false)} onPick={(p) => nav.addVia(p)} bias={nav.position} saved={places.items} />
+      {gauges && createPortal(
+        <div className="backdrop flex flex-col items-center justify-center gap-5 p-4" onClick={() => setGauges(false)} role="dialog" aria-label="Gauges">
+          <div className="modal" onClick={(e) => e.stopPropagation()}><RideCluster speedKmh={s.speedKmh} size={Math.min(360, window.innerWidth - 32)} /></div>
+          <div className="w-full max-w-sm" onClick={(e) => e.stopPropagation()}><EngineStats /></div>
+          {navigating && <div className="text-center"><div className="display text-3xl text-white">{formatDistance(s.distanceToTurnM, st.units)}</div><div className="text-sm text-white/70">{s.nextInstruction}</div></div>}
+          <button className="btn press" onClick={() => setGauges(false)}>Close</button>
+        </div>, document.body)}
       <SosModal open={sos} onClose={() => setSos(false)} position={nav.position} contacts={contacts.items} />
     </div>
   );

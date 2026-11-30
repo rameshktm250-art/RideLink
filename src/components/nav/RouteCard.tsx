@@ -37,6 +37,7 @@ export function RouteCard({ r, i, selected, badges, open, units, onSelect, onTog
         <div className="mt-2 flex flex-wrap gap-1.5">
           {badges.map((b) => <span key={b} className="badge bg-accent text-accentfg">{b}</span>)}
           {r.travelMode === 'TWO_WHEELER' && <span className="badge bg-green-950 text-green-300"><Icon name="bike" size={12} /> Motorcycle</span>}
+          {r.travelMode === 'OSM_MOTORCYCLE' && <span className="badge bg-green-950 text-green-300"><Icon name="bike" size={12} /> Motorcycle</span>}
           {r.travelMode === 'DRIVE' && <span className="badge bg-zinc-800 text-zinc-300">Car routing</span>}
           {r.travelMode !== 'DEMO' && !r.bikeIssue && <span className="badge bg-sky-950 text-sky-300"><Icon name="shield" size={12} /> No expressways</span>}
           {r.travelMode === 'DEMO' && <span className="badge bg-zinc-800 text-zinc-300">Demo route</span>}

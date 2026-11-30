@@ -5,6 +5,9 @@ import { formatPlate } from '../src/components/BikeBits';
 import { encodePolyline, destination } from '../src/lib/geo';
 import type { Route } from '../src/lib/nav/types';
 
+// these tests exercise the Google path explicitly
+vi.mock('../src/lib/maps/engine', () => ({ engine: () => 'google', isDemo: () => false }));
+
 describe('Sri Lanka expressway detection', () => {
   it.each([
     'Take the ramp onto Southern Expressway',

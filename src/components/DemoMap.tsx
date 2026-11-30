@@ -34,7 +34,7 @@ export function DemoMap({ routes, selected, position, dest, onPick, follow }: {
       {routes[selected] && <path d={path(routes[selected])} fill="none" stroke="#ff6a00" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />}
       {dest && <g transform={`translate(${X(dest)} ${Y(dest)})`}><circle r="10" fill="#22c55e" /><circle r="4" fill="#fff" /></g>}
       {position && <g transform={`translate(${X(position)} ${Y(position)})`}><circle r="14" fill="#ff6a00" opacity=".25" /><circle r="7" fill="#ff6a00" stroke="#fff" strokeWidth="2" /></g>}
-      <text x="10" y={H - 10} fill="#566" fontSize="11">Offline demo map — add a Google Maps key for real maps{follow ? '' : ''}</text>
+      <text x="10" y={H - 10} fill="#566" fontSize="11">Offline demo map (switch to OpenStreetMap in Settings for real maps)</text>
     </svg>
   );
 }

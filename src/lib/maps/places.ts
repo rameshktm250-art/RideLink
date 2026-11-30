@@ -1,6 +1,8 @@
 import type { LatLng } from '../geo';
 import type { Place } from '../nav/types';
-import { MAPS_KEY, hasMapsKey } from './loader';
+import { MAPS_KEY } from './loader';
+import { engine } from './engine';
+import { photonSearch, photonReverse, overpassNearby } from './osm';
 import { DEMO_PLACES } from './demoPlaces';
 
 const BASE = 'https://places.googleapis.com/v1';
@@ -18,11 +20,12 @@ async function post(path: string, body: unknown, mask?: string) {
   return json;
 }
 
-export interface Suggestion { placeId: string; main: string; secondary: string; demo?: Place }
+export interface Suggestion { placeId: string; main: string; secondary: string; demo?: Place; place?: Place }
 
 export async function autocomplete(input: string, bias?: LatLng, region = 'lk'): Promise<Suggestion[]> {
   if (!input.trim()) return [];
-  if (!hasMapsKey) {
+  if (engine() === 'osm') return photonSearch(input, bias, region);
+  if (engine() === 'demo') {
     const q = input.toLowerCase();
     return DEMO_PLACES.filter((p) => (p.name + p.address).toLowerCase().includes(q))
       .map((p) => ({ placeId: p.id, main: p.name, secondary: p.address, demo: p }));
@@ -41,6 +44,7 @@ export async function autocomplete(input: string, bias?: LatLng, region = 'lk'):
 
 export async function placeDetails(s: Suggestion): Promise<Place> {
   if (s.demo) return s.demo;
+  if (s.place) return s.place;
   const res = await fetch(`${BASE}/places/${encodeURIComponent(s.placeId)}?sessionToken=${session}`, {
     headers: { 'X-Goog-Api-Key': MAPS_KEY, 'X-Goog-FieldMask': 'id,displayName,formattedAddress,location' },
   });
@@ -59,7 +63,8 @@ const toPlace = (p: any): Place => ({
 });
 
 export async function nearby(kind: NearbyKind, at: LatLng, radiusM = 8000): Promise<Place[]> {
-  if (!hasMapsKey) return DEMO_PLACES.filter((p) => p.id.startsWith(`demo-${kind}`));
+  if (engine() === 'demo') return DEMO_PLACES.filter((p) => p.id.startsWith(`demo-${kind}`));
+  if (engine() === 'osm') return overpassNearby(kind, at, Math.min(radiusM, 6000));
   const circle = { center: { latitude: at.lat, longitude: at.lng }, radius: radiusM };
   if (kind === 'workshop') {
     // There is no motorcycle-repair place type, so use a text query instead.
@@ -74,7 +79,8 @@ export async function nearby(kind: NearbyKind, at: LatLng, radiusM = 8000): Prom
 /** Reverse-geocode a dropped pin. Needs the Geocoding API; falls back to coordinates. */
 export async function reverseGeocode(p: LatLng): Promise<Place> {
   const fallback: Place = { id: `pin-${p.lat.toFixed(5)}-${p.lng.toFixed(5)}`, name: 'Dropped pin', address: `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`, location: p };
-  if (!hasMapsKey) return fallback;
+  if (engine() === 'demo') return fallback;
+  if (engine() === 'osm') { try { return (await photonReverse(p)) ?? fallback; } catch { return fallback; } }
   try {
     const r = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${p.lat},${p.lng}&key=${MAPS_KEY}`);
     const j = await r.json();

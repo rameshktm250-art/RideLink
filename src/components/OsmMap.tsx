@@ -1,0 +1,177 @@
+import { useEffect, useRef, useState } from 'react';
+import * as maplibregl from 'maplibre-gl';
+import type { GeoJSONSource, Map as MLMap, Marker } from 'maplibre-gl';
+import type * as GeoJSON from 'geojson';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import type { LatLng } from '../lib/geo';
+import { destination as dest } from '../lib/geo';
+import type { Place, Route } from '../lib/nav/types';
+import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
+
+export interface OsmMapProps {
+  routes: Route[]; selected: number; onSelectRoute?: (i: number) => void;
+  position: LatLng | null; accuracy?: number | null; heading: number | null;
+  destination: Place | null; via: Place[]; pins?: Place[];
+  following: boolean; onMapClick?: (p: LatLng) => void; onPinClick?: (p: Place) => void;
+  recenterSignal?: number; dark: boolean; bottomInset?: number;
+}
+
+/** OpenFreeMap vector styles: free, no key, no limits. Map data © OpenStreetMap contributors. */
+export const STYLE = { light: 'https://tiles.openfreemap.org/styles/liberty', dark: 'https://tiles.openfreemap.org/styles/dark' };
+const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+const ll = (p: LatLng): [number, number] => [p.lng, p.lat];
+const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff6a00';
+
+function circle(c: LatLng, r: number): GeoJSON.Feature {
+  const ring = Array.from({ length: 41 }, (_, i) => ll(dest(c, (i * 360) / 40, r)));
+  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } };
+}
+function dot(color: string, size: number, label?: string) {
+  const d = document.createElement('div');
+  d.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);display:grid;place-items:center;color:#fff;font:700 11px system-ui;cursor:pointer`;
+  if (label) d.textContent = label;
+  return d;
+}
+
+export default function OsmMap(p: OsmMapProps) {
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<MLMap | null>(null);
+  const [ready, setReady] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [tilesDown, setTilesDown] = useState(false);
+  const markers = useRef<Marker[]>([]);
+  const pinMarkers = useRef<Marker[]>([]);
+  const rider = useRef<Marker | null>(null);
+  const arrow = useRef<HTMLDivElement | null>(null);
+  const cb = useRef(p); cb.current = p;
+  const styleDark = useRef(p.dark);
+
+  // map + sources/layers (re-added after a style switch)
+  useEffect(() => {
+    if (!el.current) return;
+    let m: MLMap;
+    try {
+      m = new maplibregl.Map({
+        container: el.current, style: p.dark ? STYLE.dark : STYLE.light,
+        center: ll(p.position ?? DEFAULT_CENTRE), zoom: 14, attributionControl: { compact: true },
+        pitchWithRotate: true, dragRotate: true, fadeDuration: 150,
+      });
+    } catch (e: any) { setErr(e?.message ?? 'WebGL is not available'); return; }
+    map.current = m;
+    const addLayers = () => {
+      if (!m.getSource('routes')) {
+        m.addSource('acc', { type: 'geojson', data: EMPTY });
+        m.addLayer({ id: 'acc-fill', type: 'fill', source: 'acc', paint: { 'fill-color': accent(), 'fill-opacity': 0.12 } });
+        m.addLayer({ id: 'acc-line', type: 'line', source: 'acc', paint: { 'line-color': accent(), 'line-opacity': 0.4, 'line-width': 1 } });
+        m.addSource('routes', { type: 'geojson', data: EMPTY });
+        const sel = ['==', ['get', 'sel'], 1] as any;
+        m.addLayer({ id: 'route-case', type: 'line', source: 'routes', layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'sel'] },
+          paint: { 'line-color': ['case', sel, '#000000', '#3f3f46'], 'line-opacity': ['case', sel, 0.55, 0.6], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['case', sel, 7, 5], 16, ['case', sel, 14, 10]] } });
+        m.addLayer({ id: 'route-line', type: 'line', source: 'routes', layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'sel'] },
+          paint: { 'line-color': ['case', sel, accent(), '#9aa0aa'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['case', sel, 4.5, 3], 16, ['case', sel, 9, 6]] } });
+        m.on('click', 'route-line', (e) => { const i = e.features?.[0]?.properties?.i; if (i != null) cb.current.onSelectRoute?.(Number(i)); });
+        m.on('mouseenter', 'route-line', () => (m.getCanvas().style.cursor = 'pointer'));
+        m.on('mouseleave', 'route-line', () => (m.getCanvas().style.cursor = ''));
+      }
+      setReady(true);
+      setRev((n) => n + 1);
+    };
+    m.on('load', () => { setTilesDown(false); addLayers(); });
+    m.on('style.load', addLayers);
+    m.on('click', (e) => {
+      if (m.queryRenderedFeatures(e.point, { layers: ['route-line'] }).length) return;
+      cb.current.onMapClick?.({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+    });
+    m.on('error', (e: any) => {
+      if (!m.loaded()) setTilesDown(true);
+      // dark style unavailable → fall back to the light one
+      if (styleDark.current && String(e?.error?.message ?? '').includes('styles/dark')) { styleDark.current = false; m.setStyle(STYLE.light); }
+    });
+    return () => { m.remove(); map.current = null; };
+  }, []); // eslint-disable-line
+
+  const [rev, setRev] = useState(0);
+
+  useEffect(() => {
+    const m = map.current; if (!m || !ready || styleDark.current === p.dark) return;
+    styleDark.current = p.dark;
+    m.setStyle(p.dark ? STYLE.dark : STYLE.light);
+  }, [p.dark, ready]);
+
+  // routes
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    const src = m.getSource('routes') as GeoJSONSource | undefined; if (!src) return;
+    src.setData({ type: 'FeatureCollection', features: p.routes.map((r, i) => ({ type: 'Feature', properties: { i, sel: i === p.selected ? 1 : 0 }, geometry: { type: 'LineString', coordinates: r.path.map(ll) } })) });
+    m.setPaintProperty('route-line', 'line-color', ['case', ['==', ['get', 'sel'], 1], accent(), '#9aa0aa']);
+    const r = p.routes[p.selected];
+    if (!p.following && r?.path.length) {
+      const b = new maplibregl.LngLatBounds();
+      r.path.forEach((pt) => b.extend(ll(pt)));
+      m.fitBounds(b, { padding: { top: 140, bottom: Math.round((p.bottomInset ?? 360) + 20), left: 40, right: 70 }, duration: 700, maxZoom: 16 });
+    }
+  }, [p.routes, p.selected, ready, p.following, rev]); // eslint-disable-line
+
+  // destination / via / pins
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    markers.current.forEach((x) => x.remove());
+    markers.current = [];
+    if (p.destination) markers.current.push(new maplibregl.Marker({ element: dot('#22c55e', 24) }).setLngLat(ll(p.destination.location)).addTo(m));
+    p.via.forEach((v, i) => markers.current.push(new maplibregl.Marker({ element: dot('#3b82f6', 22, String(i + 1)) }).setLngLat(ll(v.location)).addTo(m)));
+  }, [p.destination, p.via, ready]);
+
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    pinMarkers.current.forEach((x) => x.remove());
+    pinMarkers.current = (p.pins ?? []).map((pl) => {
+      const d = dot('#fbbf24', 18); d.title = pl.name;
+      d.addEventListener('click', (e) => { e.stopPropagation(); cb.current.onPinClick?.(pl); });
+      return new maplibregl.Marker({ element: d }).setLngLat(ll(pl.location)).addTo(m);
+    });
+    if (p.pins?.length && !p.following) {
+      const b = new maplibregl.LngLatBounds();
+      p.pins.forEach((x) => b.extend(ll(x.location)));
+      if (p.position) b.extend(ll(p.position));
+      m.fitBounds(b, { padding: { top: 140, bottom: Math.round((p.bottomInset ?? 360) + 20), left: 40, right: 70 }, duration: 600, maxZoom: 16 });
+    }
+  }, [p.pins, ready]); // eslint-disable-line
+
+  // rider + accuracy + follow camera
+  useEffect(() => {
+    const m = map.current; if (!m || !ready || !p.position) return;
+    if (!rider.current) {
+      const wrap = document.createElement('div');
+      wrap.className = 'pulse-ring';
+      wrap.style.cssText = `width:24px;height:24px;border-radius:50%;background:${accent()};border:3px solid #fff;display:grid;place-items:center`;
+      const a = document.createElement('div');
+      a.style.cssText = 'width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #fff;transition:transform .3s';
+      wrap.appendChild(a); arrow.current = a;
+      rider.current = new maplibregl.Marker({ element: wrap }).setLngLat(ll(p.position)).addTo(m);
+    }
+    rider.current!.setLngLat(ll(p.position));
+    if (arrow.current && p.heading != null) arrow.current.style.transform = `rotate(${p.heading - (p.following ? m.getBearing() : 0)}deg)`;
+    const acc = m.getSource('acc') as GeoJSONSource | undefined;
+    acc?.setData(p.accuracy && p.accuracy > 8 && !p.following ? { type: 'FeatureCollection', features: [circle(p.position, p.accuracy)] } : EMPTY);
+    if (p.following) {
+      m.easeTo({ center: ll(p.position), zoom: 17, bearing: p.heading ?? m.getBearing(), pitch: 50, duration: 900, padding: { top: 0, bottom: 260, left: 0, right: 0 } });
+    }
+  }, [p.position, p.heading, p.following, p.accuracy, ready, rev]); // eslint-disable-line
+
+  useEffect(() => {
+    const m = map.current; if (!m || !p.following) { if (m && !p.following) m.easeTo({ pitch: 0, bearing: 0, duration: 500, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); return; }
+  }, [p.following]);
+
+  useEffect(() => {
+    const m = map.current; if (!p.recenterSignal || !m || !p.position) return;
+    m.easeTo({ center: ll(p.position), zoom: 16, duration: 600 });
+  }, [p.recenterSignal]); // eslint-disable-line
+
+  if (err) return <div className="grid h-full place-items-center bg-bg p-6 text-center text-sm text-muted">Map could not start: {err}</div>;
+  return (
+    <div className="relative h-full w-full">
+      <div ref={el} className="h-full w-full" />
+      {tilesDown && !ready && <div className="pointer-events-none absolute inset-x-0 top-1/3 mx-auto w-fit rounded-2xl bg-black/80 px-4 py-2 text-center text-xs text-white/80">Map tiles need internet.<br />Routing, voice and the dashboard still work once a route is loaded.</div>}
+    </div>
+  );
+}
