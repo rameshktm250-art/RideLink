@@ -1,0 +1,148 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import * as C from '../src/lib/ble/bccu/crypto';
+import * as P from '../src/lib/ble/bccu/protocol';
+import { BccuSession } from '../src/lib/ble/bccu/session';
+import type { BleBackend } from '../src/lib/ble/backend';
+import type { DashPayload } from '../src/lib/nav/types';
+
+// minimal localStorage for node
+const mem = new Map<string, string>();
+(globalThis as any).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+beforeEach(() => mem.clear());
+
+const seq = (start = 1) => { let n = start; return (len: number) => Uint8Array.from({ length: len }, () => (n++ * 37) & 0xff); };
+
+describe('bccu crypto (self-consistency only; not hardware-verified)', () => {
+  it('frame/unframe round-trips for every length 0..40', () => {
+    for (let n = 0; n <= 40; n++) {
+      const d = Uint8Array.from({ length: n }, (_, i) => i + 1);
+      const f = C.frame(d, seq());
+      expect(f.length % 16).toBe(0);
+      expect(Array.from(C.unframe(f))).toEqual(Array.from(d));
+    }
+  });
+  it('data encrypt/decrypt round-trips', () => {
+    const key = seq(3)(16), iv = seq(9)(16), d = new TextEncoder().encode('hello dash');
+    expect(Array.from(C.decryptData(C.encryptData(d, key, iv), key, iv))).toEqual(Array.from(d));
+  });
+  it('control block is exactly 16 bytes and round-trips', () => {
+    const key = seq(5)(16), iv = seq(7)(16), m = C.buildControlMessage(16 | 3, seq());
+    expect([m[2], m[4], m[6]]).toEqual([0xff, 19, 1]);
+    const e = C.encryptControl(m, key, iv);
+    expect(e.length).toBe(16);
+    expect(Array.from(C.decryptControl(e, key, iv))).toEqual(Array.from(m));
+  });
+  it('temp iv/secret interleave nonces as specified', () => {
+    const m1 = Uint8Array.from({ length: 16 }, (_, i) => i), m2 = Uint8Array.from({ length: 16 }, (_, i) => 100 + i);
+    const { iv, secret } = C.computeTempIvAndSecret(m1, m2);
+    expect(Array.from(iv)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 100, 101, 102, 103, 104, 105, 106, 107]);
+    expect(Array.from(secret)).toEqual([108, 109, 110, 111, 112, 113, 114, 115, 0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+  it('mirrored is a palindrome of bytes 8..16', () => {
+    const c = Uint8Array.from({ length: 16 }, (_, i) => i);
+    expect(Array.from(C.buildMirrored(c))).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 15, 14, 13, 12, 11, 10, 9, 8]);
+  });
+  it('derives 16 distinct 16-byte keys deterministically', () => {
+    const a = seq(1)(16), b = C.buildMirrored(a), iv = seq(2)(16), sec = seq(3)(16);
+    const k1 = C.deriveSessionKeys(a, b, iv, sec), k2 = C.deriveSessionKeys(a, b, iv, sec);
+    expect(k1.length).toBe(16);
+    expect(k1.every((k) => k.length === 16)).toBe(true);
+    expect(new Set(k1.map(C.toHex)).size).toBe(16);
+    expect(k1.map(C.toHex)).toEqual(k2.map(C.toHex));
+  });
+});
+
+describe('bccu protocol payloads', () => {
+  it('builds labels with visibility byte and 3-dot truncation', () => {
+    expect(Array.from(P.labelPayload('110 m', 8))).toEqual([3, ...new TextEncoder().encode('110 m')]);
+    expect(new TextDecoder().decode(P.labelPayload('Galle Road Colombo', 8).slice(1))).toBe('Galle...');
+  });
+  it('nav state flags and icon payload', () => {
+    expect(Array.from(P.navigationStatePayload(true, true))).toEqual([3, 255]);
+    expect(Array.from(P.turnIconPayload(P.Icon.QUITE_LEFT))).toEqual([3, 12]);
+  });
+  it('maps every maneuver to a defined icon; roundabout follows traffic side', () => {
+    const all = ['DEPART','STRAIGHT','NAME_CHANGE','TURN_LEFT','TURN_RIGHT','TURN_SLIGHT_LEFT','TURN_SLIGHT_RIGHT','TURN_SHARP_LEFT','TURN_SHARP_RIGHT','UTURN_LEFT','UTURN_RIGHT','RAMP_LEFT','RAMP_RIGHT','MERGE','FORK_LEFT','FORK_RIGHT','ROUNDABOUT_LEFT','ROUNDABOUT_RIGHT','FERRY','FERRY_TRAIN','ARRIVE'] as const;
+    for (const m of all) expect(P.iconFor(m)).toBeGreaterThan(0);
+    expect(P.iconFor('ROUNDABOUT_LEFT', true)).toBe(P.Icon.RAB_SECT_8_LH);
+    expect(P.iconFor('ROUNDABOUT_LEFT', false)).toBe(P.Icon.RAB_SECT_8_RH);
+  });
+});
+
+/** A fake "bike" built from the same primitives: proves our state machine is internally consistent, NOT that a real dash agrees. */
+function fakeBike() {
+  const writes: { ch: string; v: Uint8Array }[] = [];
+  let authCb: ((v: Uint8Array) => void) | null = null;
+  const b: BleBackend = {
+    kind: 'native', label: 'fake', enumeratesAllServices: true, support: () => ({ supported: true }),
+    request: async () => ({ id: 'x', name: 'x' }), connect: async () => {}, reconnect: async () => null, disconnect: async () => {},
+    services: async () => [], read: async () => new Uint8Array(), watchRssi: async () => null,
+    write: async (_id, _s, ch, v) => { writes.push({ ch, v }); },
+    subscribe: async (_id, _s, ch, cb) => { if (ch === P.CH.AUTH_REQUEST) authCb = cb; },
+  };
+  return { b, writes, push: (v: Uint8Array) => authCb!(v), last: (ch: string) => [...writes].reverse().find((w) => w.ch === ch) };
+}
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+describe('bccu session handshake against a self-made fake bike', () => {
+  it('first pairing → ready → writes decryptable nav data, only changed slots', async () => {
+    const bike = fakeBike();
+    const states: string[] = [];
+    const s = new BccuSession({ backend: bike.b, deviceId: 'dev1', rnd: seq(11), onState: (st) => states.push(st) });
+    await s.start();
+    const m1 = seq(200)(16);
+    bike.push(m1);
+    await tick();
+    const m2 = bike.last(P.CH.AUTH_REPLY)!.v;
+    expect(m2.length).toBe(16);
+    const { iv, secret } = C.computeTempIvAndSecret(m1, m2);
+
+    const ctl = (cmd: number) => { const m = new Uint8Array(16).fill(7); m[2] = cmd; return C.encryptControl(m, secret, iv); };
+    bike.push(ctl(P.CMD_HELLO)); await tick();
+    expect(C.decryptControl(bike.last(P.CH.AUTH_REPLY)!.v, secret, iv)[4]).toBe(P.CMD_HELLO);
+
+    const challenge = Uint8Array.from({ length: 16 }, (_, i) => (i * 13 + 5) & 0xff);
+    const gk = challenge.slice(); gk[2] = P.CMD_GENERATE_KEYS;
+    bike.push(C.encryptControl(gk, secret, iv)); await tick();
+    expect(C.decryptControl(bike.last(P.CH.AUTH_REPLY)!.v, secret, iv)[4]).toBe(2);
+    const keys = C.deriveSessionKeys(gk, C.buildMirrored(gk), iv, secret);
+
+    bike.push(ctl(16 | 5)); await tick();
+    expect(C.decryptControl(bike.last(P.CH.AUTH_REPLY)!.v, secret, iv)[4]).toBe(16 | 5);
+    expect(s.state).toBe('ready');
+    expect(states).toContain('ready');
+    await tick();
+    expect(Array.from(C.decryptData(bike.last(P.CH.NAVIGATION_STATE)!.v, keys[5], iv))).toEqual([3, 255]);
+
+    const p: DashPayload = { kind: 'turn', maneuver: 'TURN_LEFT', distanceToTurnM: 240, roadName: 'Galle Road', etaMs: Date.now() + 600000, remainingDistanceM: 5200, remainingDurationS: 600, speedKmh: 30 };
+    s.send(p); await tick(); await tick();
+    expect(Array.from(C.decryptData(bike.last(P.CH.TURN_ICON)!.v, keys[5], iv))).toEqual([3, P.Icon.QUITE_LEFT]);
+    expect(new TextDecoder().decode(C.decryptData(bike.last(P.CH.TURN_ROAD)!.v, keys[5], iv).slice(1))).toBe('Galle Road');
+    const n = bike.writes.length;
+    s.send(p); await tick();
+    expect(bike.writes.length).toBe(n); // unchanged payload → no writes
+    s.send({ ...p, distanceToTurnM: 120 }); await tick(); await tick();
+    expect(bike.writes.length).toBe(n + 1); // only the distance slot
+    // the key pool was stored for silent reconnects
+    expect(localStorage.getItem('rl.bccu.pool.dev1')?.split(',').length).toBe(16);
+  });
+
+  it('times out with an honest message when the bike never answers', async () => {
+    const bike = fakeBike();
+    let msg = '';
+    const s = new BccuSession({ backend: bike.b, deviceId: 'dev2', timeoutMs: 20, onState: (st, m) => { if (st === 'failed') msg = m ?? ''; } });
+    await s.start();
+    await new Promise((r) => setTimeout(r, 60));
+    expect(s.state).toBe('failed');
+    expect(msg).toMatch(/approve/i);
+  });
+
+  it('does not write before authentication', async () => {
+    const bike = fakeBike();
+    const s = new BccuSession({ backend: bike.b, deviceId: 'dev3' });
+    await s.start();
+    s.send({ kind: 'turn', maneuver: 'STRAIGHT', distanceToTurnM: 10, roadName: 'x', etaMs: 0, remainingDistanceM: 10, remainingDurationS: 1, speedKmh: 0 });
+    await tick();
+    expect(bike.writes.length).toBe(0);
+  });
+});

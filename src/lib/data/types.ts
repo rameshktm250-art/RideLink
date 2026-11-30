@@ -1,0 +1,46 @@
+import type { LatLng } from '../geo';
+
+export interface Bike {
+  id: string;
+  nickname: string;
+  modelId: string;
+  year: number;
+  /** Web Bluetooth device id remembered for this bike (browser-local; may change if permissions are reset) */
+  bleDeviceId?: string;
+  bleDeviceName?: string;
+  /** manually entered odometer — live odometer is only shown if the bike exposes it (it doesn't over any verified interface) */
+  odometerKm: number;
+  createdAt: number;
+}
+
+export interface SavedPlace {
+  id: string;
+  name: string;
+  address: string;
+  location: LatLng;
+  kind: 'home' | 'work' | 'favourite' | 'recent';
+  ts: number;
+}
+
+export interface Trip {
+  id: string;
+  bikeId?: string;
+  startedAt: number;
+  endedAt: number;
+  destName: string;
+  distanceKm: number;
+  durationS: number;
+  avgSpeedKmh: number;
+  maxSpeedKmh: number;
+  simulated?: boolean;
+}
+
+export type MaintType = 'chain' | 'oil' | 'tyre' | 'brake' | 'coolant' | 'service' | 'other';
+export interface MaintItem {
+  id: string; bikeId: string; type: MaintType; title: string;
+  everyKm?: number; everyDays?: number;
+  lastDoneKm: number; lastDoneDate: string; // ISO yyyy-mm-dd
+}
+export interface ServiceRecord { id: string; bikeId: string; date: string; odometerKm: number; type: MaintType; notes: string; cost: number }
+export interface FuelEntry { id: string; bikeId: string; date: string; odometerKm: number; litres: number; cost: number }
+export interface SavedRoute { id: string; name: string; from: SavedPlace | null; to: SavedPlace; via: SavedPlace[]; ts: number }

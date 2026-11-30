@@ -1,0 +1,59 @@
+import { useState } from 'react';
+import { useAuth } from '../lib/auth/AuthContext';
+
+type Tab = 'in' | 'up' | 'reset';
+
+export default function Login() {
+  const a = useAuth();
+  const [tab, setTab] = useState<Tab>('in');
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [name, setName] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const run = async (fn: () => Promise<void>, okText?: string) => {
+    setBusy(true); setMsg(null);
+    try { await fn(); if (okText) setMsg({ ok: true, t: okText }); }
+    catch (e: any) { setMsg({ ok: false, t: String(e?.code ?? e?.message ?? e).replace('auth/', '').replace(/-/g, ' ') }); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className="safe-t mx-auto flex min-h-full max-w-md flex-col justify-center gap-6 px-5 py-10">
+      <div>
+        <div className="mb-3 inline-grid h-14 w-14 place-items-center rounded-2xl bg-accent text-3xl text-black">▲</div>
+        <h1 className="display text-5xl leading-none">RideLink</h1>
+        <p className="mt-2 text-muted">Free navigation and motorcycle toolkit. No subscription, no ads, and no VIN or chassis number needed.</p>
+      </div>
+
+      {a.cloudAvailable ? (
+        <div className="card space-y-4 p-5">
+          <div className="grid grid-cols-3 rounded-xl bg-panel2 p-1 text-sm font-bold">
+            {([['in', 'Sign in'], ['up', 'Create'], ['reset', 'Reset']] as const).map(([k, l]) => (
+              <button key={k} onClick={() => { setTab(k); setMsg(null); }} className={`rounded-lg py-2 ${tab === k ? 'bg-accent text-black' : 'text-muted'}`}>{l}</button>
+            ))}
+          </div>
+          <form className="space-y-3" onSubmit={(e) => {
+            e.preventDefault();
+            if (tab === 'in') run(() => a.signIn(email, pw));
+            if (tab === 'up') run(() => a.signUp(email, pw, name));
+            if (tab === 'reset') run(() => a.reset(email), 'If that address has an account, a reset link is on its way.');
+          }}>
+            {tab === 'up' && <input className="input" placeholder="Name or nickname" value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" />}
+            <input className="input" type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+            {tab !== 'reset' && <input className="input" type="password" required minLength={6} placeholder="Password (6+ characters)" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={tab === 'up' ? 'new-password' : 'current-password'} />}
+            <button className="btn btn-primary w-full" disabled={busy}>{tab === 'in' ? 'Sign in' : tab === 'up' ? 'Create free account' : 'Send reset link'}</button>
+          </form>
+          {tab !== 'reset' && <button className="btn w-full" disabled={busy} onClick={() => run(a.signInGoogle)}>Continue with Google</button>}
+          {msg && <div className={`rounded-xl p-3 text-sm ${msg.ok ? 'bg-green-950/60 text-green-300' : 'bg-red-950/60 text-red-300'}`}>{msg.t}</div>}
+        </div>
+      ) : (
+        <div className="card p-4 text-sm text-muted">Cloud accounts are not configured in this build (see <code>.env.example</code>). You can still use everything on this device.</div>
+      )}
+
+      <button className="btn w-full" onClick={a.useLocal}>Continue on this device only</button>
+      <p className="text-center text-xs text-muted">Independent app — not affiliated with, endorsed by or connected to KTM. Brand names belong to their owners.</p>
+    </div>
+  );
+}

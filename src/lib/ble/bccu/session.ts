@@ -1,0 +1,187 @@
+/**
+ * Experimental BCCU session: handshake + encrypted navigation writes over a BleBackend.
+ * Port of the navigation path of NavGen3's BccuConnectionService.kt (MIT). Unverified on hardware by RideLink.
+ *
+ * First pairing: the dashboard shows its own "add device" prompt and the rider must approve it there.
+ * RideLink never skips or fakes that step. If the bike refuses, this session simply times out.
+ */
+import type { BleBackend } from '../backend';
+import type { DashPayload } from '../../nav/types';
+import { formatClock, formatDistance } from '../../format';
+import * as C from './crypto';
+import * as P from './protocol';
+
+export type SessionState = 'idle' | 'handshaking' | 'ready' | 'failed';
+
+const poolKey = (id: string) => `rl.bccu.pool.${id}`;
+export const loadPool = (id: string): Uint8Array[] | null => {
+  try {
+    const s = localStorage.getItem(poolKey(id));
+    const keys = s?.split(',').map(C.fromHex);
+    return keys && keys.length === 16 && keys.every((k) => k.length === 16) ? keys : null;
+  } catch { return null; }
+};
+const savePool = (id: string, keys: Uint8Array[]) => { try { localStorage.setItem(poolKey(id), keys.map(C.toHex).join(',')); } catch { /* private mode */ } };
+export const forgetPool = (id: string) => { try { localStorage.removeItem(poolKey(id)); } catch { /* ignore */ } };
+
+export interface SessionOpts {
+  backend: BleBackend;
+  deviceId: string;
+  onState?: (s: SessionState, msg?: string) => void;
+  log?: (m: string) => void;
+  /** injectable for tests */
+  rnd?: (n: number) => Uint8Array;
+  timeoutMs?: number;
+  leftHandTraffic?: boolean;
+}
+
+export class BccuSession {
+  state: SessionState = 'idle';
+  private tempIv: Uint8Array | null = null;
+  private tempSecret: Uint8Array | null = null;
+  private keys: Uint8Array[] | null = null;
+  private active: Uint8Array | null = null;
+  private recoveries = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private queue: { ch: string; data: Uint8Array }[] = [];
+  private pumping = false;
+  private last = new Map<string, string>();
+  private rnd: (n: number) => Uint8Array;
+
+  constructor(private o: SessionOpts) { this.rnd = o.rnd ?? C.randomBytes; }
+
+  private log(m: string) { this.o.log?.(`[dash] ${m}`); }
+  private set(s: SessionState, msg?: string) { this.state = s; this.o.onState?.(s, msg); }
+
+  async start() {
+    this.reset();
+    this.set('handshaking');
+    const { backend, deviceId } = this.o;
+    await backend.subscribe(deviceId, P.SVC_MAIN, P.CH.AUTH_REQUEST, (v) => { void this.onAuth(v).catch((e) => this.log(`auth error: ${e?.message ?? e}`)); });
+    const known = !!loadPool(deviceId);
+    const budget = this.o.timeoutMs ?? (known ? 25_000 : 75_000);
+    this.timer = setTimeout(() => {
+      if (this.state !== 'ready') {
+        this.recoveries++;
+        this.set('failed', known
+          ? 'The dashboard did not finish the handshake. Switch the bike off and on, then try again.'
+          : 'The dashboard did not accept this phone. On the bike, approve the “add device” prompt, then try again. RideLink cannot skip it.');
+      }
+    }, budget);
+    this.log(known ? 'Waiting for dashboard (known phone)…' : 'Waiting for dashboard (first pairing: approve on the bike)…');
+  }
+
+  stop() { this.reset(); this.set('idle'); }
+  private reset() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null; this.tempIv = this.tempSecret = this.keys = this.active = null;
+    this.queue = []; this.last.clear();
+  }
+
+  private async replyControl(cmd: number) {
+    if (!this.tempIv || !this.tempSecret) return;
+    const msg = C.buildControlMessage(cmd, this.rnd);
+    await this.o.backend.write(this.o.deviceId, P.SVC_MAIN, P.CH.AUTH_REPLY, C.encryptControl(msg, this.tempSecret, this.tempIv));
+  }
+
+  /** Public for tests: feed one message received on AUTH_REQUEST. */
+  async onAuth(value: Uint8Array) {
+    if (!this.tempIv || !this.tempSecret) {
+      if (value.length < 16) return;
+      const m1 = value.slice(0, 16);
+      const m2 = this.rnd(16);
+      const { iv, secret } = C.computeTempIvAndSecret(m1, m2);
+      this.tempIv = iv; this.tempSecret = secret;
+      this.log('Received bike nonce, replying');
+      await this.o.backend.write(this.o.deviceId, P.SVC_MAIN, P.CH.AUTH_REPLY, m2);
+      return;
+    }
+    const dec = C.decryptControl(value, this.tempSecret, this.tempIv);
+    if (dec.length < 3) return;
+    const cmd = dec[2];
+    if (cmd === P.CMD_HELLO) {
+      const pool = loadPool(this.o.deviceId);
+      if (pool && this.recoveries === 0) {
+        this.keys = pool;
+        this.log('HELLO: reusing stored key pool');
+        await this.replyControl(P.CMD_GENERATE_KEYS);
+      } else {
+        this.log('HELLO: echoing; the dashboard decides whether to prompt');
+        await this.replyControl(P.CMD_HELLO);
+      }
+    } else if (cmd === P.CMD_GENERATE_KEYS) {
+      this.log('GENERATE_KEYS: deriving session keys');
+      this.keys = C.deriveSessionKeys(dec, C.buildMirrored(dec), this.tempIv, this.tempSecret);
+      savePool(this.o.deviceId, this.keys);
+      await this.replyControl(2);
+    } else if (cmd >= 16 && cmd <= 31) {
+      const idx = cmd & 0x0f;
+      if (!this.keys) { this.log(`Key index ${idx} requested but no key pool`); return; }
+      this.active = this.keys[idx];
+      await this.replyControl(P.CMD_KEY_ACK_BASE | idx);
+      if (this.state !== 'ready') {
+        if (this.timer) clearTimeout(this.timer);
+        this.recoveries = 0;
+        this.set('ready');
+        this.log(`Authenticated (key ${idx})`);
+        this.write(P.CH.NAVIGATION_STATE, P.navigationStatePayload(true, true));
+      }
+    }
+  }
+
+  private write(ch: string, payload: Uint8Array) {
+    if (!this.active || !this.tempIv) return;
+    const data = C.encryptData(payload, this.active, this.tempIv);
+    const i = this.queue.findIndex((q) => q.ch === ch);
+    if (i >= 0) this.queue[i] = { ch, data }; else this.queue.push({ ch, data });
+    void this.pump();
+  }
+
+  private async pump() {
+    if (this.pumping) return;
+    this.pumping = true;
+    try {
+      while (this.queue.length) {
+        const q = this.queue.shift()!;
+        try { await this.o.backend.write(this.o.deviceId, P.SVC_MAIN, q.ch, q.data); }
+        catch (e: any) { this.log(`write failed: ${e?.message ?? e}`); }
+      }
+    } finally { this.pumping = false; }
+  }
+
+  private slot(ch: string, bytes: Uint8Array) {
+    const k = C.toHex(bytes);
+    if (this.last.get(ch) === k) return;
+    this.last.set(ch, k);
+    this.write(ch, bytes);
+  }
+
+  /** Map a RideLink payload onto the dash's centre-screen slots; only changed slots are written. */
+  send(p: DashPayload) {
+    if (this.state !== 'ready') return;
+    const F = P.Visibility.FULL, OFF = P.Visibility.OFF;
+    if (p.kind === 'idle') {
+      this.slot(P.CH.TURN_ICON, P.turnIconPayload(P.Icon.UNDEFINED, OFF));
+      this.slot(P.CH.TURN_DISTANCE, P.labelPayload('', P.MAX.DISTANCE, OFF));
+      this.slot(P.CH.TURN_ROAD, P.labelPayload('', P.MAX.ROAD, OFF));
+      this.slot(P.CH.ETA, P.labelPayload('', P.MAX.ETA, OFF));
+      this.slot(P.CH.REMAINING_DISTANCE, P.labelPayload('', P.MAX.REMAINING, OFF));
+      return;
+    }
+    if (p.kind === 'arrived') {
+      this.slot(P.CH.TURN_ICON, P.turnIconPayload(P.Icon.END, F));
+      this.slot(P.CH.TURN_DISTANCE, P.labelPayload('', P.MAX.DISTANCE, OFF));
+      this.slot(P.CH.TURN_ROAD, P.labelPayload('Arrived', P.MAX.ROAD, F));
+      return;
+    }
+    if (p.kind === 'rerouting') {
+      this.slot(P.CH.TURN_ROAD, P.labelPayload('Rerouting', P.MAX.ROAD, F));
+      return;
+    }
+    this.slot(P.CH.TURN_ICON, P.turnIconPayload(P.iconFor(p.maneuver, this.o.leftHandTraffic ?? true), F));
+    this.slot(P.CH.TURN_DISTANCE, P.labelPayload(formatDistance(p.distanceToTurnM), P.MAX.DISTANCE, F));
+    this.slot(P.CH.TURN_ROAD, P.labelPayload(p.roadName || '', P.MAX.ROAD, F));
+    this.slot(P.CH.ETA, P.labelPayload(formatClock(new Date(p.etaMs)), P.MAX.ETA, F));
+    this.slot(P.CH.REMAINING_DISTANCE, P.labelPayload(formatDistance(p.remainingDistanceM), P.MAX.REMAINING, F));
+  }
+}

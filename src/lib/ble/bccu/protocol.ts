@@ -1,0 +1,72 @@
+/**
+ * BCCU GATT layout and payload builders, ported from NavGen3 (MIT) BccuProtocol.kt. Unverified on hardware by RideLink.
+ * Only the navigation subset is ported. Telemetry/RPC/handlebar-remote are intentionally left out.
+ */
+import type { Maneuver } from '../../nav/types';
+
+const u = (suffix: string) => `71ced1ac-${suffix}-44f5-9454-806ff70b3e02`;
+
+export const SVC_MAIN = u('0700');
+export const CH = {
+  AUTH_REQUEST: u('0701'), AUTH_REPLY: u('0702'), NAVIGATION_STATE: u('0703'), TURN_ICON: u('0704'),
+  TURN_DISTANCE: u('0705'), TURN_INFO: u('0706'), TURN_ROAD: u('0707'), ETA: u('0708'),
+  REMAINING_DISTANCE: u('0709'), NOTIFICATION: u('070a'),
+} as const;
+
+export const CMD_HELLO = 0;
+export const CMD_GENERATE_KEYS = 1;
+export const CMD_KEY_ACK_BASE = 16;
+
+export const MAX = { DISTANCE: 8, INFO: 16, ROAD: 32, ETA: 8, REMAINING: 8, NOTIFICATION: 16 } as const;
+
+export const Visibility = { UNKNOWN: -1, FULL: 3, HALF: 2, OFF: 1 } as const;
+export type Vis = (typeof Visibility)[keyof typeof Visibility];
+
+/** Subset of the dash's turn-icon codes that RideLink uses (values from BccuProtocol.TurnIcon). */
+export const Icon = {
+  UNDEFINED: 1, GO_STRAIGHT: 2, UTURN_RIGHT: 3, UTURN_LEFT: 4, KEEP_RIGHT: 5, LIGHT_RIGHT: 6, QUITE_RIGHT: 7,
+  HEAVY_RIGHT: 8, KEEP_MIDDLE: 9, KEEP_LEFT: 10, LIGHT_LEFT: 11, QUITE_LEFT: 12, HEAVY_LEFT: 13,
+  LEAVE_HIGHWAY_RIGHT_LANE: 16, LEAVE_HIGHWAY_LEFT_LANE: 17, START: 20, END: 21, FERRY: 22,
+  RAB_SECT_8_RH: 33, RAB_SECT_8_LH: 49,
+} as const;
+
+/** Routes API maneuver → dash icon. `leftHandTraffic` (Sri Lanka) selects the LH roundabout glyph. */
+export function iconFor(m: Maneuver, leftHandTraffic = true): number {
+  switch (m) {
+    case 'DEPART': return Icon.START;
+    case 'STRAIGHT': case 'NAME_CHANGE': case 'MERGE': return Icon.GO_STRAIGHT;
+    case 'TURN_LEFT': return Icon.QUITE_LEFT;
+    case 'TURN_RIGHT': return Icon.QUITE_RIGHT;
+    case 'TURN_SLIGHT_LEFT': return Icon.LIGHT_LEFT;
+    case 'TURN_SLIGHT_RIGHT': return Icon.LIGHT_RIGHT;
+    case 'TURN_SHARP_LEFT': return Icon.HEAVY_LEFT;
+    case 'TURN_SHARP_RIGHT': return Icon.HEAVY_RIGHT;
+    case 'UTURN_LEFT': return Icon.UTURN_LEFT;
+    case 'UTURN_RIGHT': return Icon.UTURN_RIGHT;
+    case 'RAMP_LEFT': return Icon.LEAVE_HIGHWAY_LEFT_LANE;
+    case 'RAMP_RIGHT': return Icon.LEAVE_HIGHWAY_RIGHT_LANE;
+    case 'FORK_LEFT': return Icon.KEEP_LEFT;
+    case 'FORK_RIGHT': return Icon.KEEP_RIGHT;
+    case 'ROUNDABOUT_LEFT': case 'ROUNDABOUT_RIGHT': return leftHandTraffic ? Icon.RAB_SECT_8_LH : Icon.RAB_SECT_8_RH;
+    case 'FERRY': case 'FERRY_TRAIN': return Icon.FERRY;
+    case 'ARRIVE': return Icon.END;
+    default: return Icon.UNDEFINED;
+  }
+}
+
+export function ellipsize(text: string, max: number): string {
+  if (text.length <= max) return text;
+  if (max <= 3) return text.slice(0, max);
+  return text.slice(0, max - 3) + '...';
+}
+
+const enc = new TextEncoder();
+export function labelPayload(text: string, max: number, vis: Vis = Visibility.FULL): Uint8Array {
+  const t = enc.encode(ellipsize(text, max));
+  const out = new Uint8Array(1 + t.length);
+  out[0] = vis & 0xff; out.set(t, 1);
+  return out;
+}
+export const turnIconPayload = (icon: number, vis: Vis = Visibility.FULL) => Uint8Array.of(vis & 0xff, icon & 0xff);
+export const navigationStatePayload = (guidanceOn: boolean, gpsIconOn: boolean, volume = 255) =>
+  Uint8Array.of((guidanceOn ? 1 : 0) | ((gpsIconOn ? 1 : 0) << 1), volume & 0xff);

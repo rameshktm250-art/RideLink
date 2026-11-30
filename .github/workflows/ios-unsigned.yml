@@ -1,0 +1,69 @@
+# Builds an UNSIGNED RideLink.ipa on a free GitHub-hosted Mac. No Apple Developer account, no Mac of your own.
+# You then sign it on your own PC/Mac with your free Apple ID (Sideloadly, AltStore, SideStore, iloader) — see docs/IOS.md.
+# Status: written but not yet run by the author. If a step fails, the log tells you which; docs/IOS.md lists the likely fixes.
+name: iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Build web bundle
+        env:
+          # All optional. Without a Maps key the app runs in demo mode. Keep the key referrer-restricted to https://localhost/*
+          VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
+          VITE_GOOGLE_MAP_ID: ${{ secrets.VITE_GOOGLE_MAP_ID }}
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+        run: npm run build
+
+      - name: Sync web bundle into the iOS project
+        run: npx cap sync ios
+
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App
+
+      - name: Compile for device without signing
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package .ipa
+        run: |
+          APP=$(find build/Build/Products -maxdepth 2 -name 'App.app' -path '*Release-iphoneos*' | head -n1)
+          test -n "$APP" || { echo "App.app not found"; find build/Build/Products -maxdepth 3; exit 1; }
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/RideLink.app
+          zip -qry RideLink-unsigned.ipa Payload
+          ls -lh RideLink-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RideLink-unsigned-ipa
+          path: RideLink-unsigned.ipa
+          retention-days: 14
