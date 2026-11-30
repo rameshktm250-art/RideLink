@@ -13,7 +13,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # arm64 pool (macos-latest) was repeatedly out of capacity; the Intel pool is a separate queue
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
