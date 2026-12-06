@@ -11,7 +11,8 @@ import { Icon } from './Icon';
 
 /** A friendly name: your bike as you know it, never a raw Bluetooth id. */
 export function useKtmName() {
-  const { bike } = useActiveRider();
+  const { bike, rider } = useActiveRider();
+  try { if (rider?.name) localStorage.setItem('rl.greetName', rider.name.split(' ')[0]); } catch { /* */ }
   const ble = useBle();
   const model = bike ? modelById(bike.modelId) : null;
   const title = model ? `KTM ${model.label.replace(/\s*\(.*\)/, '').replace(/^KTM\s+/i, '')}` : 'My KTM';
@@ -52,7 +53,7 @@ export function KtmConnectCard() {
     off: ['Not connected', 'Switch the bike on and tap Connect.'],
     searching: ['Looking for your KTM…', 'Keep the ignition on and the bike close.'],
     linking: ['Linking the dashboard…', 'First time? Approve “add device” on the TFT.'],
-    ready: ['Ready ✓', 'Directions will show on your TFT when you navigate.'],
+    ready: ['Ready ✓', 'The TFT should have greeted you for a few seconds. Directions show when you navigate.'],
     problem: ['Not linked yet', dash.state === 'failed' ? 'RideLink will retry by itself. If it keeps failing, see the guide.' : (ble.error ?? 'See the guide below.')],
   };
   const tone = phase === 'ready' ? 'text-green-400' : phase === 'problem' ? 'text-amber-300' : phase === 'off' ? 'text-muted' : 'text-accent';
@@ -80,7 +81,14 @@ export function KtmConnectCard() {
       {ble.state === 'connected' && dash.state === 'ready' && !navigating && (
         <div className="space-y-2 rounded-2xl bg-panel2 p-3">
           <button className="btn btn-primary press w-full" disabled={testing} onClick={runTest}>{testing ? 'Look at the TFT now…' : 'Test TFT (show a sample arrow)'}</button>
-          <div className="text-xs text-muted">You should see a right-turn arrow, 150 m and “RideLink test” on the bike for 10 s.</div>
+          <div className="text-xs text-muted">On the TFT for 10 s: a right-turn arrow with 150 m and “RideLink test”, and a “RideLink test” banner at the bottom.</div>
+          <details className="text-xs text-muted"><summary className="cursor-pointer font-semibold">What did you see?</summary>
+            <ul className="mt-1 list-disc space-y-1 pl-4">
+              <li><b>Arrow + banner:</b> all good, navigation will show.</li>
+              <li><b>Banner only, no arrow:</b> the TFT reads RideLink but keeps its navigation screen off. Check the official KTM app’s navigation shows on your TFT; if it doesn’t either, the bike’s connectivity/navigation feature may need activating by your KTM dealer.</li>
+              <li><b>Nothing at all:</b> tap Re-pair below, approve “add device” on the TFT, then test again.</li>
+            </ul>
+          </details>
           {dash.stats && (
             <div className="rounded-xl bg-panel px-3 py-2 font-mono text-[11px] leading-5" aria-label="Link self-check">
               <div>Keys: <b className={dash.stats.keys === 'fresh' ? 'text-green-400' : 'text-amber-300'}>{dash.stats.keys === 'fresh' ? 'fresh from the TFT' : dash.stats.keys === 'saved' ? 'saved earlier (may be stale)' : 'not set'}</b></div>

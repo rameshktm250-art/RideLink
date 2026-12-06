@@ -241,7 +241,9 @@ describe('switching the TFT into guidance (order used by the Gen-3 apps that wor
   it('mode A (default) = exactly the first working build: NAVIGATION_STATE [03 FF] only, no extra requests', async () => {
     const { events, bike, iv, key } = await run();
     expect(events.filter((e) => e.startsWith('sub ')).map((e) => e.slice(4))).toEqual(['0701']); // only the auth channel
-    expect(events.filter((e) => e.startsWith('write '))).toEqual(['write 0703']);
+    const writes = events.filter((e) => e.startsWith('write '));
+    expect(writes[0]).toBe('write 0703');                                   // navigation on, first
+    expect(writes.slice(1).sort()).toEqual(['write 0704', 'write 0705', 'write 070a', 'write 0707'].sort()); // greeting + banner
     expect(Array.from(C.decryptData(bike.last(P.CH.NAVIGATION_STATE)!.v, key, iv))).toEqual([3, 255]);
     await new Promise((r) => setTimeout(r, 3200));
     expect(bike.writes.some((w) => w.ch === P.PRPC.REQUEST)).toBe(false); // no engine-data burst
@@ -288,5 +290,24 @@ describe('keys (why "Linked" can still show nothing)', () => {
     bike.push(C.encryptControl(hello, secret, iv)); await tick();
     expect(C.decryptControl(bike.last(P.CH.AUTH_REPLY)!.v, secret, iv)[4]).toBe(P.CMD_GENERATE_KEYS);
     expect(keys).toBe('saved');
+  });
+});
+
+describe('connect greeting (as Navigator Gen3 does)', () => {
+  it('START icon + "Hi <name>!" in the guidance area and a bottom banner, right after linking', async () => {
+    const bike = fakeBike();
+    const s = new BccuSession({ backend: bike.b, deviceId: 'devH', rnd: seq(11), greetName: 'Romi' });
+    await s.start();
+    const m1 = seq(200)(16); bike.push(m1); await tick();
+    const { iv, secret } = C.computeTempIvAndSecret(m1, bike.last(P.CH.AUTH_REPLY)!.v);
+    const gk = Uint8Array.from({ length: 16 }, (_, i) => (i * 13 + 5) & 0xff); gk[2] = P.CMD_GENERATE_KEYS;
+    bike.push(C.encryptControl(gk, secret, iv)); await tick();
+    const key = C.deriveSessionKeys(gk, C.buildMirrored(gk), iv, secret)[2];
+    const sel = new Uint8Array(16).fill(7); sel[2] = 16 | 2; bike.push(C.encryptControl(sel, secret, iv));
+    for (let i = 0; i < 10; i++) await tick();
+    expect(Array.from(C.decryptData(bike.last(P.CH.TURN_ICON)!.v, key, iv))).toEqual([3, P.Icon.START]);
+    expect(new TextDecoder().decode(C.decryptData(bike.last(P.CH.TURN_ROAD)!.v, key, iv).slice(1))).toBe('Hi Romi!');
+    const banner = C.decryptData(bike.last(P.CH.NOTIFICATION)!.v, key, iv);
+    expect(banner[0]).toBe(3); expect(new TextDecoder().decode(banner.slice(2))).toBe('RideLink linked');
   });
 });

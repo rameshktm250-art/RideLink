@@ -54,6 +54,8 @@ export interface SessionOpts {
    * our display writes, so nothing shows. Fresh keys every time is what the first, working build did.
    */
   reuseKeys?: boolean;
+  /** shown on the TFT right after linking (like Navigator Gen3's greeting) */
+  greetName?: string;
   /** live counters for the self-check shown on the Connect card */
   onStats?: (s: LinkStats) => void;
 }
@@ -190,6 +192,7 @@ export class BccuSession {
     const mode = this.o.navStart ?? 'original';
     if (mode === 'original') {
       this.startGuidance();
+      this.greet();
       if (this.o.liveEngine) setTimeout(() => void this.startTelemetry(), 3000);
       return;
     }
@@ -198,8 +201,31 @@ export class BccuSession {
     try { await backend.subscribe(deviceId, P.SVC_MAIN, P.CH.TBT_NAV_REQUEST, (v) => this.log(`Dashboard nav request (${v.length} bytes)`)); this.log('Listening for dashboard navigation requests (070b)'); }
     catch (e: any) { this.log(`070b not offered: ${e?.message ?? e}`); }
     this.startGuidance();
+    this.greet();
     if (this.o.liveEngine) setTimeout(() => void this.startTelemetry(), 3000); // probes later, rider-visible writes first (as KTMnav does)
   }
+
+  private greetTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Connect greeting, as Navigator Gen3 does: START icon + "Hi <name>!" in the guidance area, plus a bottom banner.
+   * Also a live test: if the banner shows but not the guidance area, the TFT reads us but keeps its navigation view off.
+   */
+  greet() {
+    const F = P.Visibility.FULL, OFF = P.Visibility.OFF;
+    const hi = this.o.greetName?.trim() ? `Hi ${this.o.greetName.trim()}!` : 'RideLink ready';
+    this.slot(P.CH.TURN_ICON, P.turnIconPayload(P.Icon.START, F));
+    this.slot(P.CH.TURN_ROAD, P.labelPayload(hi, P.MAX.ROAD, F));
+    this.slot(P.CH.TURN_DISTANCE, P.labelPayload('', P.MAX.DISTANCE, OFF));
+    this.write(P.CH.NOTIFICATION, P.notificationPayload('RideLink linked', 6), P.SVC_MAIN, false);
+    if (this.greetTimer) clearTimeout(this.greetTimer);
+    // clear after 6 s unless navigation has already replaced it
+    this.greetTimer = setTimeout(() => {
+      if (this.last.get(P.CH.TURN_ICON) === C.toHex(P.turnIconPayload(P.Icon.START, F))) this.send({ kind: 'idle' } as any);
+    }, 6000);
+  }
+
+  /** bottom banner on the TFT (070a) */
+  banner(text: string, icon = 6) { if (this.state === 'ready') this.write(P.CH.NOTIFICATION, P.notificationPayload(text, icon), P.SVC_MAIN, false); }
 
   /** Tell the dash that turn-by-turn guidance is on (repeated by refresh()). */
   private startGuidance() {

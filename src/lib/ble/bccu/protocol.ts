@@ -74,6 +74,13 @@ export function labelPayload(text: string, max: number, vis: Vis = Visibility.FU
   out[0] = vis & 0xff; out.set(t, 1);
   return out;
 }
+/** NOTIFICATION (070a) bottom banner: [visibility][icon][text ≤16] (icons: 6 = information, 3 = target reached) */
+export function notificationPayload(text: string, icon = 6, vis: Vis = Visibility.FULL): Uint8Array {
+  const t = enc.encode(text.slice(0, 16));
+  const out = new Uint8Array(2 + t.length);
+  out[0] = vis & 0xff; out[1] = icon & 0xff; out.set(t, 2);
+  return out;
+}
 export const turnIconPayload = (icon: number, vis: Vis = Visibility.FULL) => Uint8Array.of(vis & 0xff, icon & 0xff);
 export const navigationStatePayload = (guidanceOn: boolean, gpsIconOn: boolean, volume = 255) =>
   Uint8Array.of((guidanceOn ? 1 : 0) | ((gpsIconOn ? 1 : 0) << 1), volume & 0xff);
