@@ -32,6 +32,8 @@ interface Settings {
   activeRiderId: string;
   /** top of the speed bar, km/h */
   speedScaleKmh: number;
+  /** start/stop ride recording automatically (timeline) */
+  autoRecord: boolean;
   redlineRpm: number;
   region: string;
   widgets: Record<WidgetId, boolean>;
@@ -46,7 +48,7 @@ const KEY = 'rl.settings';
 const defaults = {
   theme: 'dark' as const, units: 'metric' as Units, voice: true, preferTwoWheeler: true,
   avoidHighways: true, avoidTolls: true, avoidFerries: false, region: 'lk',
-  bikeLegalOnly: true, trafficAware: true, trafficLayer: false, mapType: 'roadmap' as const, accent: '#ff6600', activeBikeId: '', v: 4, engine: 'osm' as const, rpmMax: 12000, redlineRpm: 10000, riderName: '', activeRiderId: '', speedScaleKmh: 160,
+  bikeLegalOnly: true, trafficAware: true, trafficLayer: false, mapType: 'roadmap' as const, accent: '#ff6600', activeBikeId: '', v: 4, engine: 'osm' as const, rpmMax: 12000, redlineRpm: 10000, riderName: '', activeRiderId: '', speedScaleKmh: 160, autoRecord: true,
   widgets: { eta: true, remaining: true, speed: true, tft: false },
   safetyLock: true, speedAlertKmh: 70, notifyMaintenance: true,
 };

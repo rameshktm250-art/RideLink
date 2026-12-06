@@ -12,11 +12,11 @@ export const nativeWatcherActive = () => watcherId != null;
  * Native location updates that keep running while the phone is locked (iOS UIBackgroundModes=location).
  * Only started while navigating, to save battery. iOS shows the blue "location in use" pill while active.
  */
-export async function startBackgroundFixes(onFix: (f: Fix) => void, onError: (msg: string) => void): Promise<boolean> {
+export async function startBackgroundFixes(onFix: (f: Fix) => void, onError: (msg: string) => void, opts: { distanceFilter?: number; message?: string } = {}): Promise<boolean> {
   if (!isNative || watcherId) return false;
   try {
     watcherId = await BG.addWatcher(
-      { backgroundTitle: 'RideLink', backgroundMessage: 'Navigating', requestPermissions: true, stale: false, distanceFilter: 0 },
+      { backgroundTitle: 'RideLink', backgroundMessage: opts.message ?? 'Navigating', requestPermissions: true, stale: false, distanceFilter: opts.distanceFilter ?? 0 },
       (loc: Location | undefined, err) => {
         if (err) { onError(err.code === 'NOT_AUTHORIZED' ? 'Location permission is off. Set Location to “Always” for RideLink in iOS Settings.' : err.message); return; }
         if (!loc) return;

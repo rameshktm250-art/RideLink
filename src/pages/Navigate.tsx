@@ -70,7 +70,7 @@ export default function Navigate() {
   const route = nav.routes[nav.selected];
   const badges = useMemo(() => routeBadges(nav.routes), [nav.routes]);
 
-  useEffect(() => nav.watchLocation(), []); // eslint-disable-line
+  useEffect(() => { nav.watchLocation(); }, []); // eslint-disable-line -- keep watching on other tabs (auto-record)
   useEffect(() => { setVoiceEnabled(st.voice); }, [st.voice]);
   useEffect(() => { setSnap(preview ? 'half' : 'peek'); setOpenRoute(null); }, [nav.mode]); // eslint-disable-line
   useEffect(() => { ktmGen3.onState = () => tick((n) => n + 1); }, []);

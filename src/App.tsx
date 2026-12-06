@@ -23,7 +23,14 @@ export default function App() {
   const [intro, setIntro] = useState(true); // the intro always plays on launch
   useEffect(() => {
     if (pending && user) { trips.upsert(pending); useNav.getState().ackTrip(); }
-  }, [pending]); // eslint-disable-line
+  }, [pending, user]); // eslint-disable-line
+  // after sign-in: rescue a ride cut short by the app closing, and start auto-record's low-power watch
+  useEffect(() => {
+    if (!user) return;
+    useNav.getState().recoverRide();
+    useNav.getState().watchLocation();
+    useNav.getState().syncAutoRecord();
+  }, [user]);
   const splash = intro ? <Splash onDone={() => setIntro(false)} /> : null;
   if (loading) return <>{splash}<div className="grid h-full place-items-center text-muted">Loading…</div></>;
   if (!user) return <>{splash}<Login /></>;

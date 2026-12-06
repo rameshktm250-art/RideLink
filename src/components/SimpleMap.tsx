@@ -10,6 +10,7 @@ import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
  * Tiles: OpenStreetMap standard layer (attribution kept visible, as its tile policy requires).
  */
 const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const fitOpts = (m: L.Map, bottomInset?: number): L.FitBoundsOptions => (m.getSize().y < 420 ? { padding: [24, 24], maxZoom: 16 } : { paddingTopLeft: [40, 140], paddingBottomRight: [70, Math.round((bottomInset ?? 360) + 20)], maxZoom: 16 });
 const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff6a00';
 const ll = (p: { lat: number; lng: number }): L.LatLngExpression => [p.lat, p.lng];
 const dotIcon = (color: string, size: number, label = '') => L.divIcon({
@@ -48,13 +49,13 @@ export default function SimpleMap(p: OsmMapProps) {
     g.clearLayers();
     const order = p.routes.map((_, i) => i).sort((a, b) => (a === p.selected ? 1 : b === p.selected ? -1 : 0));
     for (const i of order) {
-      const r = p.routes[i]; const sel = i === p.selected;
+      const r = p.routes[i]; const sel = i === p.selected || p.selected < 0;
       const pts = r.path.map(ll);
       L.polyline(pts, { color: sel ? '#000' : '#3f3f46', weight: sel ? 11 : 8, opacity: 0.55 }).addTo(g);
       L.polyline(pts, { color: sel ? accent() : '#9aa0aa', weight: sel ? 7 : 5, opacity: 1 }).on('click', (e) => { L.DomEvent.stopPropagation(e); cb.current.onSelectRoute?.(i); }).addTo(g);
     }
-    const r = p.routes[p.selected];
-    if (!p.following && r?.path.length) m.fitBounds(L.latLngBounds(r.path.map(ll)), { paddingTopLeft: [40, 140], paddingBottomRight: [70, Math.round((p.bottomInset ?? 360) + 20)], maxZoom: 16 });
+    const fit = p.selected < 0 ? p.routes.flatMap((x) => x.path) : (p.routes[p.selected]?.path ?? []);
+    if (!p.following && fit.length) m.fitBounds(L.latLngBounds(fit.map(ll)), fitOpts(m, p.bottomInset));
   }, [p.routes, p.selected, p.following]); // eslint-disable-line
 
   // destination / stops
@@ -73,7 +74,7 @@ export default function SimpleMap(p: OsmMapProps) {
     if (p.pins?.length && !p.following) {
       const b = L.latLngBounds(p.pins.map((x) => ll(x.location)));
       if (p.position) b.extend(ll(p.position));
-      m.fitBounds(b, { paddingTopLeft: [40, 140], paddingBottomRight: [70, Math.round((p.bottomInset ?? 360) + 20)], maxZoom: 16 });
+      m.fitBounds(b, fitOpts(m, p.bottomInset));
     }
   }, [p.pins]); // eslint-disable-line
 

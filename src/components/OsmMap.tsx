@@ -23,6 +23,8 @@ export interface OsmMapProps {
 export const STYLE = { light: 'https://tiles.openfreemap.org/styles/liberty', dark: 'https://tiles.openfreemap.org/styles/dark' };
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 const ll = (p: LatLng): [number, number] => [p.lng, p.lat];
+/** generous padding on the full-screen map (search bar, sheet), small padding in small embedded maps */
+const pad = (m: MLMap, bottomInset?: number) => (m.getContainer().clientHeight < 420 ? { top: 24, bottom: 24, left: 24, right: 24 } : { top: 140, bottom: Math.round((bottomInset ?? 360) + 20), left: 40, right: 70 });
 const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff6a00';
 
 function circle(c: LatLng, r: number): GeoJSON.Feature {
@@ -114,13 +116,13 @@ export default function OsmMap(p: OsmMapProps) {
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
     const src = m.getSource('routes') as GeoJSONSource | undefined; if (!src) return;
-    src.setData({ type: 'FeatureCollection', features: p.routes.map((r, i) => ({ type: 'Feature', properties: { i, sel: i === p.selected ? 1 : 0 }, geometry: { type: 'LineString', coordinates: r.path.map(ll) } })) });
+    src.setData({ type: 'FeatureCollection', features: p.routes.map((r, i) => ({ type: 'Feature', properties: { i, sel: i === p.selected || p.selected < 0 ? 1 : 0 }, geometry: { type: 'LineString', coordinates: r.path.map(ll) } })) });
     m.setPaintProperty('route-line', 'line-color', ['case', ['==', ['get', 'sel'], 1], accent(), '#9aa0aa']);
-    const r = p.routes[p.selected];
-    if (!p.following && r?.path.length) {
+    const fit = p.selected < 0 ? p.routes.flatMap((x) => x.path) : (p.routes[p.selected]?.path ?? []);
+    if (!p.following && fit.length) {
       const b = new maplibregl.LngLatBounds();
-      r.path.forEach((pt) => b.extend(ll(pt)));
-      m.fitBounds(b, { padding: { top: 140, bottom: Math.round((p.bottomInset ?? 360) + 20), left: 40, right: 70 }, duration: 700, maxZoom: 16 });
+      fit.forEach((pt) => b.extend(ll(pt)));
+      m.fitBounds(b, { padding: pad(m, p.bottomInset), duration: 700, maxZoom: 16 });
     }
   }, [p.routes, p.selected, ready, p.following, rev]); // eslint-disable-line
 
@@ -145,7 +147,7 @@ export default function OsmMap(p: OsmMapProps) {
       const b = new maplibregl.LngLatBounds();
       p.pins.forEach((x) => b.extend(ll(x.location)));
       if (p.position) b.extend(ll(p.position));
-      m.fitBounds(b, { padding: { top: 140, bottom: Math.round((p.bottomInset ?? 360) + 20), left: 40, right: 70 }, duration: 600, maxZoom: 16 });
+      m.fitBounds(b, { padding: pad(m, p.bottomInset), duration: 600, maxZoom: 16 });
     }
   }, [p.pins, ready]); // eslint-disable-line
 
