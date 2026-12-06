@@ -9,6 +9,9 @@ import { haversine } from '../lib/geo';
 import { formatDistance, uid } from '../lib/format';
 import type { Place } from '../lib/nav/types';
 import type { SavedPlace } from '../lib/data/types';
+import { FavouriteDialog, favName } from '../components/nav/FavouriteDialog';
+import { SearchOverlay } from '../components/nav/SearchOverlay';
+import { Icon, type IconName } from '../components/Icon';
 
 interface Contact { id: string; name: string; phone: string }
 
@@ -22,6 +25,9 @@ export default function Places() {
   const [busy, setBusy] = useState(false);
   const [c, setC] = useState({ name: '', phone: '' });
   const [shareMsg, setShareMsg] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [favFor, setFavFor] = useState<Place | null>(null);
+  const [favEdit, setFavEdit] = useState<SavedPlace | undefined>(undefined);
 
   const route = (p: Place) => { nav.plan(p); go('/'); };
   const home = places.items.find((p) => p.kind === 'home');
@@ -98,7 +104,26 @@ export default function Places() {
           )}
         </section>
 
-        <PlaceList title="Favourites" items={favs} onGo={route} onRemove={(id) => places.remove(id)} empty="Tap ☆ on a destination to save it." />
+        <section className="space-y-2">
+          <div className="flex items-center justify-between"><div className="label">Favourites · tap to ride there</div>
+            <button className="qa press !py-1.5" onClick={() => setAdding(true)}><Icon name="plus" size={14} />Add favourite</button></div>
+          {favs.length === 0 && <div className="card p-4 text-sm text-muted">Save the places you ride to often (your mechanic, a friend's house, a fuel station) with your own name. Search, paste a Google Maps link, or tap ☆ on a route.</div>}
+          <div className="grid grid-cols-2 gap-2">
+            {favs.sort((a, b) => a.ts - b.ts).map((f, i) => (
+              <div key={f.id} className="card ktm-cut rise relative overflow-hidden" style={{ animationDelay: `${i * 40}ms` }}>
+                <button className="w-full p-3 text-left" onClick={() => route(f)}>
+                  <span className="mb-1 grid h-9 w-9 place-items-center rounded-lg bg-accent text-black"><Icon name={(f.icon as IconName) ?? 'star'} size={18} /></span>
+                  <span className="block truncate font-extrabold">{favName(f)}</span>
+                  <span className="block truncate text-[11px] text-muted">{f.label ? f.name : f.address}</span>
+                  {nav.position && <span className="block text-[11px] text-accent">{formatDistance(haversine(nav.position, f.location))}</span>}
+                </button>
+                <button className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-lg text-muted active:bg-panel2" onClick={() => { setFavEdit(f); setFavFor(f); }} aria-label={`Edit ${favName(f)}`}><Icon name="edit" size={15} /></button>
+              </div>
+            ))}
+          </div>
+        </section>
+        <SearchOverlay open={adding} title="Add favourite" onClose={() => setAdding(false)} onPick={(p) => { setFavEdit(undefined); setFavFor(p); }} bias={nav.position} saved={places.items.filter((x) => x.kind === 'recent')} />
+        <FavouriteDialog place={favFor} existing={favEdit} onClose={() => { setFavFor(null); setFavEdit(undefined); }} onSave={(p) => places.upsert(p)} onDelete={() => favEdit && places.remove(favEdit.id)} />
         <PlaceList title="Recent destinations" items={recents} onGo={route} onRemove={(id) => places.remove(id)} empty="Nothing yet." />
 
         <section className="card space-y-3 p-4">

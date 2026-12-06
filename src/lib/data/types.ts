@@ -29,6 +29,10 @@ export interface SavedPlace {
   location: LatLng;
   kind: 'home' | 'work' | 'favourite' | 'recent' | 'parking';
   ts: number;
+  /** your own name for it, e.g. "My mechanic" (falls back to name) */
+  label?: string;
+  /** icon for favourites */
+  icon?: string;
 }
 
 export interface Trip {

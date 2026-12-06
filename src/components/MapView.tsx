@@ -29,6 +29,7 @@ interface Props {
   mapType?: 'roadmap' | 'hybrid';
   /** px hidden by the bottom sheet, so fitted routes stay visible */
   bottomInset?: number;
+  onFreeCamera?: (free: boolean) => void;
 }
 
 const dot = (color: string, size = 18) => {

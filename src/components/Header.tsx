@@ -19,5 +19,5 @@ export function PageHeader({ title, sub, right }: { title: string; sub?: string;
 }
 
 export const Page = ({ children }: { children: ReactNode }) => (
-  <div className="mx-auto max-w-xl space-y-4 px-4 pb-28 pt-4">{children}</div>
+  <div className="page-body mx-auto max-w-xl space-y-4 px-4 pb-28 pt-4">{children}</div>
 );

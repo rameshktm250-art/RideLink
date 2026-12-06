@@ -46,7 +46,8 @@ describe('NavEngine', () => {
   it('requests a reroute only after several consecutive off-route fixes', () => {
     const r = demoLoop(centre); const e = new NavEngine(); const evs: EngineEvent[] = [];
     e.subscribe((_, ev) => ev && evs.push(ev)); e.start(r, 0);
-    const off = (d: number): Fix => ({ ...fixAt(r, d), pos: destination(pointAtDistance(r.path, r.cum, d), 90, 150) });
+    const off = (d: number): Fix => ({ ...fixAt(r, d), speed: 8, pos: destination(pointAtDistance(r.path, r.cum, d), 90, 150) });
+    e.update({ ...fixAt(r, 190), speed: 8 }); // rider is on the route first
     e.update(off(200)); e.update(off(210));
     expect(evs.some((x) => x.type === 'reroute')).toBe(false);
     e.update(off(220));
@@ -54,8 +55,20 @@ describe('NavEngine', () => {
     expect(e.snapshot.status).toBe('rerouting');
     // a good fix in between resets the counter
     const e2 = new NavEngine(); const evs2: EngineEvent[] = []; e2.subscribe((_, ev) => ev && evs2.push(ev)); e2.start(r, 0);
+    e2.update({ ...fixAt(r, 190), speed: 8 });
     e2.update(off(200)); e2.update(off(210)); e2.update(fixAt(r, 220)); e2.update(off(230)); e2.update(off(240));
     expect(evs2.some((x) => x.type === 'reroute')).toBe(false);
+  });
+
+  it('starting away from the road points to the route instead of rerouting, and never loops', () => {
+    const r = demoLoop(centre); const e = new NavEngine(); const evs: EngineEvent[] = [];
+    e.subscribe((_, ev) => ev && evs.push(ev)); e.start(r, 0);
+    const home = destination(r.path[0], 90, 120); // parked 120 m east of the road
+    for (let k = 0; k < 6; k++) e.update({ pos: home, speed: 0, heading: 270, accuracy: 5, t: k * 2000 });
+    expect(evs.some((x) => x.type === 'reroute')).toBe(false);
+    expect(e.snapshot.status).toBe('navigating');
+    expect(e.snapshot.nextInstruction).toMatch(/^Head to/);
+    expect(e.snapshot.nextManeuver).toBe('STRAIGHT'); // facing west, the road is straight ahead
   });
 
   it('ignores poor-accuracy fixes and detects arrival', () => {

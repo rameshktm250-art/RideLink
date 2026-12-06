@@ -17,6 +17,8 @@ export interface OsmMapProps {
   recenterSignal?: number; dark: boolean; bottomInset?: number;
   /** called when this phone can't draw the vector map, so the caller can switch renderer */
   onFail?: (reason: string) => void;
+  /** the rider moved/zoomed the map by hand: following pauses until ME (recenter) */
+  onFreeCamera?: (free: boolean) => void;
 }
 
 /** OpenFreeMap vector styles: free, no key, no limits. Map data © OpenStreetMap contributors. */
@@ -50,6 +52,7 @@ export default function OsmMap(p: OsmMapProps) {
   const arrow = useRef<HTMLDivElement | null>(null);
   const cb = useRef(p); cb.current = p;
   const styleDark = useRef(p.dark);
+  const freeCam = useRef(false);
   const applyStyleRef = useRef<((dark: boolean) => Promise<void>) | null>(null);
 
   // map + sources/layers (re-added after a style switch)
@@ -66,6 +69,9 @@ export default function OsmMap(p: OsmMapProps) {
       });
     } catch (e: any) { setErr(e?.message ?? 'WebGL is not available'); cb.current.onFail?.(`WebGL: ${e?.message ?? e}`); return; }
     map.current = m;
+    // only real finger/mouse gestures carry originalEvent; our own easeTo calls do not
+    const userMove = (e: any) => { if (e?.originalEvent && !freeCam.current) { freeCam.current = true; cb.current.onFreeCamera?.(true); } };
+    m.on('dragstart', userMove); m.on('zoomstart', userMove); m.on('rotatestart', userMove); m.on('pitchstart', userMove);
     m.on('webglcontextlost', () => cb.current.onFail?.('WebGL context lost'));
     const applyStyle = (dark: boolean) => loadOfmStyle(dark ? STYLE.dark : STYLE.light)
       .catch(() => (dark ? loadOfmStyle(STYLE.light) : Promise.reject(new Error('style'))))
@@ -169,18 +175,22 @@ export default function OsmMap(p: OsmMapProps) {
     if (arrow.current && p.heading != null) arrow.current.style.transform = `rotate(${p.heading - (p.following ? m.getBearing() : 0)}deg)`;
     const acc = m.getSource('acc') as GeoJSONSource | undefined;
     acc?.setData(p.accuracy && p.accuracy > 8 && !p.following ? { type: 'FeatureCollection', features: [circle(p.position, p.accuracy)] } : EMPTY);
-    if (p.following) {
+    if (p.following && !freeCam.current) {
       m.easeTo({ center: ll(p.position), zoom: 17, bearing: p.heading ?? m.getBearing(), pitch: 50, duration: 900, padding: { top: 0, bottom: 260, left: 0, right: 0 } });
     }
   }, [p.position, p.heading, p.following, p.accuracy, ready, rev]); // eslint-disable-line
 
   useEffect(() => {
-    const m = map.current; if (!m || !p.following) { if (m && !p.following) m.easeTo({ pitch: 0, bearing: 0, duration: 500, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); return; }
+    const m = map.current;
+    if (freeCam.current) { freeCam.current = false; cb.current.onFreeCamera?.(false); }
+    if (m && !p.following) m.easeTo({ pitch: 0, bearing: 0, duration: 500, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
   }, [p.following]);
 
   useEffect(() => {
     const m = map.current; if (!p.recenterSignal || !m || !p.position) return;
-    m.easeTo({ center: ll(p.position), zoom: 16, duration: 600 });
+    if (freeCam.current) { freeCam.current = false; cb.current.onFreeCamera?.(false); }
+    if (p.following) m.easeTo({ center: ll(p.position), zoom: 17, bearing: p.heading ?? m.getBearing(), pitch: 50, duration: 700, padding: { top: 0, bottom: 260, left: 0, right: 0 } });
+    else m.easeTo({ center: ll(p.position), zoom: 16, duration: 600 });
   }, [p.recenterSignal]); // eslint-disable-line
 
   if (err) return <div className="grid h-full place-items-center bg-bg p-6 text-center text-sm text-muted">Map could not start: {err}</div>;

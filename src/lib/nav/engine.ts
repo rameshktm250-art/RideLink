@@ -67,11 +67,16 @@ export class NavEngine {
   /** the actual destination pin (may be off the road where the route ends) */
   private target: { location: LatLng; name: string } | null = null;
   private approachSpoken = false;
+  /** has the rider reached the route yet? (they may start in a house, car park or side lane) */
+  private joined = false;
+  private startOff: number | null = null;
+  private lastRerouteT = -Infinity;
 
   start(route: Route, nowMs = Date.now(), announce = true, target?: { location: LatLng; name: string } | null) {
     this.route = route;
     if (target !== undefined) this.target = target;
     if (announce) this.approachSpoken = false;
+    this.joined = false; this.startOff = null;
     this.offCount = 0;
     this.lastAlong = 0;
     this.spoken.clear();
@@ -141,9 +146,31 @@ export class NavEngine {
       // leaving the road to reach the destination itself (car park, lane, shop entrance): guide, don't reroute
       return this.approach(fix, speedKmh);
     }
+    if (!this.joined) {
+      if (proj.offRoute <= this.opts.offRouteThresholdM) this.joined = true;
+      else {
+        this.startOff ??= proj.offRoute;
+        // not on the road yet (starting from home, a car park…): point to the route instead of rerouting,
+        // unless the rider is clearly heading away from it
+        if (proj.offRoute < Math.max(400, this.startOff + 250)) {
+          const h = fix.heading ?? this.snap.headingDeg;
+          const rel = h == null ? 0 : ((bearing(fix.pos, proj.point) - h + 540) % 360) - 180;
+          const a = Math.abs(rel), L = rel < 0;
+          const m: Maneuver = a < 25 ? 'STRAIGHT' : a < 70 ? (L ? 'TURN_SLIGHT_LEFT' : 'TURN_SLIGHT_RIGHT') : a < 150 ? (L ? 'TURN_LEFT' : 'TURN_RIGHT') : (L ? 'UTURN_LEFT' : 'UTURN_RIGHT');
+          const road = route.steps[0]?.roadName || 'the route';
+          this.snap = { ...this.snap, status: 'navigating', position: fix.pos, speedKmh, headingDeg: h, offRouteM: proj.offRoute,
+            nextManeuver: m, nextInstruction: `Head to ${road}`, nextRoad: road, distanceToTurnM: proj.offRoute };
+          this.emit();
+          return;
+        }
+        this.joined = true; // gone the wrong way: fall through to normal off-route handling
+      }
+    }
     if (proj.offRoute > this.opts.offRouteThresholdM) {
       this.offCount++;
-      if (this.offCount >= this.opts.offRouteFixes && this.snap.status !== 'rerouting') {
+      // reroute only when actually riding, and not more often than every 20 s (prevents a stuck "Rerouting" loop)
+      if (this.offCount >= this.opts.offRouteFixes && this.snap.status !== 'rerouting' && speedKmh > 4 && fix.t - this.lastRerouteT > 20000) {
+        this.lastRerouteT = fix.t;
         this.snap = { ...this.snap, status: 'rerouting', position: fix.pos, offRouteM: proj.offRoute, speedKmh };
         this.emit({ type: 'reroute', from: fix.pos });
         return;

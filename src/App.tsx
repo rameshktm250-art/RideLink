@@ -1,4 +1,5 @@
-import { Navigate as Redirect, Route, Routes } from 'react-router-dom';
+import { Navigate as Redirect, Route, Routes, useLocation } from 'react-router-dom';
+import { useRef } from 'react';
 import { useAuth } from './lib/auth/AuthContext';
 import { BottomNav } from './components/BottomNav';
 import Login from './pages/Login';
@@ -21,6 +22,15 @@ export default function App() {
   const pending = useNav((n) => n.pendingTrip);
   const navigating = useNav((n) => n.mode === 'navigating');
   const [intro, setIntro] = useState(true); // the intro always plays on launch
+  // slide pages left/right in tab order, like turning pages
+  const loc = useLocation();
+  const ORDER = ['/', '/garage', '/connect', '/places', '/rides', '/settings', '/maintenance'];
+  const prev = useRef(loc.pathname);
+  const dir = useRef<'fwd' | 'back'>('fwd');
+  if (prev.current !== loc.pathname) {
+    dir.current = ORDER.indexOf(loc.pathname) >= ORDER.indexOf(prev.current) ? 'fwd' : 'back';
+    prev.current = loc.pathname;
+  }
   useEffect(() => {
     if (pending && user) { trips.upsert(pending); useNav.getState().ackTrip(); }
   }, [pending, user]); // eslint-disable-line
@@ -37,7 +47,8 @@ export default function App() {
   return (
     <>
       {splash}
-      <Routes>
+      <div key={loc.pathname} className={`page-anim ${dir.current}`}>
+      <Routes location={loc}>
         <Route path="/" element={<NavigatePage />} />
         <Route path="/garage" element={<Garage />} />
         <Route path="/connect" element={<Connect />} />
@@ -47,6 +58,7 @@ export default function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Redirect to="/" replace />} />
       </Routes>
+      </div>
       {!navigating && <BottomNav />}
     </>
   );

@@ -2,8 +2,9 @@ import type { LatLng } from '../geo';
 import type { Place } from '../nav/types';
 import { MAPS_KEY } from './loader';
 import { engine } from './engine';
-import { photonSearch, photonReverse, overpassNearby, nominatimSearch, parseLocationText, isShortMapsLink } from './osm';
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { photonSearch, photonReverse, overpassNearby, nominatimSearch, parseLocationText } from './osm';
+import { isGoogleMapsLink, resolveGoogleLink, nativeGet } from './googleLink';
+import { Capacitor } from '@capacitor/core';
 import { DEMO_PLACES } from './demoPlaces';
 
 const BASE = 'https://places.googleapis.com/v1';
@@ -27,10 +28,11 @@ export async function autocomplete(input: string, bias?: LatLng, region = 'lk'):
   if (!input.trim()) return [];
   const pasted = parseLocationText(input);
   if (pasted) return [{ placeId: pasted.id, main: pasted.name, secondary: pasted.address, place: pasted }];
-  if (isShortMapsLink(input)) {
-    const p = await resolveShortLink(input);
-    if (p) return [{ placeId: p.id, main: p.name, secondary: p.address, place: p }];
-    throw new Error(Capacitor.isNativePlatform() ? 'Could not open that Google Maps link. In Google Maps, long-press the place and copy its coordinates instead.' : 'Short Google Maps links only open in the iPhone app. Paste the coordinates instead.');
+  if (isGoogleMapsLink(input)) {
+    if (!Capacitor.isNativePlatform()) throw new Error('Google Maps share links open only in the iPhone app. Paste the coordinates instead.');
+    const p = await resolveGoogleLink(input, nativeGet).catch(() => null);
+    if (p) return [{ placeId: p.id, main: p.name, secondary: `From Google Maps · ${p.address}`, place: p }];
+    throw new Error('Could not read the place from that Google Maps link. Check your data connection, or in Google Maps long-press the spot and copy the coordinates.');
   }
   if (engine() === 'osm') {
     // Photon first; if it finds little, ask Nominatim too (different matching), merged and de-duplicated
@@ -117,15 +119,3 @@ export function googleMapsNavUrl(to: LatLng, via: LatLng[] = [], twoWheeler = tr
 /** Walking directions back to a parked bike, in the Google Maps app. */
 export const walkToUrl = (to: LatLng) => `https://www.google.com/maps/dir/?api=1&destination=${to.lat},${to.lng}&travelmode=walking`;
 
-/** maps.app.goo.gl links redirect to a full Google Maps URL with coordinates. Only the native app can follow them (no CORS). */
-export async function resolveShortLink(url: string): Promise<Place | null> {
-  if (!Capacitor.isNativePlatform()) return null;
-  try {
-    const r = await CapacitorHttp.get({ url: url.trim(), headers: { 'User-Agent': 'Mozilla/5.0 (iPhone)' } });
-    const fromUrl = r.url ? parseLocationText(r.url) : null;
-    if (fromUrl) return fromUrl;
-    const html = typeof r.data === 'string' ? r.data : '';
-    const m = /(https:\/\/www\.google\.[a-z.]+\/maps\/[^"'\s<>]+)/.exec(html);
-    return m ? parseLocationText(m[1].replace(/\\u0026/g, '&')) : null;
-  } catch { return null; }
-}

@@ -25,6 +25,8 @@ export default function SimpleMap(p: OsmMapProps) {
   const rider = useRef<L.Marker | null>(null);
   const acc = useRef<L.Circle | null>(null);
   const cb = useRef(p); cb.current = p;
+  const freeCam = useRef(false);
+  const programmatic = useRef(false);
   const [tileErrors, setTileErrors] = useState(0);
   const [tilesOk, setTilesOk] = useState(0);
 
@@ -36,6 +38,9 @@ export default function SimpleMap(p: OsmMapProps) {
       .on('tileload', () => setTilesOk((n) => n + 1))
       .addTo(m);
     layers.current = { routes: L.layerGroup().addTo(m), marks: L.layerGroup().addTo(m), pins: L.layerGroup().addTo(m) };
+    const userMove = () => { if (!programmatic.current && !freeCam.current) { freeCam.current = true; cb.current.onFreeCamera?.(true); } };
+    m.on('dragstart', userMove); m.on('zoomstart', userMove);
+    m.on('moveend', () => { programmatic.current = false; });
     m.on('click', (e: L.LeafletMouseEvent) => cb.current.onMapClick?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
     map.current = m;
     const ro = new ResizeObserver(() => m.invalidateSize());
@@ -55,7 +60,7 @@ export default function SimpleMap(p: OsmMapProps) {
       L.polyline(pts, { color: sel ? accent() : '#9aa0aa', weight: sel ? 7 : 5, opacity: 1 }).on('click', (e) => { L.DomEvent.stopPropagation(e); cb.current.onSelectRoute?.(i); }).addTo(g);
     }
     const fit = p.selected < 0 ? p.routes.flatMap((x) => x.path) : (p.routes[p.selected]?.path ?? []);
-    if (!p.following && fit.length) m.fitBounds(L.latLngBounds(fit.map(ll)), fitOpts(m, p.bottomInset));
+    if (!p.following && fit.length) { programmatic.current = true; } if (!p.following && fit.length) m.fitBounds(L.latLngBounds(fit.map(ll)), fitOpts(m, p.bottomInset));
   }, [p.routes, p.selected, p.following]); // eslint-disable-line
 
   // destination / stops
@@ -74,7 +79,7 @@ export default function SimpleMap(p: OsmMapProps) {
     if (p.pins?.length && !p.following) {
       const b = L.latLngBounds(p.pins.map((x) => ll(x.location)));
       if (p.position) b.extend(ll(p.position));
-      m.fitBounds(b, fitOpts(m, p.bottomInset));
+      programmatic.current = true; m.fitBounds(b, fitOpts(m, p.bottomInset));
     }
   }, [p.pins]); // eslint-disable-line
 
@@ -90,7 +95,8 @@ export default function SimpleMap(p: OsmMapProps) {
       if (!acc.current) acc.current = L.circle(ll(p.position), { radius: p.accuracy, color: accent(), weight: 1, opacity: 0.4, fillOpacity: 0.12, interactive: false }).addTo(m);
       else acc.current.setLatLng(ll(p.position)).setRadius(p.accuracy);
     } else { acc.current?.remove(); acc.current = null; }
-    if (p.following) {
+    if (p.following && !freeCam.current) {
+      programmatic.current = true;
       // keep the rider in the lower third so more road ahead is visible
       const z = 17;
       const pt = m.project(ll(p.position), z).add([0, -Math.round(m.getSize().y * 0.18)]);
@@ -100,7 +106,9 @@ export default function SimpleMap(p: OsmMapProps) {
 
   useEffect(() => {
     const m = map.current; if (!p.recenterSignal || !m || !p.position) return;
-    m.setView(ll(p.position), 16, { animate: true });
+    if (freeCam.current) { freeCam.current = false; cb.current.onFreeCamera?.(false); }
+    programmatic.current = true;
+    m.setView(ll(p.position), p.following ? 17 : 16, { animate: true });
   }, [p.recenterSignal]); // eslint-disable-line
 
   return (

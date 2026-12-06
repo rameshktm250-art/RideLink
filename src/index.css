@@ -156,3 +156,26 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-u
 .splash-bar { position: absolute; left: 24px; right: 24px; bottom: calc(40px + env(safe-area-inset-bottom)); height: 3px; background: rgba(255,255,255,.1); }
 .splash-bar span { display: block; height: 100%; background: var(--accent); transform-origin: left; animation: load 2.1s .1s cubic-bezier(.4,0,.2,1) both; }
 @keyframes load { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* ───── page & tab transitions ───── */
+.page-anim { min-height: 100dvh; animation-duration: .38s; animation-timing-function: cubic-bezier(.22,1,.36,1); animation-fill-mode: backwards; }
+.page-anim.fwd { animation-name: pageFwd; }
+.page-anim.back { animation-name: pageBack; }
+@keyframes pageFwd { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes pageBack { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+/* cards ease in one after another when a screen opens */
+.page-body > * { animation: rise .5s cubic-bezier(.22,1,.36,1) backwards; }
+.page-body > *:nth-child(1) { animation-delay: .04s } .page-body > *:nth-child(2) { animation-delay: .08s }
+.page-body > *:nth-child(3) { animation-delay: .12s } .page-body > *:nth-child(4) { animation-delay: .16s }
+.page-body > *:nth-child(5) { animation-delay: .2s } .page-body > *:nth-child(n+6) { animation-delay: .24s }
+/* tab bar: a single highlight glides between tabs */
+.tab-slider { position: absolute; top: 6px; left: 0; height: 32px; display: grid; place-items: center; pointer-events: none; transition: transform .45s cubic-bezier(.34,1.4,.5,1); }
+.tab-slider > span { width: 56px; height: 32px; background: color-mix(in srgb, var(--accent) 18%, transparent); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+/* tabs inside screens (Day / Trips / …) and other selectors fade content */
+[role="tabpanel"], [role="tablist"] + * { animation: rise .35s cubic-bezier(.22,1,.36,1) backwards; }
+button[role="tab"] { transition: background-color .25s, color .25s, transform .15s; }
+button[role="tab"]:active { transform: scale(.95); }
+/* everything pressable gets a soft press */
+.btn, .qa, .card button { transition: transform .15s cubic-bezier(.22,1,.36,1), background-color .2s, color .2s, box-shadow .2s; }
+.btn:active, .qa:active { transform: scale(.96); }
+@media (prefers-reduced-motion: reduce) { .page-anim, .page-body > * { animation: none !important; } .tab-slider { transition: none; } }
