@@ -53,3 +53,16 @@ export interface MaintItem {
 export interface ServiceRecord { id: string; bikeId: string; date: string; odometerKm: number; type: MaintType; notes: string; cost: number }
 export interface FuelEntry { id: string; bikeId: string; date: string; odometerKm: number; litres: number; cost: number }
 export interface SavedRoute { id: string; name: string; from: SavedPlace | null; to: SavedPlace; via: SavedPlace[]; ts: number }
+
+/** A rider profile: who is riding, which bike, and what a helper needs to know in an emergency. */
+export interface Rider {
+  id: string;
+  name: string;
+  bikeId?: string;
+  phone?: string;
+  bloodGroup?: string;
+  emergencyName?: string;
+  emergencyPhone?: string;
+  colour?: string;
+  createdAt: number;
+}

@@ -17,6 +17,7 @@ export function SearchOverlay({ open, onClose, onPick, bias, saved, title = 'Whe
   const [list, setList] = useState<Suggestion[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [searched, setSearched] = useState(false);
   const region = useSettings((s) => s.region);
   const input = useRef<HTMLInputElement>(null);
   const t = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -24,17 +25,22 @@ export function SearchOverlay({ open, onClose, onPick, bias, saved, title = 'Whe
   useEffect(() => { if (open) { setQ(''); setList([]); setErr(null); setTimeout(() => input.current?.focus(), 80); } }, [open]);
   useEffect(() => {
     clearTimeout(t.current);
-    if (q.trim().length < 3) { setList([]); setBusy(false); return; }
+    if (q.trim().length < 3) { setList([]); setBusy(false); setSearched(false); return; }
     setBusy(true);
     t.current = setTimeout(async () => {
-      try { setList(await autocomplete(q, bias ?? undefined, region)); setErr(null); }
-      catch (e: any) { setErr(e.message); setList([]); }
+      try { setList(await autocomplete(q, bias ?? undefined, region)); setErr(null); setSearched(true); }
+      catch (e: any) { setErr(e.message); setList([]); setSearched(true); }
       finally { setBusy(false); }
     }, 350); // gentle on the free search server
     return () => clearTimeout(t.current);
   }, [q, bias, region]);
 
   if (!open) return null;
+  const paste = async () => {
+    try { const t = await navigator.clipboard.readText(); if (t) setQ(t.trim()); else setErr('Clipboard is empty.'); }
+    catch { setErr('Long-press the search box and choose Paste.'); input.current?.focus(); }
+  };
+  const gmaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q.trim())}`;
   const pick = async (s: Suggestion) => {
     setBusy(true);
     try { const p = await placeDetails(s); onPick(p); onClose(); } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
@@ -49,9 +55,10 @@ export function SearchOverlay({ open, onClose, onPick, bias, saved, title = 'Whe
           <button className="fab press !h-12 !w-12" onClick={onClose} aria-label="Back"><Icon name="close" /></button>
           <div className="relative flex-1">
             <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" size={20} />
-            <input ref={input} className="input !pl-10 text-base" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search address, place or business" enterKeyHint="search" aria-label="Search destination" />
+            <input ref={input} className="input !pl-10 text-base" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Place, address, coordinates or Google Maps link" enterKeyHint="search" aria-label="Search destination" />
             {busy && <span className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-muted border-t-accent" />}
           </div>
+          <button className="qa press !py-3" onClick={paste} aria-label="Paste a Google Maps link or coordinates">Paste</button>
         </div>
       </div>
       <div className="no-scrollbar mx-auto w-full max-w-xl flex-1 overflow-y-auto px-3 py-2">
@@ -62,6 +69,21 @@ export function SearchOverlay({ open, onClose, onPick, bias, saved, title = 'Whe
             <span className="min-w-0"><span className="block truncate font-semibold">{s.main}</span><span className="block truncate text-xs text-muted">{s.secondary}</span></span>
           </button>
         ))}
+        {searched && !busy && list.length === 0 && q.trim().length >= 3 && (
+          <div className="rise m-2 space-y-3 rounded-2xl border border-line bg-panel2 p-4 text-sm">
+            <div className="font-bold">“{q.trim()}” isn’t on the free map yet</div>
+            <p className="text-muted">Many small shops are only on Google Maps. Get its location there, then come back:</p>
+            <ol className="list-decimal space-y-1 pl-5 text-muted">
+              <li>Tap <b>Find in Google Maps</b>.</li>
+              <li>Open the place, tap <b>Share → Copy link</b> (or long-press the pin and copy the coordinates).</li>
+              <li>Come back and tap <b>Paste</b>. RideLink routes you there on motorcycle roads.</li>
+            </ol>
+            <div className="flex gap-2">
+              <a className="btn btn-primary press flex-1" href={gmaps} target="_blank" rel="noreferrer">Find in Google Maps</a>
+              <button className="btn press flex-1" onClick={paste}>Paste</button>
+            </div>
+          </div>
+        )}
         {q.trim().length < 3 && (
           <>
             <div className="label px-2 pb-1 pt-3">Saved & recent</div>

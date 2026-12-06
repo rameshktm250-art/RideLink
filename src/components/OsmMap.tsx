@@ -73,7 +73,7 @@ export default function OsmMap(p: OsmMapProps) {
     void applyStyle(p.dark);
     // if no tile has arrived after 12 s with a working connection, this renderer is not usable here
     const watchdog = setTimeout(() => {
-      if (!dead && diag.tilesOk === 0 && navigator.onLine !== false) cb.current.onFail?.(diag.lastError || (diag.styleOk ? 'No map tiles were drawn' : 'Map style did not load'));
+      if (!dead && diag.tilesOk === 0 && navigator.onLine !== false && diag.offlineHits === 0) cb.current.onFail?.(diag.lastError || (diag.styleOk ? 'No map tiles were drawn' : 'Map style did not load'));
     }, 12000);
     const addLayers = () => {
       if (!m.getSource('routes')) {
@@ -159,6 +159,8 @@ export default function OsmMap(p: OsmMapProps) {
       const a = document.createElement('div');
       a.style.cssText = 'width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #fff;transition:transform .3s';
       wrap.appendChild(a); arrow.current = a;
+      wrap.style.position = 'relative';
+      const tag = document.createElement('span'); tag.className = 'me-tag'; tag.textContent = 'ME'; wrap.appendChild(tag);
       rider.current = new maplibregl.Marker({ element: wrap }).setLngLat(ll(p.position)).addTo(m);
     }
     rider.current!.setLngLat(ll(p.position));

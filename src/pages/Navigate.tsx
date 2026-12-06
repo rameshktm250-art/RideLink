@@ -20,8 +20,10 @@ import { routeBadges } from '../lib/maps/bikeRules';
 import { setVoiceEnabled } from '../lib/nav/voice';
 import { engine } from '../lib/maps/engine';
 import { SpeedCard } from '../components/SpeedCard';
+import { Draggable } from '../components/Draggable';
 import { RiderCard, TurnBanner } from '../components/nav/FloatCards';
-import { useAuth } from '../lib/auth/AuthContext';
+import { useActiveRider } from '../components/Riders';
+import { shareText, copyText } from '../lib/native/share';
 import { haversine } from '../lib/geo';
 import type { Place } from '../lib/nav/types';
 import type { Bike, SavedPlace } from '../lib/data/types';
@@ -45,7 +47,7 @@ export default function Navigate() {
   const bikes = useCollection<Bike>('bikes');
   const contacts = useCollection<Contact>('contacts');
   const ble = useBle();
-  const { user } = useAuth();
+  const active = useActiveRider();
 
   const [snap, setSnap] = useState<Snap>('peek');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -74,7 +76,7 @@ export default function Navigate() {
   useEffect(() => { ktmGen3.onState = () => tick((n) => n + 1); }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2800); return () => clearTimeout(t); }, [toast]);
 
-  const bike = bikes.items.find((b) => b.id === st.activeBikeId) ?? bikes.items[0];
+  const bike = active.bike ?? bikes.items.find((b) => b.id === st.activeBikeId) ?? bikes.items[0];
   const home = places.items.find((p) => p.kind === 'home');
   const work = places.items.find((p) => p.kind === 'work');
   const parking = places.items.find((p) => p.kind === 'parking');
@@ -99,13 +101,33 @@ export default function Navigate() {
   }, [navigating, preview]);
 
   const showNearby = async (k: NearbyKind, label: string) => {
+    const at = nav.position;
+    if (!at) { setToast('Waiting for your GPS location…'); nav.locateNow(); return; }
+    setBusyKind(label); setPins([]); setDropped(null); setMe(false);
     try {
-      const at = nav.position ?? { lat: 6.9271, lng: 79.8612 };
-      const list = (await nearby(k, at)).sort((a, b) => haversine(at, a.location) - haversine(at, b.location));
+      const list = (await nearby(k, at)).sort((a, b) => haversine(at, a.location) - haversine(at, b.location)).slice(0, 25);
       setPins(list); setPinLabel(label); setSnap('half');
-      if (!list.length) setToast(`No ${label.toLowerCase()} found nearby`);
-    } catch (e: any) { setToast(e.message); setPins([]); }
+      if (!list.length) setToast(`No ${label.toLowerCase()} found within 40 km on the free map`);
+    } catch (e: any) { setToast(e.message ?? 'Search failed'); }
+    finally { setBusyKind(''); }
   };
+  const [busyKind, setBusyKind] = useState('');
+  const [setKind, setSetKind] = useState<'home' | 'work' | null>(null);
+  const [me, setMe] = useState(false);
+  const [meAddr, setMeAddr] = useState('');
+  const showMe = async () => {
+    setMe(true); setDropped(null); setRecenter((n) => n + 1);
+    await nav.locateNow();
+    const p = useNav.getState().position;
+    if (p) { setMeAddr('Finding address…'); reverseGeocode(p).then((pl) => setMeAddr(pl.address && pl.address !== `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}` ? `${pl.name}, ${pl.address}` : pl.name)).catch(() => setMeAddr('')); }
+  };
+  const saveAs = (kind: 'home' | 'work', p: Place) => {
+    places.items.filter((x) => x.kind === kind).forEach((x) => places.remove(x.id));
+    places.upsert({ id: `${kind}-${uid()}`, name: p.name, address: p.address, location: p.location, kind, ts: Date.now() });
+    setToast(`${kind === 'home' ? 'Home' : 'Work'} saved`);
+  };
+  const goHome = (kind: 'home' | 'work') => { const p = kind === 'home' ? home : work; if (p) choose(p); else setSetKind(kind); };
+  const goParking = () => parking && nav.plan({ id: parking.id, name: 'My parked bike', address: parking.address, location: parking.location });
 
   const parkHere = () => {
     if (!nav.position) { setToast('Waiting for your location…'); return; }
@@ -114,9 +136,10 @@ export default function Navigate() {
     setToast('Parking spot saved');
   };
 
-  const share = async () => {
-    const text = nav.shareText();
-    try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard?.writeText(text); setToast('Copied to clipboard'); } } catch { /* cancelled */ }
+  const share = async (text = nav.shareText()) => {
+    const r = await shareText(text);
+    if (r === 'copied') setToast('Copied. Paste it in WhatsApp or SMS');
+    if (r === 'failed') setToast('Could not share on this phone');
   };
 
   const isFav = !!nav.destination && places.items.some((p) => p.kind === 'favourite' && p.location.lat === nav.destination!.location.lat && p.location.lng === nav.destination!.location.lng);
@@ -138,18 +161,17 @@ export default function Navigate() {
   const next = route?.steps[s.stepIndex + 1];
   const thenGap = then && next ? Math.max(0, then.startAlongM - next.startAlongM) : undefined;
   const sheetPeek = navigating ? 92 : preview ? 168 : 72;
-  const riderName = st.riderName || user?.name || 'Rider';
   const btState: 'off' | 'bike' | 'dash' = dashLinked ? 'dash' : ble.state === 'connected' ? 'bike' : 'off';
-  const showSpeed = navigating || nav.liveSpeedKmh > 3;
+  const showSpeed = !preview && !me && pins.length === 0 && !dropped;
 
   // ───────────────────── sheet headers ─────────────────────
   const idleHeader = (
     <div className="qa-row">
-      <button className="qa press" disabled={!home} onClick={() => home && choose(home)}><Icon name="home" size={16} />Home</button>
-      <button className="qa press" disabled={!work} onClick={() => work && choose(work)}><Icon name="work" size={16} />Work</button>
-      <button className="qa press" onClick={() => showNearby('fuel', 'Fuel')}><Icon name="fuel" size={16} />Fuel</button>
-      <button className="qa press" onClick={() => showNearby('workshop', 'Workshop')}><Icon name="wrench" size={16} />Workshop</button>
-      {parking ? <button className="qa press" onClick={() => window.open(walkToUrl(parking.location), '_blank')}><Icon name="parking" size={16} />My bike</button>
+      <button className="qa press" onClick={() => goHome('home')}><Icon name="home" size={16} />{home ? 'Home' : 'Set home'}</button>
+      <button className="qa press" onClick={() => goHome('work')}><Icon name="work" size={16} />{work ? 'Work' : 'Set work'}</button>
+      <button className="qa press" disabled={!!busyKind} onClick={() => showNearby('fuel', 'Fuel')}><Icon name="fuel" size={16} />{busyKind === 'Fuel' ? 'Finding…' : 'Fuel'}</button>
+      <button className="qa press" disabled={!!busyKind} onClick={() => showNearby('workshop', 'Workshop')}><Icon name="wrench" size={16} />{busyKind === 'Workshop' ? 'Finding…' : 'Workshop'}</button>
+      {parking ? <button className="qa press" onClick={goParking}><Icon name="parking" size={16} />My bike</button>
         : <button className="qa press" onClick={parkHere}><Icon name="parking" size={16} />Park</button>}
       <button className="qa press" onClick={() => setSnap('half')}><Icon name="plus" size={16} />More</button>
     </div>
@@ -170,7 +192,7 @@ export default function Navigate() {
       <div className="mt-3 flex gap-2">
         <button className="btn btn-primary press flex-[2] !min-h-13 text-lg" disabled={!route} onClick={() => nav.start()}><Icon name="play" size={20} /> Start</button>
         <button className="btn press flex-1" disabled={!route} onClick={() => nav.start({ simulate: true })}>Test ride</button>
-        <button className="btn press !px-3" onClick={share} aria-label="Share"><Icon name="share" /></button>
+        <button className="btn press !px-3" onClick={() => share()} aria-label="Share"><Icon name="share" /></button>
       </div>
     </div>
   ) : null;
@@ -211,7 +233,7 @@ export default function Navigate() {
                 <span className="badge bg-accent/15 text-accent"><Icon name="bike" size={12} /> Bike</span>
               </button>
               <div className="flex items-start gap-2">
-                {!preview && <RiderCard rider={riderName} bike={bike} gps={nav.fixQuality} bt={btState} />}
+                {!preview && <RiderCard rider={active.rider} riders={active.riders} onSwitch={active.activate} bike={bike} gps={nav.fixQuality} bt={btState} />}
                 {pins.length > 0 && <button className="chip pop pointer-events-auto !py-1 text-xs !bg-black/80 text-white" onClick={() => setPins([])}>{pinLabel}: {pins.length} · clear ✕</button>}
               </div>
               {nav.gpsError && <div className="card pointer-events-auto p-2 text-xs text-amber-400">{nav.gpsError}</div>}
@@ -222,7 +244,7 @@ export default function Navigate() {
 
       {/* ───────── floating buttons ───────── */}
       <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: navigating ? 'calc(env(safe-area-inset-top) + 130px)' : 'calc(env(safe-area-inset-top) + 130px)' }}>
-        <button className="fab press" onClick={() => { nav.locateNow(); setRecenter((n) => n + 1); }} aria-label="My location"><Icon name="locate" /></button>
+        <button className={`fab press me-fab ${me ? 'on' : ''}`} onClick={showMe} aria-label="Me: show my current location"><Icon name="locate" size={18} /><span>ME</span></button>
         {eng === 'google' && <button className={`fab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>}
         {eng === 'google' && !navigating && <button className={`fab press ${st.mapType === 'hybrid' ? 'on' : ''}`} onClick={() => st.set('mapType', st.mapType === 'hybrid' ? 'roadmap' : 'hybrid')} aria-label="Satellite view"><Icon name="layers" /></button>}
         {eng === 'osm' && <button className="fab press" onClick={() => st.set('theme', st.theme === 'dark' ? 'light' : 'dark')} aria-label="Day / night map"><Icon name="layers" /></button>}
@@ -231,9 +253,10 @@ export default function Navigate() {
 
       {/* compact speed card: orange above your speed alert; tap to cascade open RPM / gear / stats */}
       {showSpeed && (
-        <div className="pointer-events-none absolute left-3 z-10" style={{ bottom: (snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10, transition: 'bottom .42s var(--spring)' }}>
+        <Draggable storageKey="rl.speedPos" resetEvent="rl:speed-reset"
+          defaultStyle={{ right: 12, bottom: (snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10 }}>
           <SpeedCard speedKmh={navigating ? s.speedKmh : nav.liveSpeedKmh} maxKmh={navigating ? nav.maxSpeed : undefined} plate={bike?.plate} />
-        </div>
+        </Draggable>
       )}
 
       {/* dropped pin card */}
@@ -248,6 +271,28 @@ export default function Navigate() {
         </div>
       )}
 
+      {me && !navigating && !preview && nav.position && (
+        <div className="rise absolute inset-x-3 z-20 mx-auto max-w-xl" style={{ bottom: (snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10 }}>
+          <div className="mecard ktm-cut p-3">
+            <div className="flex items-center gap-3">
+              <span className="me-badge">ME</span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-bold">{meAddr || 'Your current location'}</div>
+                <div className="font-mono text-[11px] opacity-70">{nav.position.lat.toFixed(6)}, {nav.position.lng.toFixed(6)} · ±{Math.round(nav.accuracy ?? 0)} m {nav.fixQuality === 'precise' ? 'GPS' : 'Wi-Fi/mobile'}</div>
+              </div>
+              <button className="fab press !h-9 !w-9" onClick={() => setMe(false)} aria-label="Close"><Icon name="close" size={16} /></button>
+            </div>
+            <div className="mt-2 grid grid-cols-4 gap-1.5">
+              <button className="cardbtn text-[11px]" onClick={() => share(`I'm here: https://maps.google.com/?q=${nav.position!.lat.toFixed(6)},${nav.position!.lng.toFixed(6)}`)}>Share</button>
+              <button className="cardbtn text-[11px]" onClick={async () => setToast((await copyText(`${nav.position!.lat.toFixed(6)}, ${nav.position!.lng.toFixed(6)}`)) ? 'Coordinates copied' : 'Could not copy')}>Copy</button>
+              <button className="cardbtn text-[11px]" onClick={() => { const p = nav.position!; places.upsert({ id: uid(), name: meAddr && meAddr !== 'Finding address…' ? meAddr.split(',')[0] : 'Saved spot', address: `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`, location: p, kind: 'favourite', ts: Date.now() }); setToast('Saved to favourites'); }}>Save</button>
+              <button className="cardbtn text-[11px]" onClick={parkHere}>Park</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {busyKind && <div className="pop absolute inset-x-0 top-1/3 z-30 mx-auto flex w-fit items-center gap-2 rounded-full bg-black/85 px-4 py-2 text-sm font-semibold text-white"><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-accent" />Finding {busyKind.toLowerCase()} near you…</div>}
+
       {toast && <div className="pop absolute inset-x-0 top-1/3 z-30 mx-auto w-fit rounded-full bg-black/85 px-4 py-2 text-sm font-semibold text-white">{toast}</div>}
 
       {/* ───────── bottom sheet ───────── */}
@@ -255,24 +300,28 @@ export default function Navigate() {
         {/* IDLE */}
         {!navigating && !preview && (
           <div className="space-y-4">
-            <div className="grid grid-cols-4 gap-2">
-              <QuickTile icon="home" label="Home" tint="bg-accent/15 text-accent" disabled={!home} onClick={() => home && choose(home)} i={0} />
-              <QuickTile icon="work" label="Work" tint="bg-accent/15 text-accent" disabled={!work} onClick={() => work && choose(work)} i={1} />
-              {parking
-                ? <QuickTile icon="parking" label="My bike" tint="bg-violet-500/15 text-violet-300" onClick={() => window.open(walkToUrl(parking.location), '_blank')} i={2} />
-                : <QuickTile icon="parking" label="Park here" tint="bg-violet-500/15 text-violet-300" onClick={parkHere} i={2} />}
-              <QuickTile icon="route" label="Test loop" tint="bg-zinc-500/20 text-zinc-300" onClick={nav.planDemoLoop} i={3} />
-              {QUICK.map((q, i) => <QuickTile key={q.k} icon={q.icon} label={q.label} tint={q.tint} onClick={() => showNearby(q.k, q.label)} i={i + 4} />)}
-              <QuickTile icon="share" label="Share me" tint="bg-teal-500/15 text-teal-300" onClick={share} i={10} />
-              <QuickTile icon="sos" label="SOS" tint="bg-red-500/20 text-red-400" onClick={() => setSos(true)} i={11} />
-            </div>
-
             {pins.length > 0 && (
               <section className="rise space-y-1">
-                <div className="label px-1">{pinLabel} nearby</div>
+                <div className="flex items-center justify-between px-1"><div className="label">{pinLabel} nearby · nearest first</div><button className="text-xs text-muted" onClick={() => setPins([])}>Clear</button></div>
                 {pins.slice(0, 8).map((p) => <PlaceRow key={p.id} p={p} from={nav.position} onClick={() => choose(p)} icon="pin" units={st.units} />)}
               </section>
             )}
+            <div className="grid grid-cols-4 gap-2">
+              <QuickTile icon="home" label={home ? 'Home' : 'Set home'} tint="bg-accent/15 text-accent" onClick={() => goHome('home')} i={0} />
+              <QuickTile icon="work" label={work ? 'Work' : 'Set work'} tint="bg-accent/15 text-accent" onClick={() => goHome('work')} i={1} />
+              {parking
+                ? <QuickTile icon="parking" label="My bike" tint="bg-violet-500/15 text-violet-300" onClick={goParking} i={2} />
+                : <QuickTile icon="parking" label="Park here" tint="bg-violet-500/15 text-violet-300" onClick={parkHere} i={2} />}
+              <QuickTile icon="route" label="Test loop" tint="bg-zinc-500/20 text-zinc-300" onClick={nav.planDemoLoop} i={3} />
+              {QUICK.map((q, i) => <QuickTile key={q.k} icon={q.icon} label={busyKind === q.label ? 'Finding…' : q.label} tint={q.tint} disabled={!!busyKind} onClick={() => showNearby(q.k, q.label)} i={i + 4} />)}
+              <QuickTile icon="share" label="Share me" tint="bg-teal-500/15 text-teal-300" onClick={() => share()} i={10} />
+              <QuickTile icon="sos" label="SOS" tint="bg-red-500/20 text-red-400" onClick={() => setSos(true)} i={11} />
+              <QuickTile icon="locate" label="Me" tint="bg-accent/15 text-accent" onClick={showMe} i={12} />
+              <QuickTile icon="layers" label="Offline map" tint="bg-zinc-500/20 text-zinc-300" onClick={() => (location.hash = '#/settings')} i={13} />
+              <QuickTile icon="bike" label="Riders" tint="bg-zinc-500/20 text-zinc-300" onClick={() => (location.hash = '#/garage')} i={14} />
+              <QuickTile icon="search" label="Search" tint="bg-zinc-500/20 text-zinc-300" onClick={() => setSearchOpen(true)} i={15} />
+            </div>
+
 
             {parking && (
               <section className="rise flex items-center gap-3 rounded-2xl bg-violet-500/10 p-3">
@@ -354,7 +403,7 @@ export default function Navigate() {
         {navigating && (
           <div className="space-y-3">
             <div className="grid grid-cols-4 gap-2">
-              <QuickTile icon="share" label="Share ETA" tint="bg-teal-500/15 text-teal-300" disabled={locked} onClick={share} i={0} />
+              <QuickTile icon="share" label="Share ETA" tint="bg-teal-500/15 text-teal-300" disabled={locked} onClick={() => share()} i={0} />
               <QuickTile icon="fuel" label="Fuel stop" tint="bg-amber-500/15 text-amber-400" disabled={locked} onClick={async () => setToast(await nav.addFuelStop())} i={1} />
               <QuickTile icon="route" label="Overview" tint="bg-sky-500/15 text-sky-300" disabled={locked} onClick={() => setSnap('full')} i={2} />
               <QuickTile icon="sos" label="SOS" tint="bg-red-500/20 text-red-400" onClick={() => setSos(true)} i={3} />
@@ -393,8 +442,9 @@ export default function Navigate() {
       </Sheet>
 
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} onPick={choose} bias={nav.position} saved={places.items} />
+      <SearchOverlay open={!!setKind} title={setKind === 'home' ? 'Set home' : 'Set work'} onClose={() => setSetKind(null)} onPick={(p) => setKind && saveAs(setKind, p)} bias={nav.position} saved={places.items.filter((x) => x.kind !== 'home' && x.kind !== 'work')} />
       <SearchOverlay open={stopSearch} title="Add a stop" onClose={() => setStopSearch(false)} onPick={(p) => nav.addVia(p)} bias={nav.position} saved={places.items} />
-      <SosModal open={sos} onClose={() => setSos(false)} position={nav.position} contacts={contacts.items} />
+      <SosModal open={sos} onClose={() => setSos(false)} position={nav.position} contacts={contacts.items} rider={active.rider} />
     </div>
   );
 }

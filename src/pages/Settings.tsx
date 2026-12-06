@@ -7,6 +7,7 @@ import { hasMapsKey, mapsKeySource, MAPS_KEY, MAP_ID, setRuntimeMapsKey } from '
 import { firebaseConfigured } from '../lib/auth/firebase';
 import { engine, ENGINE_LABEL } from '../lib/maps/engine';
 import { getRenderer, setRenderer, diag } from '../lib/maps/tileProtocol';
+import { OfflineMaps } from '../components/OfflineMaps';
 
 const Row = ({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) => (
   <div className="flex items-center justify-between gap-3 py-3"><div><div className="font-semibold">{label}</div>{hint && <div className="text-xs text-muted">{hint}</div>}</div>{children}</div>
@@ -77,10 +78,15 @@ export default function Settings() {
           <p className="text-[11px] text-muted">OpenStreetMap mode uses free community services: OpenFreeMap tiles, Valhalla routing (FOSSGIS), Photon search and Overpass. Map data © OpenStreetMap contributors.</p>
         </section>
 
+        <OfflineMaps />
+
         <section className="card space-y-2 p-4">
-          <div className="label">Rider name on the map</div>
-          <input className="input" placeholder="Your name" value={s.riderName} onChange={(e) => s.set('riderName', e.target.value)} maxLength={24} />
+          <div className="flex items-center justify-between"><div className="label">Opening intro</div><Toggle label="Show intro" on={s.introOn} set={(v) => s.set('introOn', v)} /></div>
+          <input className="input" placeholder="Intro tagline (default: BUILT TO RIDE)" maxLength={24} value={s.introTagline} onChange={(e) => s.set('introTagline', e.target.value.toUpperCase())} />
+          <p className="text-[11px] text-muted">Shown under the RideLink mark with the Austrian flag and “Powered by RoMi”.</p>
         </section>
+
+        <a href="#/garage" className="card block p-4"><div className="label">Rider profiles</div><div className="text-sm text-muted">Create riders, pick who is riding and set emergency details → Garage</div></a>
 
         <section className="card divide-y divide-line px-4">
           <div className="pt-3 label">Speed & engine gauges</div>

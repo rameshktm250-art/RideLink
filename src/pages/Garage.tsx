@@ -15,6 +15,7 @@ import { BikePhoto, Plate, formatPlate, usePhoto, PROVINCES } from '../component
 import { Icon } from '../components/Icon';
 import { Expand } from '../components/Sheet';
 import { useAuth } from '../lib/auth/AuthContext';
+import { RiderProfiles } from '../components/Riders';
 
 const badge: Record<Evidence, string> = { official: 'bg-green-950 text-green-300', community: 'bg-amber-950 text-amber-300', unverified: 'bg-zinc-800 text-zinc-300' };
 const evLabel: Record<Evidence, string> = { official: 'Manufacturer-listed', community: 'Community-reported', unverified: 'Unverified' };
@@ -33,6 +34,7 @@ export default function Garage() {
     <>
       <PageHeader title={`Hello ${user?.name?.split(' ')[0] ?? 'Rider'}`} sub="My garage" />
       <Page>
+        <RiderProfiles />
         {bikes.items.length === 0 && !adding && (
           <div className="card rise space-y-3 p-6 text-center">
             <div className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-accent/15 text-accent"><Icon name="bike" size={44} /></div>

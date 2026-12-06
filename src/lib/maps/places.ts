@@ -2,7 +2,8 @@ import type { LatLng } from '../geo';
 import type { Place } from '../nav/types';
 import { MAPS_KEY } from './loader';
 import { engine } from './engine';
-import { photonSearch, photonReverse, overpassNearby } from './osm';
+import { photonSearch, photonReverse, overpassNearby, nominatimSearch, parseLocationText, isShortMapsLink } from './osm';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { DEMO_PLACES } from './demoPlaces';
 
 const BASE = 'https://places.googleapis.com/v1';
@@ -24,7 +25,21 @@ export interface Suggestion { placeId: string; main: string; secondary: string; 
 
 export async function autocomplete(input: string, bias?: LatLng, region = 'lk'): Promise<Suggestion[]> {
   if (!input.trim()) return [];
-  if (engine() === 'osm') return photonSearch(input, bias, region);
+  const pasted = parseLocationText(input);
+  if (pasted) return [{ placeId: pasted.id, main: pasted.name, secondary: pasted.address, place: pasted }];
+  if (isShortMapsLink(input)) {
+    const p = await resolveShortLink(input);
+    if (p) return [{ placeId: p.id, main: p.name, secondary: p.address, place: p }];
+    throw new Error(Capacitor.isNativePlatform() ? 'Could not open that Google Maps link. In Google Maps, long-press the place and copy its coordinates instead.' : 'Short Google Maps links only open in the iPhone app. Paste the coordinates instead.');
+  }
+  if (engine() === 'osm') {
+    // Photon first; if it finds little, ask Nominatim too (different matching), merged and de-duplicated
+    const a = await photonSearch(input, bias, region).catch(() => [] as Suggestion[]);
+    if (a.length >= 3) return a;
+    const b = await nominatimSearch(input, bias, region).catch(() => [] as Suggestion[]);
+    const seen = new Set(a.map((x) => x.main.toLowerCase()));
+    return [...a, ...b.filter((x) => !seen.has(x.main.toLowerCase()))];
+  }
   if (engine() === 'demo') {
     const q = input.toLowerCase();
     return DEMO_PLACES.filter((p) => (p.name + p.address).toLowerCase().includes(q))
@@ -101,3 +116,16 @@ export function googleMapsNavUrl(to: LatLng, via: LatLng[] = [], twoWheeler = tr
 
 /** Walking directions back to a parked bike, in the Google Maps app. */
 export const walkToUrl = (to: LatLng) => `https://www.google.com/maps/dir/?api=1&destination=${to.lat},${to.lng}&travelmode=walking`;
+
+/** maps.app.goo.gl links redirect to a full Google Maps URL with coordinates. Only the native app can follow them (no CORS). */
+export async function resolveShortLink(url: string): Promise<Place | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const r = await CapacitorHttp.get({ url: url.trim(), headers: { 'User-Agent': 'Mozilla/5.0 (iPhone)' } });
+    const fromUrl = r.url ? parseLocationText(r.url) : null;
+    if (fromUrl) return fromUrl;
+    const html = typeof r.data === 'string' ? r.data : '';
+    const m = /(https:\/\/www\.google\.[a-z.]+\/maps\/[^"'\s<>]+)/.exec(html);
+    return m ? parseLocationText(m[1].replace(/\\u0026/g, '&')) : null;
+  } catch { return null; }
+}

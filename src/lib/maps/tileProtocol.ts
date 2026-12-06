@@ -1,4 +1,5 @@
 import * as maplibregl from 'maplibre-gl';
+import { getCached, putCached, isTileUrl, offlineMaxZoom } from './offline';
 // MapLibre 6 looks for its worker next to its own file; once bundled that file is gone ("Worker failed to load"),
 // which left the map black on iPhone. Bundle the worker explicitly and tell MapLibre where it is.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
@@ -10,7 +11,7 @@ maplibregl.setWorkerUrl(workerUrl);
  * handler fetches it on the main thread (the path that is known to work), then hands the bytes to MapLibre.
  */
 export const OFM = 'https://tiles.openfreemap.org';
-export const diag = { tilesOk: 0, tileErrors: 0, lastError: '', styleOk: false };
+export const diag = { tilesOk: 0, tileErrors: 0, offlineHits: 0, lastError: '', styleOk: false };
 (globalThis as any).__rlMapDiag = diag; // visible in Safari Web Inspector for troubleshooting
 
 const toOfm = (s: string) => s.split(OFM).join('ofm://tiles.openfreemap.org');
@@ -22,14 +23,27 @@ export function installOfmProtocol() {
   installed = true;
   maplibregl.addProtocol('ofm', async (params, abort) => {
     const url = toHttps(params.url);
+    const tile = isTileUrl(url);
+    const decode = (buf: ArrayBuffer) => (params.type === 'json' ? { data: JSON.parse(toOfm(new TextDecoder().decode(buf))) } : { data: buf });
+    // tiles: saved offline copy first (works with no data); everything else: network first, saved copy as fallback
+    if (tile) { const c = await getCached(url); if (c) { diag.tilesOk++; diag.offlineHits++; return decode(c); } }
     try {
       const res = await fetch(url, { signal: abort.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status} for ${url.replace(OFM, '')}`);
-      if (params.type === 'json') return { data: JSON.parse(toOfm(await res.text())) };
-      const data = await res.arrayBuffer();
-      if (/\.pbf|\.mvt|\/\d+\/\d+\/\d+/.test(url)) diag.tilesOk++;
-      return { data };
+      const buf = await res.arrayBuffer();
+      if (tile) diag.tilesOk++; else void putCached(url, buf.slice(0));
+      return decode(buf);
     } catch (e: any) {
+      if (!tile) {
+        const c = await getCached(url);
+        if (c) {
+          const out: any = decode(c);
+          // offline TileJSON: stop at the saved country zoom so deeper zooms reuse (over-zoom) saved tiles
+          const cap = /\/planet$/.test(url) ? await offlineMaxZoom() : null;
+          if (cap != null && out.data && typeof out.data === 'object') out.data.maxzoom = Math.min(out.data.maxzoom ?? 14, cap);
+          return out;
+        }
+      }
       if (e?.name !== 'AbortError') { diag.tileErrors++; diag.lastError = String(e?.message ?? e); }
       throw e;
     }
@@ -38,9 +52,19 @@ export function installOfmProtocol() {
 
 /** Fetch a style JSON on the main thread and point all its resources at the ofm:// handler. */
 export async function loadOfmStyle(url: string): Promise<any> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Map style HTTP ${res.status}`);
-  const style = JSON.parse(toOfm(await res.text()));
+  let text: string;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Map style HTTP ${res.status}`);
+    const buf = await res.arrayBuffer();
+    void putCached(url, buf.slice(0));
+    text = new TextDecoder().decode(buf);
+  } catch (e) {
+    const c = await getCached(url); // offline: the copy saved with an offline map
+    if (!c) throw e;
+    text = new TextDecoder().decode(c);
+  }
+  const style = JSON.parse(toOfm(text));
   diag.styleOk = true;
   return style;
 }

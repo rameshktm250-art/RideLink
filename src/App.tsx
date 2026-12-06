@@ -9,7 +9,9 @@ import Places from './pages/Places';
 import Rides from './pages/Rides';
 import Maintenance from './pages/Maintenance';
 import Settings from './pages/Settings';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Splash } from './components/Splash';
+import { useSettings } from './state/settings';
 import { useNav } from './state/nav';
 import { useCollection } from './state/data';
 import type { Trip } from './lib/data/types';
@@ -19,13 +21,16 @@ export default function App() {
   const trips = useCollection<Trip>('trips');
   const pending = useNav((n) => n.pendingTrip);
   const navigating = useNav((n) => n.mode === 'navigating');
+  const [intro, setIntro] = useState(() => useSettings.getState().introOn);
   useEffect(() => {
     if (pending && user) { trips.upsert(pending); useNav.getState().ackTrip(); }
   }, [pending]); // eslint-disable-line
-  if (loading) return <div className="grid h-full place-items-center text-muted">Loading…</div>;
-  if (!user) return <Login />;
+  const splash = intro ? <Splash onDone={() => setIntro(false)} /> : null;
+  if (loading) return <>{splash}<div className="grid h-full place-items-center text-muted">Loading…</div></>;
+  if (!user) return <>{splash}<Login /></>;
   return (
     <>
+      {splash}
       <Routes>
         <Route path="/" element={<NavigatePage />} />
         <Route path="/garage" element={<Garage />} />

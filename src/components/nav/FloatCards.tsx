@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { Bike } from '../../lib/data/types';
+import type { Bike, Rider } from '../../lib/data/types';
+import { Avatar } from '../Riders';
 import type { Maneuver } from '../../lib/nav/types';
 import { modelById } from '../../lib/data/models';
 import { formatPlate, BikePhoto } from '../BikeBits';
@@ -10,8 +11,8 @@ import { Expand } from '../Sheet';
 import { formatDistance, type Units } from '../../lib/format';
 
 /** Small floating rider card on the map: name, plate, model. Tap to cascade open. */
-export function RiderCard({ rider, bike, gps, bt }: {
-  rider: string; bike?: Bike; gps: 'none' | 'coarse' | 'precise'; bt: 'off' | 'bike' | 'dash';
+export function RiderCard({ rider, riders, onSwitch, bike, gps, bt }: {
+  rider?: Rider; riders: Rider[]; onSwitch: (r: Rider) => void; bike?: Bike; gps: 'none' | 'coarse' | 'precise'; bt: 'off' | 'bike' | 'dash';
 }) {
   const [open, setOpen] = useState(false);
   const model = bike ? modelById(bike.modelId).label.replace(/\s*\(.*\)$/, '') : '';
@@ -23,7 +24,7 @@ export function RiderCard({ rider, bike, gps, bt }: {
           <span className={`dot ${gps === 'precise' ? 'bg-green-400' : gps === 'coarse' ? 'bg-amber-400 animate-pulse' : 'bg-zinc-500 animate-pulse'}`} title="GPS" />
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-[13px] font-extrabold uppercase leading-tight tracking-wide">{rider}</span>
+          <span className="block truncate text-[13px] font-extrabold uppercase leading-tight tracking-wide">{rider?.name || 'Rider'}</span>
           <span className="flex items-center gap-1.5 text-[11px] leading-tight">
             {bike?.plate && <span className="mini-plate">{formatPlate(bike.plate)}</span>}
             <span className="truncate opacity-60">{bike ? model : 'Add your bike'}</span>
@@ -34,8 +35,18 @@ export function RiderCard({ rider, bike, gps, bt }: {
       <Expand open={open}>
         <div className="space-y-2 px-2 pb-2">
           {bike && <BikePhoto id={bike.coverId ?? bike.photoIds?.[0]} className="h-28 w-full" rounded="rounded-[6px]" />}
+          {riders.length > 1 && (
+            <div className="space-y-1">
+              <div className="text-[10px] font-extrabold uppercase tracking-[.14em] opacity-50">Who's riding?</div>
+              {riders.map((r) => (
+                <button key={r.id} className={`flex w-full items-center gap-2 rounded px-1 py-1 text-left text-[12px] font-bold uppercase ${r.id === rider?.id ? 'bg-white/10' : ''}`} onClick={() => onSwitch(r)}>
+                  <Avatar r={r} size={22} />{r.name || 'Rider'}{r.id === rider?.id && <Icon name="check" size={14} className="ml-auto text-accent" />}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-            <Link to="/garage" className="cardbtn">Garage</Link>
+            <Link to="/garage" className="cardbtn">Profiles & bikes</Link>
             <Link to="/connect" className="cardbtn">{bt === 'dash' ? 'Dash linked' : bt === 'bike' ? 'Bike connected' : 'Connect bike'}</Link>
           </div>
         </div>

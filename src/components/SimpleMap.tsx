@@ -81,7 +81,7 @@ export default function SimpleMap(p: OsmMapProps) {
   useEffect(() => {
     const m = map.current; if (!m || !p.position) return;
     const rot = p.heading ?? 0;
-    const html = `<div class="pulse-ring" style="width:24px;height:24px;border-radius:50%;background:${accent()};border:3px solid #fff;display:grid;place-items:center"><div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #fff;transform:rotate(${rot}deg)"></div></div>`;
+    const html = `<div class="pulse-ring" style="position:relative;width:24px;height:24px;border-radius:50%;background:${accent()};border:3px solid #fff;display:grid;place-items:center"><span class="me-tag">ME</span><div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #fff;transform:rotate(${rot}deg)"></div></div>`;
     const icon = L.divIcon({ className: '', html, iconSize: [24, 24], iconAnchor: [12, 12] });
     if (!rider.current) rider.current = L.marker(ll(p.position), { icon, zIndexOffset: 1000, interactive: false }).addTo(m);
     else { rider.current.setLatLng(ll(p.position)); rider.current.setIcon(icon); }

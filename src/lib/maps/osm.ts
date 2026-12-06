@@ -13,6 +13,9 @@ import { bikeIssue, mainRoads } from './bikeRules';
 export const VALHALLA = 'https://valhalla1.openstreetmap.de/route';
 export const PHOTON = 'https://photon.komoot.io';
 export const OVERPASS = 'https://overpass-api.de/api/interpreter';
+/** Public Overpass servers, tried in order (the main one is often busy). */
+export const OVERPASS_MIRRORS = [OVERPASS, 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+export const NOMINATIM = 'https://nominatim.openstreetmap.org';
 
 /** Sri Lanka bounding box (minLon, minLat, maxLon, maxLat) to keep search results local. */
 const BBOX: Record<string, string> = { lk: '79.4,5.8,82.0,9.95' };
@@ -204,7 +207,91 @@ export function parseOverpass(j: any, kind: OsmKind): Place[] {
   }).filter((p: Place) => Number.isFinite(p.location.lat) && Number.isFinite(p.location.lng));
 }
 
-export async function overpassNearby(kind: OsmKind, at: LatLng, radiusM = 6000): Promise<Place[]> {
-  const j = await getJson(OVERPASS, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `data=${encodeURIComponent(overpassQuery(kind, at, radiusM))}` }, 25000);
-  return parseOverpass(j, kind);
+const PHOTON_TAG: Record<OsmKind, string[]> = {
+  fuel: ['amenity:fuel'], workshop: ['shop:motorcycle', 'shop:motorcycle_repair', 'shop:car_repair'], hospital: ['amenity:hospital', 'amenity:clinic'],
+  police: ['amenity:police'], food: ['amenity:restaurant', 'amenity:fast_food', 'amenity:cafe'], atm: ['amenity:atm', 'amenity:bank'],
+};
+
+async function overpassOnce(kind: OsmKind, at: LatLng, radiusM: number): Promise<Place[]> {
+  const q = encodeURIComponent(overpassQuery(kind, at, radiusM));
+  let last: unknown = null;
+  for (const base of OVERPASS_MIRRORS) {
+    try { return parseOverpass(await getJson(`${base}?data=${q}`, undefined, 20000), kind); }
+    catch (e) { last = e; }
+  }
+  throw last ?? new Error('Nearby search failed');
 }
+
+/** Photon (search index) as a second source: name-independent tag search near a point. */
+export async function photonNearby(kind: OsmKind, at: LatLng): Promise<Place[]> {
+  const out: Place[] = [];
+  for (const tag of PHOTON_TAG[kind]) {
+    const u = new URLSearchParams({ q: KIND_NAME[kind], lat: String(at.lat), lon: String(at.lng), limit: '15', lang: 'en', osm_tag: tag, location_bias_scale: '0.1', zoom: '12' });
+    try {
+      const j = await getJson(`${PHOTON}/api?${u}`, undefined, 10000);
+      for (const f of j.features ?? []) { const p = photonToPlace(f); if (!p.name || p.name === 'Place') p.name = KIND_NAME[kind]; out.push(p); }
+    } catch { /* try next tag */ }
+  }
+  return out;
+}
+
+/**
+ * Nearby places: Overpass (several mirrors) at 5 km, widened to 15 km and 40 km when nothing is close
+ * (rural Sri Lanka), with Photon as a backup. Results are sorted by distance by the caller.
+ */
+export async function overpassNearby(kind: OsmKind, at: LatLng, _radiusM = 5000): Promise<Place[]> {
+  let err: unknown = null;
+  for (const r of [5000, 15000, 40000]) {
+    try {
+      const list = await overpassOnce(kind, at, r);
+      if (list.length >= (r < 40000 ? 3 : 1)) return dedupe(list);
+    } catch (e) { err = e; break; }
+  }
+  const backup = await photonNearby(kind, at);
+  if (backup.length) return dedupe(backup);
+  if (err) throw new Error('Could not reach the free places servers. Check your mobile data and try again.');
+  return [];
+}
+
+function dedupe(list: Place[]): Place[] {
+  const seen = new Set<string>();
+  return list.filter((p) => { const k = `${p.name}|${p.location.lat.toFixed(4)}|${p.location.lng.toFixed(4)}`; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+// ───────────────────────── extra search: Nominatim + pasted links / coordinates ─────────────────────────
+
+export async function nominatimSearch(q: string, bias?: LatLng, region = 'lk'): Promise<OsmSuggestion[]> {
+  const u = new URLSearchParams({ q, format: 'jsonv2', limit: '8', addressdetails: '0', 'accept-language': 'en' });
+  if (region) u.set('countrycodes', region);
+  if (bias) u.set('viewbox', `${bias.lng - 0.5},${bias.lat + 0.5},${bias.lng + 0.5},${bias.lat - 0.5}`);
+  const j = await getJson(`${NOMINATIM}/search?${u}`, undefined, 10000);
+  return (Array.isArray(j) ? j : []).map((r: any) => {
+    const parts = String(r.display_name ?? '').split(', ');
+    const place: Place = { id: `nom-${r.osm_type}${r.osm_id}`, name: r.name || parts[0] || 'Place', address: parts.slice(1, 4).join(', '), location: { lat: +r.lat, lng: +r.lon } };
+    return { placeId: place.id, main: place.name, secondary: place.address, place };
+  });
+}
+
+/**
+ * Coordinates or a Google Maps link pasted by the rider, e.g. "6.9123, 81.2345",
+ * "https://www.google.com/maps/place/EFI+Bike+House/@6.91,81.23,17z/data=!3d6.9123!4d81.2345", "…?q=6.91,81.23".
+ */
+export function parseLocationText(text: string): Place | null {
+  const t = text.trim();
+  const num = '(-?\\d{1,2}\\.\\d+)';
+  const pick = (lat: number, lng: number, name?: string): Place | null =>
+    Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { id: `pin-${lat.toFixed(6)},${lng.toFixed(6)}`, name: name || 'Pasted location', address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`, location: { lat, lng } } : null;
+  let name: string | undefined;
+  const nm = /\/maps\/place\/([^/@?]+)/.exec(t);
+  if (nm) name = decodeURIComponent(nm[1].replace(/\+/g, ' '));
+  let m = new RegExp(`!3d${num}!4d(-?\\d{1,3}\\.\\d+)`).exec(t);           // exact place pin
+  if (m) return pick(+m[1], +m[2], name);
+  m = new RegExp(`[?&](?:q|query|destination|ll|daddr)=${num},\\s*(-?\\d{1,3}\\.\\d+)`).exec(t);
+  if (m) return pick(+m[1], +m[2], name);
+  m = new RegExp(`@${num},(-?\\d{1,3}\\.\\d+)`).exec(t);                  // map centre
+  if (m) return pick(+m[1], +m[2], name);
+  m = new RegExp(`^${num}\\s*[,\\s]\\s*(-?\\d{1,3}\\.\\d+)$`).exec(t);   // bare "lat, lng"
+  if (m) return pick(+m[1], +m[2]);
+  return null;
+}
+export const isShortMapsLink = (t: string) => /^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//.test(t.trim());

@@ -58,10 +58,11 @@ export function SpeedCard({ speedKmh, maxKmh, plate }: { speedKmh: number; maxKm
             <span className={`src-tag ${src === 'BIKE' ? 'text-green-400' : src === 'SIM' ? 'text-amber-400' : 'opacity-50'}`}>{over ? 'SLOW' : src}</span>
           </span>
         </div>
-        <div className="speedbar mx-3 mb-2.5 mt-1.5">
+        <div className="speedbar mx-3 mt-1.5">
           <span className="fill" style={{ transform: `scaleX(${Math.min(1, shown / scale)})` }} />
           {st.speedAlertKmh > 0 && <span className="notch" style={{ left: `${Math.min(100, (st.speedAlertKmh / scale) * 100)}%` }} />}
         </div>
+        <div className="mx-3 mb-2 mt-0.5 flex justify-between text-[8px] font-bold tabular-nums opacity-40"><span>0</span><span>{Math.round(scale / 2)}</span><span>{scale}</span></div>
       </button>
       <Expand open={open}>
         <div className="space-y-2 border-t border-white/10 px-3 pb-3 pt-2 text-xs">
@@ -78,6 +79,7 @@ export function SpeedCard({ speedKmh, maxKmh, plate }: { speedKmh: number; maxKm
           </div>
           {rpm == null && <div className="opacity-60">{tel.status === 'unsupported' ? 'This bike does not send RPM.' : 'RPM and gear appear when the dashboard link is on.'}</div>}
           {plate && <div className="text-center font-extrabold tracking-[.12em] opacity-70">{plate}</div>}
+          <div className="text-center text-[10px] opacity-50">Drag to move · <button className="underline" onClick={() => window.dispatchEvent(new Event('rl:speed-reset'))}>reset position</button></div>
         </div>
       </Expand>
     </div>

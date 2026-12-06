@@ -49,5 +49,6 @@ export function Sheet({ snap, onSnap, peek, half = 0.5, full = 0.88, children, h
 
 /** Accordion block that animates open/closed (grid-rows trick, no height measuring). */
 export function Expand({ open, children }: { open: boolean; children: ReactNode }) {
-  return <div className={`expand ${open ? 'open' : ''}`}><div className="min-h-0 overflow-hidden">{children}</div></div>;
+  // closed panels are inert: not focusable, not tappable, hidden from screen readers
+  return <div className={`expand ${open ? 'open' : ''}`} {...(open ? {} : { inert: '' as any, 'aria-hidden': true })}><div className="min-h-0 overflow-hidden">{children}</div></div>;
 }
