@@ -5,6 +5,24 @@ import { SVC_MAIN } from './bccu/protocol';
 import { pickKtm, knownBikes, type Seen } from './ktmFilter';
 
 let ready: Promise<void> | null = null;
+/** characteristic properties per device (from service discovery) and the write mode that worked */
+const charProps = new Map<string, { write?: boolean; writeWithoutResponse?: boolean }>();
+export const writeModes = new Map<string, 'response' | 'noResponse'>();
+const loaded = new Set<string>();
+async function writeMode(id: string, svc: string, ch: string): Promise<'response' | 'noResponse'> {
+  const known = writeModes.get(`${id}|${ch}`);
+  if (known) return known;
+  if (!loaded.has(id)) {
+    loaded.add(id);
+    try {
+      for (const sv of await BleClient.getServices(id))
+        for (const c of sv.characteristics) charProps.set(`${id}|${normUuid(c.uuid)}`, { write: !!c.properties.write, writeWithoutResponse: !!c.properties.writeWithoutResponse });
+    } catch { loaded.delete(id); }
+  }
+  const p = charProps.get(`${id}|${ch}`);
+  // only offers write-without-response → use it; otherwise acknowledged writes (what Navigator Gen3 does)
+  return p && !p.write && p.writeWithoutResponse ? 'noResponse' : 'response';
+}
 const init = () => (ready ??= BleClient.initialize({ androidNeverForLocation: true }));
 const toView = (b: Uint8Array) => new DataView(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
 
@@ -39,7 +57,7 @@ export const nativeBackend: BleBackend = {
     await this.connect(id, onDrop);
     return { id, name: 'Saved motorcycle' } satisfies BleRef;
   },
-  async disconnect(id) { await BleClient.disconnect(id); },
+  async disconnect(id) { loaded.delete(id); await BleClient.disconnect(id); },
 
   async services(id) {
     const list = await BleClient.getServices(id);
@@ -49,7 +67,26 @@ export const nativeBackend: BleBackend = {
     }));
   },
   async read(id, s, c) { return viewToBytes(await BleClient.read(id, normUuid(s), normUuid(c))); },
-  async write(id, s, c, bytes) { await BleClient.write(id, normUuid(s), normUuid(c), toView(bytes)); },
+  /**
+   * Write the way the characteristic allows. Navigator Gen3 (Android) uses a plain write request; RideConnect writes the
+   * display slots without response. On iPhone a write-with-response to a characteristic that only offers
+   * write-without-response is refused, which would leave the TFT blank even though the handshake worked.
+   */
+  async write(id, s, c, bytes) {
+    const svc = normUuid(s), ch = normUuid(c);
+    const mode = await writeMode(id, svc, ch);
+    if (mode === 'noResponse') { await BleClient.writeWithoutResponse(id, svc, ch, toView(bytes)); writeModes.set(`${id}|${ch}`, mode); return; }
+    try { await BleClient.write(id, svc, ch, toView(bytes)); writeModes.set(`${id}|${ch}`, 'response'); }
+    catch (e) {
+      // refused with response: try without, and remember it for this characteristic
+      if (charProps.get(`${id}|${ch}`)?.writeWithoutResponse !== false) {
+        await BleClient.writeWithoutResponse(id, svc, ch, toView(bytes));
+        writeModes.set(`${id}|${ch}`, 'noResponse');
+        return;
+      }
+      throw e;
+    }
+  },
   async subscribe(id, s, c, cb) { await BleClient.startNotifications(id, normUuid(s), normUuid(c), (v) => cb(viewToBytes(v))); },
   async watchRssi(id, cb) {
     let stop = false;

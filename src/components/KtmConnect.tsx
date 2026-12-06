@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useBle } from '../lib/ble/store';
 import { ktmGen3, useDashLink, navStartMode, setNavStartMode, type NavStart } from '../lib/ble/dashLink';
 import { useNav } from '../state/nav';
+import { writeModes } from '../lib/ble/backendNative';
+import { CH } from '../lib/ble/bccu/protocol';
 import { autoDashOn, setAutoDash, relink } from '../lib/ble/autoDash';
 import { useActiveRider } from './Riders';
 import { modelById } from '../lib/data/models';
@@ -94,7 +96,7 @@ export function KtmConnectCard() {
               <div>Keys: <b className={dash.stats.keys === 'fresh' ? 'text-green-400' : 'text-amber-300'}>{dash.stats.keys === 'fresh' ? 'fresh from the TFT' : dash.stats.keys === 'saved' ? 'saved earlier (may be stale)' : 'not set'}</b></div>
               <div>Messages accepted by the TFT: <b className="text-green-400">{dash.stats.ok}</b> · rejected: <b className={dash.stats.failed ? 'text-red-400' : ''}>{dash.stats.failed}</b></div>
               {dash.stats.lastError && <div className="text-red-300">Last error: {dash.stats.lastError}</div>}
-              <div>Start mode: {mode === 'original' ? 'A' : mode === 'standard' ? 'B' : 'C'}</div>
+              <div>Start mode: {mode === 'original' ? 'A' : mode === 'standard' ? 'B' : 'C'} · Display writes: {(() => { const m = writeModes.get(`${ble.deviceId}|${CH.TURN_ICON}`); return m === 'noResponse' ? 'without ack' : m === 'response' ? 'with ack' : 'with ack (default)'; })()}</div>
             </div>
           )}
           <button className="btn press w-full !border-accent text-accent" onClick={repair}>No arrow? Re-pair (new keys)</button>
