@@ -1,4 +1,4 @@
-import { rememberBike } from './ktmFilter';
+import { rememberBike, knownBikes } from './ktmFilter';
 import { create } from 'zustand';
 import { bleBackend as backend } from './index';
 import { buildDiagnostics, type BleRef, type Diagnostics } from './backend';
@@ -21,6 +21,8 @@ interface BleState {
   addService(uuid: string): void;
   scanAndConnect(): Promise<BleRef | null>;
   reconnect(deviceId?: string): Promise<boolean>;
+  /** quiet connect on app open: your last bike, else a KTM-only search. Never shows an error. */
+  autoConnect(): Promise<boolean>;
   disconnect(): void;
   refreshDiagnostics(): Promise<void>;
 }
@@ -112,6 +114,23 @@ export const useBle = create<BleState>((set, get) => {
         log(`Reconnect failed: ${friendly(e)}`);
         return false;
       }
+    },
+
+    async autoConnect() {
+      if (['connected', 'connecting', 'choosing', 'reconnecting'].includes(get().state) || manualDisconnect) return get().state === 'connected';
+      const quiet = (m: string) => { set({ state: 'idle', error: null }); log(`Auto-connect: ${m}`); return false; };
+      const known = knownBikes()[0];
+      set({ state: 'connecting', error: null });
+      if (known) {
+        try { await backend.connect(known.id, onDrop); await afterConnect({ id: known.id, name: known.name }); return true; }
+        catch (e: any) { log(`Auto-connect to ${known.name}: ${e?.message ?? e}`); }
+      }
+      try {
+        const ref = await backend.request({ showAll: false, prefixes: [], declared: get().extraServices });
+        await backend.connect(ref.id, onDrop);
+        await afterConnect(ref);
+        return true;
+      } catch (e: any) { return quiet(e?.message ?? String(e)); }
     },
 
     disconnect() {

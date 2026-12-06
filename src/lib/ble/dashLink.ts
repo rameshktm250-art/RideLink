@@ -37,6 +37,9 @@ import { BccuSession, type SessionState, forgetPool } from './bccu/session';
 import { bleBackend } from './index';
 import { useBle } from './store';
 
+/** Live state of the dashboard handshake, for any screen to show. */
+export const useDashLink = create<{ state: SessionState; message: string }>(() => ({ state: 'idle', message: '' }));
+
 export class Gen3Adapter implements DashAdapter {
   id = 'ktm-gen3'; label = 'KTM Gen 3 TFT (Bluetooth LE)'; status: AdapterStatus = 'experimental';
   state: SessionState = 'idle';
@@ -48,7 +51,7 @@ export class Gen3Adapter implements DashAdapter {
   get note() {
     switch (this.state) {
       case 'handshaking': return 'Handshaking with the dashboard… on first pairing, approve the prompt on the bike.';
-      case 'ready': return 'Linked. Turn-by-turn is being written to the dashboard (experimental, unverified).';
+      case 'ready': return 'Linked. Directions go to the dashboard while you navigate.';
       case 'failed': return this.message || 'Handshake failed.';
       default: return 'Experimental. Needs the native app or Bluefy, a connected bike, and the community protocol port. Unverified on hardware.';
     }
@@ -62,12 +65,12 @@ export class Gen3Adapter implements DashAdapter {
     this.deviceId = ble.deviceId;
     this.session = new BccuSession({
       backend: bleBackend, deviceId: ble.deviceId,
-      onState: (s, m) => { this.state = s; this.message = m ?? ''; this.onState?.(s, m); },
+      onState: (s, m) => { this.state = s; this.message = m ?? ''; useDashLink.setState({ state: s, message: m ?? '' }); this.onState?.(s, m); },
       log: (m) => useBle.setState((st) => ({ log: [`${new Date().toLocaleTimeString()}  ${m}`, ...st.log].slice(0, 80) })),
     });
     await this.session.start();
   }
-  stop() { this.session?.stop(); this.session = null; this.state = 'idle'; this.onState?.('idle'); }
+  stop() { this.session?.stop(); this.session = null; this.state = 'idle'; useDashLink.setState({ state: 'idle', message: '' }); this.onState?.('idle'); }
   /** Forget the stored key pool, e.g. after the dashboard's paired-phone list was cleared. */
   forget() { if (this.deviceId) forgetPool(this.deviceId); }
   send(p: DashPayload) { this.session?.send(p); }

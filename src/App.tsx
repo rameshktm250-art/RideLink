@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { Splash } from './components/Splash';
 import { useIsDark } from './lib/theme';
 import { OdometerSync } from './components/OdometerSync';
+import { startAutoDash } from './lib/ble/autoDash';
 import { recoveredLaunch, startHeartbeat, saveResume, readResume, switchedToLite, crumb } from './lib/native/crashGuard';
 import { useNav } from './state/nav';
 import { useCollection } from './state/data';
@@ -45,6 +46,7 @@ export default function App() {
     useNav.getState().recoverRide();
     useNav.getState().watchLocation();
     useNav.getState().syncAutoRecord();
+    startAutoDash(); // connect to the bike + dashboard handshake, hands-free
     // iOS reloaded the view mid-use: bring back the route preview or the navigation that was running
     const r = recoveredLaunch ? readResume() : null;
     if (r) void useNav.getState().plan(r.dest, r.via).then(() => {

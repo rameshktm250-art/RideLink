@@ -4,7 +4,8 @@ import { parseHex } from '../lib/ble/webBluetooth';
 import { bleBackend } from '../lib/ble';
 import { hex } from '../lib/ble/backend';
 import { isIOSBrowser, isNative } from '../lib/native/platform';
-import { ADAPTERS, companion, CompanionBridge, ktmGen3 } from '../lib/ble/dashLink';
+import { ADAPTERS, companion, CompanionBridge, ktmGen3, useDashLink } from '../lib/ble/dashLink';
+import { autoDashOn, setAutoDash } from '../lib/ble/autoDash';
 import { useCollection } from '../state/data';
 import type { Bike } from '../lib/data/types';
 import { Page, PageHeader } from '../components/Header';
@@ -23,6 +24,8 @@ export default function Connect() {
   const [, bump] = useState(0);
   ktmGen3.onState = () => bump((n) => n + 1);
   const [gen3Err, setGen3Err] = useState('');
+  const dash = useDashLink();
+  const [auto, setAuto] = useState(autoDashOn());
 
   const connect = async () => {
     const d = await ble.scanAndConnect();
@@ -61,6 +64,12 @@ export default function Connect() {
             </div>
             {ble.state === 'connected' && <button className="btn !min-h-10" onClick={ble.disconnect}>Disconnect</button>}
           </div>
+          {ble.state === 'connected' && (
+            <div className={`rounded-xl p-3 text-sm ${dash.state === 'ready' ? 'bg-green-950/60 text-green-300' : dash.state === 'failed' ? 'bg-red-950/60 text-red-300' : 'bg-panel2 text-muted'}`}>
+              <b>Dashboard: </b>{dash.state === 'ready' ? 'linked ✓ Directions go to the TFT while you navigate.' : dash.state === 'handshaking' ? 'linking… (first time: approve on the bike screen)' : dash.state === 'failed' ? `link failed: ${dash.message || 'try Reconnect'}` : 'starting link…'}
+              {dash.state === 'failed' && <button className="btn !min-h-9 mt-2 w-full text-xs" onClick={() => { setGen3Err(''); ktmGen3.start().catch((e) => setGen3Err(String(e?.message ?? e))); }}>Try the dashboard link again</button>}
+            </div>
+          )}
           {ble.error && <div className="rounded-xl bg-red-950/60 p-3 text-sm text-red-300">{ble.error}</div>}
           {bikes.items.length > 1 && (
             <select className="input" value={bikeId} onChange={(e) => setBikeId(e.target.value)} aria-label="Bike to link">
@@ -72,6 +81,7 @@ export default function Connect() {
             <button className="btn btn-primary flex-[2]" disabled={!support.supported || ble.state === 'connecting' || ble.state === 'choosing'} onClick={connect}>Scan & connect</button>
             <button className="btn flex-1" disabled={!support.supported || !bike?.bleDeviceId} onClick={() => ble.reconnect(bike?.bleDeviceId)}>Reconnect</button>
           </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); setAutoDash(e.target.checked); }} /> Connect to the bike automatically when the app opens</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ble.showAll} onChange={(e) => ble.setShowAll(e.target.checked)} /> Show all nearby Bluetooth devices</label>
           <div className="text-xs text-muted">{ble.showAll ? 'Lists every Bluetooth device so you can pick by hand.' : 'KTM bikes only: finds your dashboard and connects to it by itself.'}</div>
           {!ble.showAll && <input className="input" placeholder="Name prefixes, comma-separated (e.g. the first letters your bike advertises)" value={ble.namePrefixes} onChange={(e) => ble.setNamePrefixes(e.target.value)} />}
