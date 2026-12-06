@@ -19,6 +19,7 @@ const Toggle = ({ on, set, label }: { on: boolean; set: (v: boolean) => void; la
 );
 
 export default function Settings() {
+  const [liveEngine, setLiveEngine] = useState(() => localStorage.getItem('rl.liveEngine') === '1');
   const s = useSettings();
   const { user, mode, signOut } = useAuth();
   const [prompt, setPrompt] = useState<any>(null);
@@ -98,6 +99,9 @@ export default function Settings() {
           <Row label="Speed bar scale" hint="Full bar at this speed"><select className="input !w-28" value={s.speedScaleKmh} onChange={(e) => s.set('speedScaleKmh', +e.target.value)}>{[100, 120, 140, 160, 180, 200].map((r) => <option key={r} value={r}>{r} km/h</option>)}</select></Row>
           <Row label="Speed alert" hint={s.speedAlertKmh ? `Speed turns orange and you hear a warning above ${s.speedAlertKmh} km/h` : 'Off'}>
             <div className="flex items-center gap-2"><input type="range" min={0} max={140} step={5} value={s.speedAlertKmh} onChange={(e) => s.set('speedAlertKmh', +e.target.value)} className="w-28 accent-orange-500" aria-label="Speed alert threshold" /><span className="display w-10 text-right text-lg">{s.speedAlertKmh || 'Off'}</span></div>
+          </Row>
+          <Row label="Live engine data" hint="RPM, gear and temperatures from the bike (experimental). Leave off if the TFT stops showing directions.">
+            <Toggle label="Live engine data" on={liveEngine} set={(v) => { setLiveEngine(v); localStorage.setItem('rl.liveEngine', v ? '1' : '0'); }} />
           </Row>
           <Row label="Shift light" hint={s.shiftLight ? `Small LEDs in the speed card strobe at ${s.shiftRpm.toLocaleString()} rpm` : 'Off'}>
             <div className="flex items-center gap-2">

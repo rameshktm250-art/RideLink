@@ -67,7 +67,7 @@ export class Gen3Adapter implements DashAdapter {
     this.stop();
     this.deviceId = ble.deviceId;
     this.session = new BccuSession({
-      backend: bleBackend, deviceId: ble.deviceId, attempt: this.stalls, navStart: navStartMode(),
+      backend: bleBackend, deviceId: ble.deviceId, attempt: this.stalls, navStart: navStartMode(), liveEngine: localStorage.getItem('rl.liveEngine') === '1',
       onLinkLost: (why) => this.onLinkLost?.(why),
       onState: (s, m) => { if (s === 'ready') this.stalls = 0; if (s === 'failed') this.stalls++; this.state = s; this.message = m ?? ''; useDashLink.setState({ state: s, message: m ?? '' }); this.onState?.(s, m); },
       log: (m) => useBle.setState((st) => ({ log: [`${new Date().toLocaleTimeString()}  ${m}`, ...st.log].slice(0, 80) })),
@@ -93,8 +93,9 @@ export class Gen3Adapter implements DashAdapter {
 }
 export const ktmGen3 = new Gen3Adapter();
 /** TFT start sequence: field-tested standard, or RideConnect's alternative (A/B on your bike). */
-export const navStartMode = (): 'standard' | 'alt' => (localStorage.getItem('rl.navStart') === 'alt' ? 'alt' : 'standard');
-export const setNavStartMode = (m: 'standard' | 'alt') => localStorage.setItem('rl.navStart', m);
+export type NavStart = 'original' | 'standard' | 'alt';
+export const navStartMode = (): NavStart => { const v = localStorage.getItem('rl.navStart2'); return v === 'standard' || v === 'alt' ? v : 'original'; };
+export const setNavStartMode = (m: NavStart) => localStorage.setItem('rl.navStart2', m);
 
 /**
  * Companion bridge: a small native app on the same phone (Android foreground service) owns the Bluetooth link

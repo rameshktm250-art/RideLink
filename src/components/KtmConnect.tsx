@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useBle } from '../lib/ble/store';
-import { ktmGen3, useDashLink, navStartMode, setNavStartMode } from '../lib/ble/dashLink';
+import { ktmGen3, useDashLink, navStartMode, setNavStartMode, type NavStart } from '../lib/ble/dashLink';
 import { useNav } from '../state/nav';
 import { autoDashOn, setAutoDash } from '../lib/ble/autoDash';
 import { useActiveRider } from './Riders';
@@ -37,9 +37,12 @@ export function KtmConnectCard() {
     setTesting(true);
     setTimeout(() => { setTesting(false); if (useNav.getState().mode !== 'navigating') ktmGen3.clear(); }, 10_000);
   };
-  const switchMode = (m: 'standard' | 'alt') => {
+  const switchMode = (m: NavStart) => {
     setMode(m); setNavStartMode(m);
-    ktmGen3.start().then(() => {}).catch(() => {}); // relink with the other start sequence
+    // fresh connection = fresh handshake with the new start sequence (a 2nd handshake on the same link can stall)
+    const id = useBle.getState().deviceId;
+    ktmGen3.stop(); useBle.getState().disconnect();
+    setTimeout(() => { if (id) void useBle.getState().reconnect(id); else void useBle.getState().autoConnect(true); }, 1500);
   };
 
   const phase: Phase =
@@ -78,10 +81,11 @@ export function KtmConnectCard() {
       {ble.state === 'connected' && dash.state === 'ready' && !navigating && (
         <div className="space-y-2 rounded-2xl bg-panel2 p-3">
           <button className="btn btn-primary press w-full" disabled={testing} onClick={runTest}>{testing ? 'Look at the TFT now…' : 'Test TFT (show a sample arrow)'}</button>
-          <div className="text-xs text-muted">You should see a right-turn arrow, 150 m and “RideLink test” on the bike for 10 s. If not, try the other mode:</div>
+          <div className="text-xs text-muted">You should see a right-turn arrow, 150 m and “RideLink test” on the bike for 10 s. If not, tap another mode (the TFT relinks in a few seconds), then Test again:</div>
           <div className="seg">
-            <button className={`press ${mode === 'standard' ? 'on' : ''}`} onClick={() => switchMode('standard')}>Mode A</button>
-            <button className={`press ${mode === 'alt' ? 'on' : ''}`} onClick={() => switchMode('alt')}>Mode B</button>
+            <button className={`press ${mode === 'original' ? 'on' : ''}`} onClick={() => switchMode('original')}>Mode A</button>
+            <button className={`press ${mode === 'standard' ? 'on' : ''}`} onClick={() => switchMode('standard')}>Mode B</button>
+            <button className={`press ${mode === 'alt' ? 'on' : ''}`} onClick={() => switchMode('alt')}>Mode C</button>
           </div>
         </div>
       )}

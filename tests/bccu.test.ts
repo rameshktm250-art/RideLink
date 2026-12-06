@@ -222,7 +222,7 @@ describe('dashboard link stability (techniques from field-tested Gen-3 apps)', (
 });
 
 describe('switching the TFT into guidance (order used by the Gen-3 apps that work on real bikes)', () => {
-  async function run(navStart?: 'standard' | 'alt') {
+  async function run(navStart?: 'original' | 'standard' | 'alt') {
     const events: string[] = [];
     const bike = fakeBike();
     const sub = bike.b.subscribe; bike.b.subscribe = async (id, s, ch, cb) => { events.push(`sub ${ch.slice(9, 13)}`); return sub(id, s, ch, cb); };
@@ -238,13 +238,21 @@ describe('switching the TFT into guidance (order used by the Gen-3 apps that wor
     for (let i = 0; i < 8; i++) await tick();
     return { events, bike, iv, key };
   }
-  it('standard: listen on 0103 and 070b first, then NAVIGATION_STATE [03 FF]', async () => {
+  it('mode A (default) = exactly the first working build: NAVIGATION_STATE [03 FF] only, no extra requests', async () => {
     const { events, bike, iv, key } = await run();
+    expect(events.filter((e) => e.startsWith('sub ')).map((e) => e.slice(4))).toEqual(['0701']); // only the auth channel
+    expect(events.filter((e) => e.startsWith('write '))).toEqual(['write 0703']);
+    expect(Array.from(C.decryptData(bike.last(P.CH.NAVIGATION_STATE)!.v, key, iv))).toEqual([3, 255]);
+    await new Promise((r) => setTimeout(r, 3200));
+    expect(bike.writes.some((w) => w.ch === P.PRPC.REQUEST)).toBe(false); // no engine-data burst
+  }, 6000);
+  it('mode B: listen on 0103 and 070b first, then NAVIGATION_STATE [03 FF]', async () => {
+    const { events, bike, iv, key } = await run('standard');
     const i0103 = events.indexOf('sub 0103'), i070b = events.indexOf('sub 070b'), iState = events.indexOf('write 0703');
     expect(i0103).toBeGreaterThan(-1); expect(i070b).toBeGreaterThan(i0103); expect(iState).toBeGreaterThan(i070b);
     expect(Array.from(C.decryptData(bike.last(P.CH.NAVIGATION_STATE)!.v, key, iv))).toEqual([3, 255]);
   });
-  it('mode B (RideConnect): 070C ← 0x64, then NAVIGATION_STATE [03 31], [03 32]', async () => {
+  it('mode C (RideConnect): 070C ← 0x64, then NAVIGATION_STATE [03 31], [03 32]', async () => {
     const { bike, iv, key } = await run('alt');
     expect(Array.from(C.decryptData(bike.last(P.CH.TBT_NAV_RESPONSE)!.v, key, iv))).toEqual([0x64]);
     const states = bike.writes.filter((w) => w.ch === P.CH.NAVIGATION_STATE).map((w) => Array.from(C.decryptData(w.v, key, iv)));

@@ -40,10 +40,14 @@ export interface SessionOpts {
   onLinkLost?: (why: string) => void;
   /**
    * How to switch the TFT into guidance after the handshake.
+   * 'original' (default) = exactly what RideLink's first build sent, which showed directions on the rider's 250 Duke:
+   *   NAVIGATION_STATE [03 FF] straight after authentication, nothing else.
    * 'standard' = Navigator Gen3 / KTMnav order (field-tested): subscribe 0103 + 070b, then NAVIGATION_STATE [03 FF].
    * 'alt' = RideConnect's variant: additionally 070C ← 0x64, then NAVIGATION_STATE [03 31], [03 32].
    */
-  navStart?: 'standard' | 'alt';
+  navStart?: 'original' | 'standard' | 'alt';
+  /** ask the bike for RPM/gear/temps after linking (off by default: the original working build never did this) */
+  liveEngine?: boolean;
 }
 
 export class BccuSession {
@@ -169,17 +173,23 @@ export class BccuSession {
   /** Same steps, same order as the Gen-3 apps that work on real bikes. */
   private async afterAuth() {
     const { backend, deviceId } = this.o;
+    const mode = this.o.navStart ?? 'original';
+    if (mode === 'original') {
+      this.startGuidance();
+      if (this.o.liveEngine) setTimeout(() => void this.startTelemetry(), 3000);
+      return;
+    }
     try { await backend.subscribe(deviceId, P.SVC_RCM, P.CH_RCM, () => {}); this.log('Listening to the handlebar remote (0103)'); }
     catch (e: any) { this.log(`Handlebar remote not offered: ${e?.message ?? e}`); }
     try { await backend.subscribe(deviceId, P.SVC_MAIN, P.CH.TBT_NAV_REQUEST, (v) => this.log(`Dashboard nav request (${v.length} bytes)`)); this.log('Listening for dashboard navigation requests (070b)'); }
     catch (e: any) { this.log(`070b not offered: ${e?.message ?? e}`); }
     this.startGuidance();
-    setTimeout(() => void this.startTelemetry(), 3000); // probes later, rider-visible writes first (as KTMnav does)
+    if (this.o.liveEngine) setTimeout(() => void this.startTelemetry(), 3000); // probes later, rider-visible writes first (as KTMnav does)
   }
 
   /** Tell the dash that turn-by-turn guidance is on (repeated by refresh()). */
   private startGuidance() {
-    if ((this.o.navStart ?? 'standard') === 'alt') {
+    if (this.o.navStart === 'alt') {
       this.write(P.CH.TBT_NAV_RESPONSE, Uint8Array.of(0x64), P.SVC_MAIN, false);
       this.write(P.CH.NAVIGATION_STATE, Uint8Array.of(0x03, 0x31), P.SVC_MAIN, false);
       this.write(P.CH.NAVIGATION_STATE, Uint8Array.of(0x03, 0x32), P.SVC_MAIN, false);
