@@ -7,8 +7,8 @@ const ORDER: Snap[] = ['peek', 'half', 'full'];
  * Draggable bottom sheet with three snap points. Tap the handle to cycle, drag to move, flick to snap.
  * Height is animated with a spring-like cubic-bezier; content fades in as it expands.
  */
-export function Sheet({ snap, onSnap, peek, half = 0.5, full = 0.88, children, header, safeBottom }: {
-  snap: Snap; onSnap: (s: Snap) => void; peek: number; half?: number; full?: number; children: ReactNode; header?: ReactNode; safeBottom?: boolean;
+export function Sheet({ snap, onSnap, peek, half = 0.5, full = 0.88, children, header, safeBottom, dock }: {
+  snap: Snap; onSnap: (s: Snap) => void; peek: number; half?: number; full?: number; children: ReactNode; header?: ReactNode; safeBottom?: boolean; dock?: boolean;
 }) {
   const vh = () => window.innerHeight;
   const heightFor = (s: Snap) => (s === 'peek' ? peek : s === 'half' ? Math.max(peek + 40, vh() * half) : vh() * full);
@@ -35,7 +35,7 @@ export function Sheet({ snap, onSnap, peek, half = 0.5, full = 0.88, children, h
   };
 
   return (
-    <section className={`sheet ${safeBottom ? 'safe-b' : ''}`} style={{ height: safeBottom ? `calc(${h}px + env(safe-area-inset-bottom))` : h, transition: drag == null ? undefined : 'none' }} data-snap={snap}>
+    <section className={`sheet ${safeBottom ? 'safe-b' : ''}`} style={{ height: dock ? `calc(${h}px + var(--dock-space))` : safeBottom ? `calc(${h}px + env(safe-area-inset-bottom))` : h, paddingBottom: dock ? 'var(--dock-space)' : undefined, transition: drag == null ? undefined : 'none' }} data-snap={snap}>
       <div className="touch-none select-none pt-2" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
         role="button" aria-label={snap === 'full' ? 'Collapse panel' : 'Expand panel'} tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSnap(ORDER[(ORDER.indexOf(snap) + 1) % 3]); }}>

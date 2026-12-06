@@ -217,12 +217,12 @@ export default function Navigate() {
   );
 
   return (
-    <div className="fixed inset-x-0 top-0" style={{ bottom: navigating ? 0 : 'calc(68px + env(safe-area-inset-bottom))' }}>
+    <div className="fixed inset-x-0 top-0" style={{ bottom: 0 }}>
       <MapView
         routes={nav.routes} selected={nav.selected} onSelectRoute={(i) => { nav.select(i); setOpenRoute(null); }}
         position={nav.position} accuracy={nav.accuracy} heading={s.headingDeg} destination={nav.destination ?? dropped} via={nav.via}
         pins={pins} following={navigating} onMapClick={onMapClick} onPinClick={choose} recenterSignal={recenter}
-        onFreeCamera={setFreeCam} traffic={st.trafficLayer} mapType={st.mapType} bottomInset={snap === 'peek' ? sheetPeek : window.innerHeight * 0.5}
+        onFreeCamera={setFreeCam} traffic={st.trafficLayer} mapType={st.mapType} bottomInset={(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + (navigating ? 0 : 80)}
       />
 
       {/* ───────── top: search / turn banner ───────── */}
@@ -311,7 +311,7 @@ export default function Navigate() {
       {toast && <div className="pop absolute inset-x-0 top-1/3 z-30 mx-auto w-fit rounded-full bg-black/85 px-4 py-2 text-sm font-semibold text-white">{toast}</div>}
 
       {/* ───────── bottom sheet ───────── */}
-      <Sheet snap={snap} onSnap={setSnap} peek={sheetPeek} header={navigating ? navHeader : preview ? previewHeader : idleHeader} safeBottom={navigating}>
+      <Sheet snap={snap} onSnap={setSnap} peek={sheetPeek} header={navigating ? navHeader : preview ? previewHeader : idleHeader} safeBottom={navigating} dock={!navigating}>
         {/* IDLE */}
         {!navigating && !preview && (
           <div className="space-y-4">
