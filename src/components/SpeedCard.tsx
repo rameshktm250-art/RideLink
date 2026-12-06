@@ -1,0 +1,89 @@
+import { useEffect, useRef, useState } from 'react';
+import { useTelemetry, isFresh } from '../lib/ble/telemetry';
+import { useSettings } from '../state/settings';
+import { Expand } from './Sheet';
+
+/** Smoothly chases a target number (critically-damped spring, ~60 fps). */
+export function useTween(target: number, stiffness = 14) {
+  const [v, setV] = useState(target);
+  const cur = useRef(target), vel = useRef(0), raf = useRef(0), last = useRef(0);
+  useEffect(() => {
+    cancelAnimationFrame(raf.current);
+    last.current = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(0.05, (now - last.current) / 1000); last.current = now;
+      const k = stiffness, c = 2 * Math.sqrt(k);
+      vel.current += (k * (target - cur.current) - c * vel.current) * dt;
+      cur.current += vel.current * dt;
+      if (Math.abs(target - cur.current) < 0.05 && Math.abs(vel.current) < 0.05) { cur.current = target; setV(target); return; }
+      setV(cur.current);
+      raf.current = requestAnimationFrame(step);
+    };
+    raf.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf.current);
+  }, [target, stiffness]);
+  return v;
+}
+
+/**
+ * Compact floating speed card: big slanted speed number + a progress bar.
+ * The bar and number turn orange above the rider's speed alert. Tap to cascade open RPM, gear and ride stats.
+ * RPM/gear only come from the bike (BIKE) or a test ride (SIM); never invented.
+ */
+export function SpeedCard({ speedKmh, maxKmh, plate }: { speedKmh: number; maxKmh?: number; plate?: string }) {
+  const st = useSettings();
+  const tel = useTelemetry();
+  const [open, setOpen] = useState(false);
+  const live = tel.source != null && isFresh(tel);
+  const bikeSpeed = live && tel.source === 'bike' && tel.wheelKmh != null ? tel.wheelKmh : null;
+  const raw = Math.max(0, bikeSpeed ?? speedKmh);
+  const shown = useTween(raw);
+  const scale = Math.max(60, st.speedScaleKmh);
+  const over = st.speedAlertKmh > 0 && raw > st.speedAlertKmh;
+  const rpm = live ? tel.rpm : null;
+  const gear = live ? tel.gear : null;
+  const rpmShown = useTween(rpm ?? 0, 22);
+  const rpmFrac = Math.min(1, rpmShown / Math.max(4000, st.rpmMax));
+  const red = rpm != null && rpm >= st.redlineRpm;
+  const src = tel.source === 'sim' ? 'SIM' : bikeSpeed != null ? 'BIKE' : 'GPS';
+
+  return (
+    <div className={`speedcard ktm-cut pointer-events-auto ${over ? 'over' : ''}`} role="group" aria-label={`Speed ${Math.round(raw)} kilometres per hour`}>
+      <button className="block w-full text-left" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Collapse speed details' : 'Expand speed details'}>
+        <div className="flex items-end gap-2 px-3 pt-2">
+          <span className="ktm-num text-[40px] leading-[.85] tabular-nums">{Math.round(shown)}</span>
+          <span className="pb-0.5 text-[10px] font-extrabold tracking-[.18em] opacity-70">KM/H</span>
+          <span className="ml-auto flex items-center gap-1.5 pb-1">
+            {gear != null && <span className="gear-chip">{gear === 0 ? 'N' : gear}</span>}
+            <span className={`src-tag ${src === 'BIKE' ? 'text-green-400' : src === 'SIM' ? 'text-amber-400' : 'opacity-50'}`}>{over ? 'SLOW' : src}</span>
+          </span>
+        </div>
+        <div className="speedbar mx-3 mb-2.5 mt-1.5">
+          <span className="fill" style={{ transform: `scaleX(${Math.min(1, shown / scale)})` }} />
+          {st.speedAlertKmh > 0 && <span className="notch" style={{ left: `${Math.min(100, (st.speedAlertKmh / scale) * 100)}%` }} />}
+        </div>
+      </button>
+      <Expand open={open}>
+        <div className="space-y-2 border-t border-white/10 px-3 pb-3 pt-2 text-xs">
+          <div>
+            <div className="flex justify-between font-bold"><span className="opacity-60">RPM</span><span className={`tabular-nums ${red ? 'text-red-400' : ''}`}>{rpm != null ? Math.round(rpmShown).toLocaleString() : '—'}</span></div>
+            <div className="rpmbar mt-1"><span className={`fill ${red ? 'red' : ''}`} style={{ transform: `scaleX(${rpmFrac})` }} /><span className="redzone" style={{ left: `${(st.redlineRpm / Math.max(4000, st.rpmMax)) * 100}%` }} /></div>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5 text-center">
+            <Mini l="Max" v={maxKmh != null ? `${Math.round(maxKmh)}` : '—'} />
+            <Mini l="Alert" v={st.speedAlertKmh ? `${st.speedAlertKmh}` : 'Off'} />
+            <Mini l="Gear" v={gear == null ? '—' : gear === 0 ? 'N' : `${gear}`} />
+            {live && tel.coolantC != null && <Mini l="Coolant" v={`${Math.round(tel.coolantC)}°`} />}
+            {live && tel.voltage != null && <Mini l="Battery" v={`${tel.voltage.toFixed(1)}V`} />}
+          </div>
+          {rpm == null && <div className="opacity-60">{tel.status === 'unsupported' ? 'This bike does not send RPM.' : 'RPM and gear appear when the dashboard link is on.'}</div>}
+          {plate && <div className="text-center font-extrabold tracking-[.12em] opacity-70">{plate}</div>}
+        </div>
+      </Expand>
+    </div>
+  );
+}
+
+const Mini = ({ l, v }: { l: string; v: string }) => (
+  <div className="rounded-md bg-white/5 px-1 py-1"><div className="text-[9px] font-bold uppercase tracking-wider opacity-50">{l}</div><div className="ktm-num text-base leading-tight">{v}</div></div>
+);

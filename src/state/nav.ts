@@ -25,6 +25,8 @@ interface NavStore {
   accuracy: number | null;
   /** coarse = Wi-Fi/cell-tower quick fix, precise = satellite-quality fix */
   fixQuality: 'none' | 'coarse' | 'precise';
+  /** GPS speed in km/h, updated on every fix (also when not navigating) */
+  liveSpeedKmh: number;
   gpsError: string | null;
   destination: Place | null;
   via: Place[];
@@ -143,12 +145,13 @@ export const useNav = create<NavStore>((set, get) => {
   });
 
   const onFix = (fix: Fix) => {
-    set({ position: fix.pos, accuracy: fix.accuracy ?? null, fixQuality: quality(fix.accuracy) });
+    const kmh = fix.speed != null && fix.speed >= 0 ? fix.speed * 3.6 : get().liveSpeedKmh * 0.6;
+    set({ position: fix.pos, accuracy: fix.accuracy ?? null, fixQuality: quality(fix.accuracy), liveSpeedKmh: kmh < 1.5 ? 0 : kmh });
     if (get().mode === 'navigating') engine.update(fix);
   };
 
   return {
-    position: null, accuracy: null, fixQuality: 'none', gpsError: null, destination: null, via: [], routes: [], selected: 0,
+    position: null, accuracy: null, fixQuality: 'none', liveSpeedKmh: 0, gpsError: null, destination: null, via: [], routes: [], selected: 0,
     loading: false, error: null, mode: 'idle', simulating: false, simSpeed: 40,
     snapshot: EMPTY_SNAPSHOT, startedAt: 0, maxSpeed: 0, pendingTrip: null,
     ackTrip: () => set({ pendingTrip: null }),

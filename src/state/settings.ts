@@ -26,6 +26,10 @@ interface Settings {
   /** osm = free OpenStreetMap stack (default, no key); google = needs an API key; demo = offline synthetic */
   engine: 'osm' | 'google' | 'demo';
   rpmMax: number;
+  /** shown on the map; falls back to the account name */
+  riderName: string;
+  /** top of the speed bar, km/h */
+  speedScaleKmh: number;
   redlineRpm: number;
   region: string;
   widgets: Record<WidgetId, boolean>;
@@ -40,7 +44,7 @@ const KEY = 'rl.settings';
 const defaults = {
   theme: 'dark' as const, units: 'metric' as Units, voice: true, preferTwoWheeler: true,
   avoidHighways: true, avoidTolls: true, avoidFerries: false, region: 'lk',
-  bikeLegalOnly: true, trafficAware: true, trafficLayer: false, mapType: 'roadmap' as const, accent: '#ff6a00', activeBikeId: '', v: 3, engine: 'osm' as const, rpmMax: 12000, redlineRpm: 10000,
+  bikeLegalOnly: true, trafficAware: true, trafficLayer: false, mapType: 'roadmap' as const, accent: '#ff6600', activeBikeId: '', v: 4, engine: 'osm' as const, rpmMax: 12000, redlineRpm: 10000, riderName: '', speedScaleKmh: 160,
   widgets: { eta: true, remaining: true, speed: true, tft: false },
   safetyLock: true, speedAlertKmh: 70, notifyMaintenance: true,
 };
@@ -51,6 +55,8 @@ const load = () => {
     if (!saved.v || saved.v < 2) { saved.avoidHighways = true; saved.avoidTolls = true; saved.bikeLegalOnly = true; saved.v = 2; }
     // v3: free OpenStreetMap engine by default, speed alert on
     if (saved.v < 3) { saved.engine = 'osm'; if (!saved.speedAlertKmh) saved.speedAlertKmh = 70; saved.v = 3; }
+    // v4: KTM-style orange
+    if (saved.v < 4) { if (!saved.accent || saved.accent === '#ff6a00') saved.accent = '#ff6600'; saved.v = 4; }
     return { ...defaults, ...saved };
   } catch { return defaults; }
 };

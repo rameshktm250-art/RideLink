@@ -19,8 +19,9 @@ import { reverseGeocode, nearby, googleMapsNavUrl, walkToUrl, type NearbyKind } 
 import { routeBadges } from '../lib/maps/bikeRules';
 import { setVoiceEnabled } from '../lib/nav/voice';
 import { engine } from '../lib/maps/engine';
-import { RideCluster, EngineStats } from '../components/RideCluster';
-import { createPortal } from 'react-dom';
+import { SpeedCard } from '../components/SpeedCard';
+import { RiderCard, TurnBanner } from '../components/nav/FloatCards';
+import { useAuth } from '../lib/auth/AuthContext';
 import { haversine } from '../lib/geo';
 import type { Place } from '../lib/nav/types';
 import type { Bike, SavedPlace } from '../lib/data/types';
@@ -44,8 +45,9 @@ export default function Navigate() {
   const bikes = useCollection<Bike>('bikes');
   const contacts = useCollection<Contact>('contacts');
   const ble = useBle();
+  const { user } = useAuth();
 
-  const [snap, setSnap] = useState<Snap>('half');
+  const [snap, setSnap] = useState<Snap>('peek');
   const [searchOpen, setSearchOpen] = useState(false);
   const [stopSearch, setStopSearch] = useState(false);
   const [openRoute, setOpenRoute] = useState<number | null>(null);
@@ -56,7 +58,6 @@ export default function Navigate() {
   const [sos, setSos] = useState(false);
   const [toast, setToast] = useState('');
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [gauges, setGauges] = useState(false);
   const eng = engine();
   const [, tick] = useState(0);
 
@@ -69,7 +70,7 @@ export default function Navigate() {
 
   useEffect(() => nav.watchLocation(), []); // eslint-disable-line
   useEffect(() => { setVoiceEnabled(st.voice); }, [st.voice]);
-  useEffect(() => { setSnap(navigating ? 'peek' : 'half'); setOpenRoute(null); }, [nav.mode]); // eslint-disable-line
+  useEffect(() => { setSnap(preview ? 'half' : 'peek'); setOpenRoute(null); }, [nav.mode]); // eslint-disable-line
   useEffect(() => { ktmGen3.onState = () => tick((n) => n + 1); }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2800); return () => clearTimeout(t); }, [toast]);
 
@@ -134,24 +135,23 @@ export default function Navigate() {
   const dashLinked = ktmGen3.state === 'ready';
   const overSpeed = st.speedAlertKmh > 0 && s.speedKmh > st.speedAlertKmh;
   const then = route?.steps[s.stepIndex + 2];
-  const sheetPeek = navigating ? 112 : preview ? 168 : 124;
+  const next = route?.steps[s.stepIndex + 1];
+  const thenGap = then && next ? Math.max(0, then.startAlongM - next.startAlongM) : undefined;
+  const sheetPeek = navigating ? 92 : preview ? 168 : 72;
+  const riderName = st.riderName || user?.name || 'Rider';
+  const btState: 'off' | 'bike' | 'dash' = dashLinked ? 'dash' : ble.state === 'connected' ? 'bike' : 'off';
+  const showSpeed = navigating || nav.liveSpeedKmh > 3;
 
   // ───────────────────── sheet headers ─────────────────────
   const idleHeader = (
-    <div className="flex items-center gap-3 px-4 pb-3">
-      <Link to="/garage" className="press relative shrink-0" aria-label="Open garage">
-        <BikePhoto id={bike?.coverId ?? bike?.photoIds?.[0]} className="h-16 w-16" />
-        <span className={`absolute -bottom-1 -right-1 h-4 w-4 rounded-full border-2 border-panel ${ble.state === 'connected' ? 'bg-green-500' : 'bg-zinc-500'}`} />
-      </Link>
-      <div className="min-w-0 flex-1">
-        <div className="display truncate text-2xl leading-none">{bike ? bike.nickname : 'Add your bike'}</div>
-        <div className="mt-1 flex items-center gap-2">
-          {bike?.plate ? <Plate value={bike.plate} className="!text-sm !py-0" /> : <span className="truncate text-xs text-muted">{bike ? modelById(bike.modelId).label : 'Photos, number plate & service log'}</span>}
-        </div>
-      </div>
-      <Link to="/connect" className={`chip press shrink-0 !py-2 ${dashLinked ? '!bg-green-950 text-green-300' : ble.state === 'connected' ? '!bg-sky-950 text-sky-300' : ''}`}>
-        <Icon name="bluetooth" size={16} />{dashLinked ? 'Dash' : ble.state === 'connected' ? 'Bike' : 'Pair'}
-      </Link>
+    <div className="qa-row">
+      <button className="qa press" disabled={!home} onClick={() => home && choose(home)}><Icon name="home" size={16} />Home</button>
+      <button className="qa press" disabled={!work} onClick={() => work && choose(work)}><Icon name="work" size={16} />Work</button>
+      <button className="qa press" onClick={() => showNearby('fuel', 'Fuel')}><Icon name="fuel" size={16} />Fuel</button>
+      <button className="qa press" onClick={() => showNearby('workshop', 'Workshop')}><Icon name="wrench" size={16} />Workshop</button>
+      {parking ? <button className="qa press" onClick={() => window.open(walkToUrl(parking.location), '_blank')}><Icon name="parking" size={16} />My bike</button>
+        : <button className="qa press" onClick={parkHere}><Icon name="parking" size={16} />Park</button>}
+      <button className="qa press" onClick={() => setSnap('half')}><Icon name="plus" size={16} />More</button>
     </div>
   );
 
@@ -176,13 +176,13 @@ export default function Navigate() {
   ) : null;
 
   const navHeader = (
-    <div className="flex items-center gap-3 px-4 pb-3">
+    <div className="flex items-center gap-3 px-4 pb-2">
       <div className="min-w-0 flex-1">
-        <div className="display text-3xl leading-none text-green-400">{formatClock(new Date(s.etaMs || Date.now()))}</div>
-        <div className="mt-1 text-sm text-muted">{formatDuration(s.remainingDurationS)} · {formatDistance(s.remainingDistanceM, st.units)}</div>
+        <div className="flex items-baseline gap-2"><span className="ktm-num text-3xl leading-none text-accent">{formatClock(new Date(s.etaMs || Date.now()))}</span><span className="text-[10px] font-extrabold tracking-[.16em] text-muted">ETA</span></div>
+        <div className="text-sm text-muted">{formatDuration(s.remainingDurationS)} · {formatDistance(s.remainingDistanceM, st.units)}</div>
       </div>
-      <button className="fab press" disabled={locked} onClick={() => st.set('voice', !st.voice)} aria-label={st.voice ? 'Mute voice' : 'Unmute voice'}><Icon name={st.voice ? 'volume' : 'mute'} /></button>
-      <button className="btn btn-danger press !min-h-12 !px-5" onClick={() => nav.stop(true)}>End</button>
+      <button className="fab press !h-11 !w-11" disabled={locked} onClick={() => st.set('voice', !st.voice)} aria-label={st.voice ? 'Mute voice' : 'Unmute voice'}><Icon name={st.voice ? 'volume' : 'mute'} /></button>
+      <button className="btn btn-danger press ktm-cut !min-h-11 !rounded-none !px-5" onClick={() => nav.stop(true)}>End</button>
     </div>
   );
 
@@ -200,17 +200,8 @@ export default function Navigate() {
         <div className="mx-auto max-w-xl space-y-2">
           {navigating ? (
             <>
-              <div className="slide-down pointer-events-auto flex items-center gap-4 rounded-3xl bg-[#0f5132] p-4 text-white shadow-2xl" style={{ background: s.status === 'rerouting' ? '#3f3f46' : undefined }}>
-                <ManeuverIcon m={s.status === 'rerouting' ? 'STRAIGHT' : s.nextManeuver} size={64} className="shrink-0 text-white" />
-                <div className="min-w-0">
-                  <div className="display text-5xl leading-none">{s.status === 'rerouting' ? 'Rerouting…' : formatDistance(s.distanceToTurnM, st.units)}</div>
-                  <div className="mt-1 line-clamp-2 text-base font-semibold leading-tight text-white/90">{s.status === 'rerouting' ? 'Finding a motorcycle route' : s.nextInstruction}</div>
-                </div>
-              </div>
-              {then && s.status !== 'rerouting' && (
-                <div className="pop pointer-events-auto inline-flex items-center gap-2 rounded-2xl bg-[#0a3a24] px-3 py-1.5 text-sm font-semibold text-white shadow-lg">Then <ManeuverIcon m={then.maneuver} size={22} className="text-white" /></div>
-              )}
-              {dashLinked && <div className="pop pointer-events-auto ml-2 inline-flex items-center gap-1.5 rounded-2xl bg-black/70 px-3 py-1.5 text-xs font-bold text-green-300"><Icon name="bluetooth" size={14} /> On dashboard</div>}
+              <TurnBanner maneuver={s.nextManeuver} distanceM={s.distanceToTurnM} instruction={s.nextInstruction} rerouting={s.status === 'rerouting'}
+                then={then?.maneuver} thenGapM={thenGap} units={st.units} onDash={dashLinked} />
             </>
           ) : (
             <>
@@ -219,11 +210,9 @@ export default function Navigate() {
                 <span className="flex-1 truncate text-base text-muted">{preview ? nav.destination?.name : 'Where to?'}</span>
                 <span className="badge bg-accent/15 text-accent"><Icon name="bike" size={12} /> Bike</span>
               </button>
-              <div className="pointer-events-auto flex items-center gap-2">
-                <span className={`chip !py-1 text-xs backdrop-blur ${nav.fixQuality === 'precise' ? '!bg-green-950/90 text-green-300' : nav.fixQuality === 'coarse' ? '!bg-amber-950/90 text-amber-300' : '!bg-panel/90 text-muted'}`}>
-                  <span className={`h-2 w-2 rounded-full ${nav.fixQuality === 'precise' ? 'bg-green-400' : nav.fixQuality === 'coarse' ? 'bg-amber-400 animate-pulse' : 'bg-zinc-500 animate-pulse'}`} />{accTxt}
-                </span>
-                {pins.length > 0 && <button className="chip pop !py-1 text-xs !bg-black/80 text-white" onClick={() => setPins([])}>{pinLabel}: {pins.length} · clear ✕</button>}
+              <div className="flex items-start gap-2">
+                {!preview && <RiderCard rider={riderName} bike={bike} gps={nav.fixQuality} bt={btState} />}
+                {pins.length > 0 && <button className="chip pop pointer-events-auto !py-1 text-xs !bg-black/80 text-white" onClick={() => setPins([])}>{pinLabel}: {pins.length} · clear ✕</button>}
               </div>
               {nav.gpsError && <div className="card pointer-events-auto p-2 text-xs text-amber-400">{nav.gpsError}</div>}
             </>
@@ -232,20 +221,19 @@ export default function Navigate() {
       </div>
 
       {/* ───────── floating buttons ───────── */}
-      <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: navigating ? 'calc(env(safe-area-inset-top) + 180px)' : 'calc(env(safe-area-inset-top) + 120px)' }}>
+      <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: navigating ? 'calc(env(safe-area-inset-top) + 130px)' : 'calc(env(safe-area-inset-top) + 130px)' }}>
         <button className="fab press" onClick={() => { nav.locateNow(); setRecenter((n) => n + 1); }} aria-label="My location"><Icon name="locate" /></button>
         {eng === 'google' && <button className={`fab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>}
         {eng === 'google' && !navigating && <button className={`fab press ${st.mapType === 'hybrid' ? 'on' : ''}`} onClick={() => st.set('mapType', st.mapType === 'hybrid' ? 'roadmap' : 'hybrid')} aria-label="Satellite view"><Icon name="layers" /></button>}
         {eng === 'osm' && <button className="fab press" onClick={() => st.set('theme', st.theme === 'dark' ? 'light' : 'dark')} aria-label="Day / night map"><Icon name="layers" /></button>}
-        <button className="fab press" onClick={() => setGauges(true)} aria-label="Gauges"><Icon name="gauge" /></button>
         <button className="fab press !bg-red-600 !text-white" onClick={() => setSos(true)} aria-label="Emergency"><Icon name="sos" /></button>
       </div>
 
-      {/* rotor cluster: speed (orange above your alert) + RPM + gear */}
-      {navigating && (
-        <button className="pop absolute left-2 z-10 rounded-full" style={{ bottom: sheetPeek + 8 }} onClick={() => setGauges(true)} aria-label="Open gauges">
-          <RideCluster speedKmh={s.speedKmh} size={150} compact />
-        </button>
+      {/* compact speed card: orange above your speed alert; tap to cascade open RPM / gear / stats */}
+      {showSpeed && (
+        <div className="pointer-events-none absolute left-3 z-10" style={{ bottom: (snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10, transition: 'bottom .42s var(--spring)' }}>
+          <SpeedCard speedKmh={navigating ? s.speedKmh : nav.liveSpeedKmh} maxKmh={navigating ? nav.maxSpeed : undefined} plate={bike?.plate} />
+        </div>
       )}
 
       {/* dropped pin card */}
@@ -368,12 +356,11 @@ export default function Navigate() {
             <div className="grid grid-cols-4 gap-2">
               <QuickTile icon="share" label="Share ETA" tint="bg-teal-500/15 text-teal-300" disabled={locked} onClick={share} i={0} />
               <QuickTile icon="fuel" label="Fuel stop" tint="bg-amber-500/15 text-amber-400" disabled={locked} onClick={async () => setToast(await nav.addFuelStop())} i={1} />
-              <QuickTile icon="gauge" label="Gauges" tint="bg-orange-500/15 text-orange-400" onClick={() => setGauges(true)} i={2} />
+              <QuickTile icon="route" label="Overview" tint="bg-sky-500/15 text-sky-300" disabled={locked} onClick={() => setSnap('full')} i={2} />
               <QuickTile icon="sos" label="SOS" tint="bg-red-500/20 text-red-400" onClick={() => setSos(true)} i={3} />
             </div>
             {locked && <div className="text-center text-xs text-amber-400">Eyes on the road. Some controls are locked while moving.</div>}
 
-            <EngineStats />
             {(st.widgets.tft || nav.simulating) && <TftDashboard units={st.units} compact />}
 
             {nav.simulating && (
@@ -407,13 +394,6 @@ export default function Navigate() {
 
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} onPick={choose} bias={nav.position} saved={places.items} />
       <SearchOverlay open={stopSearch} title="Add a stop" onClose={() => setStopSearch(false)} onPick={(p) => nav.addVia(p)} bias={nav.position} saved={places.items} />
-      {gauges && createPortal(
-        <div className="backdrop flex flex-col items-center justify-center gap-5 p-4" onClick={() => setGauges(false)} role="dialog" aria-label="Gauges">
-          <div className="modal" onClick={(e) => e.stopPropagation()}><RideCluster speedKmh={s.speedKmh} size={Math.min(360, window.innerWidth - 32)} /></div>
-          <div className="w-full max-w-sm" onClick={(e) => e.stopPropagation()}><EngineStats /></div>
-          {navigating && <div className="text-center"><div className="display text-3xl text-white">{formatDistance(s.distanceToTurnM, st.units)}</div><div className="text-sm text-white/70">{s.nextInstruction}</div></div>}
-          <button className="btn press" onClick={() => setGauges(false)}>Close</button>
-        </div>, document.body)}
       <SosModal open={sos} onClose={() => setSos(false)} position={nav.position} contacts={contacts.items} />
     </div>
   );

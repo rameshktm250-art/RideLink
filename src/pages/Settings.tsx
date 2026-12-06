@@ -77,8 +77,14 @@ export default function Settings() {
           <p className="text-[11px] text-muted">OpenStreetMap mode uses free community services: OpenFreeMap tiles, Valhalla routing (FOSSGIS), Photon search and Overpass. Map data © OpenStreetMap contributors.</p>
         </section>
 
+        <section className="card space-y-2 p-4">
+          <div className="label">Rider name on the map</div>
+          <input className="input" placeholder="Your name" value={s.riderName} onChange={(e) => s.set('riderName', e.target.value)} maxLength={24} />
+        </section>
+
         <section className="card divide-y divide-line px-4">
           <div className="pt-3 label">Speed & engine gauges</div>
+          <Row label="Speed bar scale" hint="Full bar at this speed"><select className="input !w-28" value={s.speedScaleKmh} onChange={(e) => s.set('speedScaleKmh', +e.target.value)}>{[100, 120, 140, 160, 180, 200].map((r) => <option key={r} value={r}>{r} km/h</option>)}</select></Row>
           <Row label="Speed alert" hint={s.speedAlertKmh ? `Speed turns orange and you hear a warning above ${s.speedAlertKmh} km/h` : 'Off'}>
             <div className="flex items-center gap-2"><input type="range" min={0} max={140} step={5} value={s.speedAlertKmh} onChange={(e) => s.set('speedAlertKmh', +e.target.value)} className="w-28 accent-orange-500" aria-label="Speed alert threshold" /><span className="display w-10 text-right text-lg">{s.speedAlertKmh || 'Off'}</span></div>
           </Row>
