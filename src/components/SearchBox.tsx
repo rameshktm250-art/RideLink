@@ -12,15 +12,16 @@ export function SearchBox({ bias, onPick, placeholder = 'Search address, landmar
   const region = useSettings((s) => s.region);
   const t = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  const biasRef = useRef(bias); biasRef.current = bias;
   useEffect(() => {
     clearTimeout(t.current);
     if (q.trim().length < 2) { setList([]); return; }
     t.current = setTimeout(async () => {
-      try { setList(await autocomplete(q, bias ?? undefined, region)); setErr(null); }
+      try { setList(await autocomplete(q, biasRef.current ?? undefined, region)); setErr(null); }
       catch (e: any) { setErr(e.message); setList([]); }
     }, 250);
     return () => clearTimeout(t.current);
-  }, [q, bias, region]);
+  }, [q, region]); // eslint-disable-line
 
   const pick = async (s: Suggestion) => {
     setBusy(true);

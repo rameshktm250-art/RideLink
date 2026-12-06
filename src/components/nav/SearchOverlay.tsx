@@ -30,23 +30,26 @@ export function SearchOverlay({ open, onClose, onPick, bias, saved, title = 'Whe
   const t = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => { if (open) { setQ(''); setList([]); setErr(null); if (autoPaste) void pasteRef.current(); else setTimeout(() => input.current?.focus(), 80); } }, [open]); // eslint-disable-line
+  // GPS moves all the time: read the latest position for bias, but never re-run a search because of it
+  const biasRef = useRef(bias); biasRef.current = bias;
   useEffect(() => {
     clearTimeout(t.current);
+    if (!open) return; // a closed overlay must never search (and never pick a place) again
     if (q.trim().length < 3) { setList([]); setBusy(false); setSearched(false); return; }
     setBusy(true);
     t.current = setTimeout(async () => {
       try {
-        const res = await autocomplete(q, bias ?? undefined, region);
+        const res = await autocomplete(q, biasRef.current ?? undefined, region);
         setList(res); setErr(null); setSearched(true);
         // a pasted Google Maps link / coordinates: go straight to the route, no extra tap
         const isLink = isGoogleMapsLink(q) || !!parseLocationText(q);
-        if (isLink && res.length === 1 && res[0].place) { onPick(res[0].place); onClose(); }
+        if (isLink && res.length === 1 && res[0].place) { setQ(''); onPick(res[0].place); onClose(); }
       }
       catch (e: any) { setErr(e.message); setList([]); setSearched(true); }
       finally { setBusy(false); }
     }, isGoogleMapsLink(q) || parseLocationText(q) ? 0 : 350); // links resolve at once; typing is debounced for the free search server
     return () => clearTimeout(t.current);
-  }, [q, bias, region]);
+  }, [q, region, open]); // eslint-disable-line
 
   if (!open) return null;
   const paste = async () => {
