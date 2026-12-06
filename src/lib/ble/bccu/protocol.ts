@@ -11,7 +11,14 @@ export const CH = {
   AUTH_REQUEST: u('0701'), AUTH_REPLY: u('0702'), NAVIGATION_STATE: u('0703'), TURN_ICON: u('0704'),
   TURN_DISTANCE: u('0705'), TURN_INFO: u('0706'), TURN_ROAD: u('0707'), ETA: u('0708'),
   REMAINING_DISTANCE: u('0709'), NOTIFICATION: u('070a'),
+  /** dash → phone: navigation requests (the working Gen-3 apps subscribe to this right after the handshake) */
+  TBT_NAV_REQUEST: u('070b'),
+  /** phone → dash: answers to those requests */
+  TBT_NAV_RESPONSE: u('070c'),
 } as const;
+/** handlebar remote (both working Gen-3 apps subscribe to its 0103 indications after the handshake) */
+export const SVC_RCM = u('0100');
+export const CH_RCM = u('0103');
 
 export const CMD_HELLO = 0;
 export const CMD_GENERATE_KEYS = 1;

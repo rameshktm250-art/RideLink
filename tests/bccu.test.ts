@@ -220,3 +220,34 @@ describe('dashboard link stability (techniques from field-tested Gen-3 apps)', (
     expect(C.decryptControl(bike.last(P.CH.AUTH_REPLY)!.v, secret, iv)[4]).toBe(P.CMD_HELLO); // echo, not GENERATE_KEYS
   });
 });
+
+describe('switching the TFT into guidance (order used by the Gen-3 apps that work on real bikes)', () => {
+  async function run(navStart?: 'standard' | 'alt') {
+    const events: string[] = [];
+    const bike = fakeBike();
+    const sub = bike.b.subscribe; bike.b.subscribe = async (id, s, ch, cb) => { events.push(`sub ${ch.slice(9, 13)}`); return sub(id, s, ch, cb); };
+    const w = bike.b.write; bike.b.write = async (id, s, ch, v) => { if (ch !== P.CH.AUTH_REPLY) events.push(`write ${ch.slice(9, 13)}`); return w(id, s, ch, v); };
+    const s = new BccuSession({ backend: bike.b, deviceId: 'devG' + (navStart ?? ''), rnd: seq(11), navStart });
+    await s.start();
+    const m1 = seq(200)(16); bike.push(m1); await tick();
+    const { iv, secret } = C.computeTempIvAndSecret(m1, bike.last(P.CH.AUTH_REPLY)!.v);
+    const gk = Uint8Array.from({ length: 16 }, (_, i) => (i * 13 + 5) & 0xff); gk[2] = P.CMD_GENERATE_KEYS;
+    bike.push(C.encryptControl(gk, secret, iv)); await tick();
+    const key = C.deriveSessionKeys(gk, C.buildMirrored(gk), iv, secret)[4];
+    const sel = new Uint8Array(16).fill(7); sel[2] = 16 | 4; bike.push(C.encryptControl(sel, secret, iv));
+    for (let i = 0; i < 8; i++) await tick();
+    return { events, bike, iv, key };
+  }
+  it('standard: listen on 0103 and 070b first, then NAVIGATION_STATE [03 FF]', async () => {
+    const { events, bike, iv, key } = await run();
+    const i0103 = events.indexOf('sub 0103'), i070b = events.indexOf('sub 070b'), iState = events.indexOf('write 0703');
+    expect(i0103).toBeGreaterThan(-1); expect(i070b).toBeGreaterThan(i0103); expect(iState).toBeGreaterThan(i070b);
+    expect(Array.from(C.decryptData(bike.last(P.CH.NAVIGATION_STATE)!.v, key, iv))).toEqual([3, 255]);
+  });
+  it('mode B (RideConnect): 070C ← 0x64, then NAVIGATION_STATE [03 31], [03 32]', async () => {
+    const { bike, iv, key } = await run('alt');
+    expect(Array.from(C.decryptData(bike.last(P.CH.TBT_NAV_RESPONSE)!.v, key, iv))).toEqual([0x64]);
+    const states = bike.writes.filter((w) => w.ch === P.CH.NAVIGATION_STATE).map((w) => Array.from(C.decryptData(w.v, key, iv)));
+    expect(states).toEqual([[3, 0x31], [3, 0x32]]);
+  });
+});

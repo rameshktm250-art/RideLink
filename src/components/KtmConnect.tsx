@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useBle } from '../lib/ble/store';
-import { ktmGen3, useDashLink } from '../lib/ble/dashLink';
+import { ktmGen3, useDashLink, navStartMode, setNavStartMode } from '../lib/ble/dashLink';
+import { useNav } from '../state/nav';
 import { autoDashOn, setAutoDash } from '../lib/ble/autoDash';
 import { useActiveRider } from './Riders';
 import { modelById } from '../lib/data/models';
@@ -28,6 +29,18 @@ export function KtmConnectCard() {
   const { title, plate, dashName } = useKtmName();
   const [guide, setGuide] = useState(false);
   const [auto, setAuto] = useState(autoDashOn());
+  const [testing, setTesting] = useState(false);
+  const [mode, setMode] = useState(navStartMode());
+  const navigating = useNav((n) => n.mode === 'navigating');
+  const runTest = () => {
+    if (!ktmGen3.test()) return;
+    setTesting(true);
+    setTimeout(() => { setTesting(false); if (useNav.getState().mode !== 'navigating') ktmGen3.clear(); }, 10_000);
+  };
+  const switchMode = (m: 'standard' | 'alt') => {
+    setMode(m); setNavStartMode(m);
+    ktmGen3.start().then(() => {}).catch(() => {}); // relink with the other start sequence
+  };
 
   const phase: Phase =
     ble.state === 'connected' ? (dash.state === 'ready' ? 'ready' : dash.state === 'failed' ? 'problem' : 'linking')
@@ -62,6 +75,16 @@ export function KtmConnectCard() {
         <div className={`text-lg font-extrabold ${tone}`}>{words[phase][0]}</div>
         <div className="text-sm text-muted">{words[phase][1]}</div>
       </div>
+      {ble.state === 'connected' && dash.state === 'ready' && !navigating && (
+        <div className="space-y-2 rounded-2xl bg-panel2 p-3">
+          <button className="btn btn-primary press w-full" disabled={testing} onClick={runTest}>{testing ? 'Look at the TFT now…' : 'Test TFT (show a sample arrow)'}</button>
+          <div className="text-xs text-muted">You should see a right-turn arrow, 150 m and “RideLink test” on the bike for 10 s. If not, try the other mode:</div>
+          <div className="seg">
+            <button className={`press ${mode === 'standard' ? 'on' : ''}`} onClick={() => switchMode('standard')}>Mode A</button>
+            <button className={`press ${mode === 'alt' ? 'on' : ''}`} onClick={() => switchMode('alt')}>Mode B</button>
+          </div>
+        </div>
+      )}
       {ble.state === 'connected' && dash.state === 'ready'
         ? <button className="btn press w-full" onClick={ble.disconnect}>Disconnect</button>
         : <button className="btn btn-primary press w-full !min-h-14 text-lg" disabled={busy} onClick={connect}>{busy ? <><span className="spinner" /> {words[phase][0]}</> : <><Icon name="bluetooth" size={20} /> Connect my KTM</>}</button>}

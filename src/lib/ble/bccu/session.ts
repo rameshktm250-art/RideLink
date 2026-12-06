@@ -38,6 +38,12 @@ export interface SessionOpts {
   attempt?: number;
   /** several display writes failed in a row: the link is dead even if Bluetooth says connected */
   onLinkLost?: (why: string) => void;
+  /**
+   * How to switch the TFT into guidance after the handshake.
+   * 'standard' = Navigator Gen3 / KTMnav order (field-tested): subscribe 0103 + 070b, then NAVIGATION_STATE [03 FF].
+   * 'alt' = RideConnect's variant: additionally 070C ← 0x64, then NAVIGATION_STATE [03 31], [03 32].
+   */
+  navStart?: 'standard' | 'alt';
 }
 
 export class BccuSession {
@@ -99,7 +105,7 @@ export class BccuSession {
   refresh() {
     if (this.state !== 'ready') return;
     this.last.clear();
-    this.write(P.CH.NAVIGATION_STATE, P.navigationStatePayload(true, true));
+    this.startGuidance();
   }
 
   private async replyControl(cmd: number) {
@@ -155,20 +161,42 @@ export class BccuSession {
         this.recoveries = 0;
         this.set('ready');
         this.log(`Authenticated (key ${idx})`);
-        this.write(P.CH.NAVIGATION_STATE, P.navigationStatePayload(true, true));
-        void this.startTelemetry();
+        void this.afterAuth();
       }
     }
   }
 
+  /** Same steps, same order as the Gen-3 apps that work on real bikes. */
+  private async afterAuth() {
+    const { backend, deviceId } = this.o;
+    try { await backend.subscribe(deviceId, P.SVC_RCM, P.CH_RCM, () => {}); this.log('Listening to the handlebar remote (0103)'); }
+    catch (e: any) { this.log(`Handlebar remote not offered: ${e?.message ?? e}`); }
+    try { await backend.subscribe(deviceId, P.SVC_MAIN, P.CH.TBT_NAV_REQUEST, (v) => this.log(`Dashboard nav request (${v.length} bytes)`)); this.log('Listening for dashboard navigation requests (070b)'); }
+    catch (e: any) { this.log(`070b not offered: ${e?.message ?? e}`); }
+    this.startGuidance();
+    setTimeout(() => void this.startTelemetry(), 3000); // probes later, rider-visible writes first (as KTMnav does)
+  }
+
+  /** Tell the dash that turn-by-turn guidance is on (repeated by refresh()). */
+  private startGuidance() {
+    if ((this.o.navStart ?? 'standard') === 'alt') {
+      this.write(P.CH.TBT_NAV_RESPONSE, Uint8Array.of(0x64), P.SVC_MAIN, false);
+      this.write(P.CH.NAVIGATION_STATE, Uint8Array.of(0x03, 0x31), P.SVC_MAIN, false);
+      this.write(P.CH.NAVIGATION_STATE, Uint8Array.of(0x03, 0x32), P.SVC_MAIN, false);
+    } else {
+      this.write(P.CH.NAVIGATION_STATE, P.navigationStatePayload(true, true));
+    }
+  }
+
   /** Nav slots are de-duplicated (only the newest value matters); RPC requests must all be sent. */
-  private write(ch: string, payload: Uint8Array, svc = P.SVC_MAIN, dedupe = true) {
-    if (!this.active || !this.tempIv) return;
+  private write(ch: string, payload: Uint8Array, svc = P.SVC_MAIN, dedupe = true): boolean {
+    if (!this.active || !this.tempIv) return false;
     const data = C.encryptData(payload, this.active, this.tempIv);
     const key = dedupe ? ch : `${ch}#${Math.random()}`;
     const i = this.queue.findIndex((q) => q.key === key);
     if (i >= 0) this.queue[i] = { ch, data, svc, key }; else this.queue.push({ ch, data, svc, key });
     void this.pump();
+    return true;
   }
 
   /**
@@ -227,8 +255,7 @@ export class BccuSession {
   private slot(ch: string, bytes: Uint8Array) {
     const k = C.toHex(bytes);
     if (this.last.get(ch) === k) return;
-    this.last.set(ch, k);
-    this.write(ch, bytes);
+    if (this.write(ch, bytes)) this.last.set(ch, k); // not sent (keys changing) → try again next time
   }
 
   /** Map a RideLink payload onto the dash's centre-screen slots; only changed slots are written. */

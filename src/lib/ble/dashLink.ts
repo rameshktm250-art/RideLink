@@ -67,7 +67,7 @@ export class Gen3Adapter implements DashAdapter {
     this.stop();
     this.deviceId = ble.deviceId;
     this.session = new BccuSession({
-      backend: bleBackend, deviceId: ble.deviceId, attempt: this.stalls,
+      backend: bleBackend, deviceId: ble.deviceId, attempt: this.stalls, navStart: navStartMode(),
       onLinkLost: (why) => this.onLinkLost?.(why),
       onState: (s, m) => { if (s === 'ready') this.stalls = 0; if (s === 'failed') this.stalls++; this.state = s; this.message = m ?? ''; useDashLink.setState({ state: s, message: m ?? '' }); this.onState?.(s, m); },
       log: (m) => useBle.setState((st) => ({ log: [`${new Date().toLocaleTimeString()}  ${m}`, ...st.log].slice(0, 80) })),
@@ -80,9 +80,21 @@ export class Gen3Adapter implements DashAdapter {
   send(p: DashPayload) { this.session?.send(p); }
   /** rewrite every slot on the next send */
   refresh() { this.session?.refresh(); }
+  /** Parked check: show a sample arrow on the TFT for 10 s. */
+  test() {
+    if (!this.session || this.state !== 'ready') return false;
+    this.session.refresh();
+    this.session.send({ kind: 'turn', maneuver: 'TURN_RIGHT', distanceToTurnM: 150, roadName: 'RideLink test', etaMs: Date.now() + 15 * 60000, remainingDistanceM: 5600, remainingDurationS: 900, speedKmh: 0 });
+    return true;
+  }
+  /** after a test: back to a blank guidance area (unless real navigation took over) */
+  clear() { this.session?.send({ kind: 'idle', maneuver: 'STRAIGHT', distanceToTurnM: 0, roadName: '', etaMs: 0, remainingDistanceM: 0, remainingDurationS: 0, speedKmh: 0 }); }
   close() { this.stop(); }
 }
 export const ktmGen3 = new Gen3Adapter();
+/** TFT start sequence: field-tested standard, or RideConnect's alternative (A/B on your bike). */
+export const navStartMode = (): 'standard' | 'alt' => (localStorage.getItem('rl.navStart') === 'alt' ? 'alt' : 'standard');
+export const setNavStartMode = (m: 'standard' | 'alt') => localStorage.setItem('rl.navStart', m);
 
 /**
  * Companion bridge: a small native app on the same phone (Android foreground service) owns the Bluetooth link
