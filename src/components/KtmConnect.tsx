@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useBle } from '../lib/ble/store';
-import { ktmGen3, useDashLink, navStartMode, setNavStartMode, type NavStart } from '../lib/ble/dashLink';
+import { ktmGen3, useDashLink } from '../lib/ble/dashLink';
 import { useNav } from '../state/nav';
-import { writeModes } from '../lib/ble/backendNative';
-import { CH } from '../lib/ble/bccu/protocol';
 import { autoDashOn, setAutoDash, relink } from '../lib/ble/autoDash';
 import { useActiveRider } from './Riders';
 import { modelById } from '../lib/data/models';
@@ -33,7 +31,6 @@ export function KtmConnectCard() {
   const [guide, setGuide] = useState(false);
   const [auto, setAuto] = useState(autoDashOn());
   const [testing, setTesting] = useState(false);
-  const [mode, setMode] = useState(navStartMode());
   const navigating = useNav((n) => n.mode === 'navigating');
   const runTest = () => {
     if (!ktmGen3.test()) return;
@@ -42,10 +39,7 @@ export function KtmConnectCard() {
   };
   /** New security keys: forget the saved ones and relink, so the TFT hands out fresh keys (it may ask "add device"). */
   const repair = () => relink(true);
-  const switchMode = (m: NavStart) => {
-    setMode(m); setNavStartMode(m);
-    relink(); // fresh connection = fresh handshake with the new start sequence
-  };
+
 
   const phase: Phase =
     ble.state === 'connected' ? (dash.state === 'ready' ? 'ready' : dash.state === 'failed' ? 'problem' : 'linking')
@@ -55,7 +49,7 @@ export function KtmConnectCard() {
     off: ['Not connected', 'Switch the bike on and tap Connect.'],
     searching: ['Looking for your KTM…', 'Keep the ignition on and the bike close.'],
     linking: ['Linking the dashboard…', 'First time? Approve “add device” on the TFT.'],
-    ready: ['Ready ✓', 'The TFT should have greeted you for a few seconds. Directions show when you navigate.'],
+    ready: ['Ready ✓', 'Directions will show on your TFT when you navigate.'],
     problem: ['Not linked yet', dash.state === 'failed' ? 'RideLink will retry by itself. If it keeps failing, see the guide.' : (ble.error ?? 'See the guide below.')],
   };
   const tone = phase === 'ready' ? 'text-green-400' : phase === 'problem' ? 'text-amber-300' : phase === 'off' ? 'text-muted' : 'text-accent';
@@ -83,12 +77,11 @@ export function KtmConnectCard() {
       {ble.state === 'connected' && dash.state === 'ready' && !navigating && (
         <div className="space-y-2 rounded-2xl bg-panel2 p-3">
           <button className="btn btn-primary press w-full" disabled={testing} onClick={runTest}>{testing ? 'Look at the TFT now…' : 'Test TFT (show a sample arrow)'}</button>
-          <div className="text-xs text-muted">On the TFT for 10 s: a right-turn arrow with 150 m and “RideLink test”, and a “RideLink test” banner at the bottom.</div>
+          <div className="text-xs text-muted">On the TFT for 10 s: a right-turn arrow with 150 m and “RideLink test”.</div>
           <details className="text-xs text-muted"><summary className="cursor-pointer font-semibold">What did you see?</summary>
             <ul className="mt-1 list-disc space-y-1 pl-4">
-              <li><b>Arrow + banner:</b> all good, navigation will show.</li>
-              <li><b>Banner only, no arrow:</b> the TFT reads RideLink but keeps its navigation screen off. Check the official KTM app’s navigation shows on your TFT; if it doesn’t either, the bike’s connectivity/navigation feature may need activating by your KTM dealer.</li>
-              <li><b>Nothing at all:</b> tap Re-pair below, approve “add device” on the TFT, then test again.</li>
+              <li><b>Arrow shows:</b> all good, navigation will show when you ride.</li>
+              <li><b>Nothing:</b> tap Re-pair below, approve “add device” on the TFT, wait for Ready ✓, then test again.</li>
             </ul>
           </details>
           {dash.stats && (
@@ -96,16 +89,10 @@ export function KtmConnectCard() {
               <div>Keys: <b className={dash.stats.keys === 'fresh' ? 'text-green-400' : 'text-amber-300'}>{dash.stats.keys === 'fresh' ? 'fresh from the TFT' : dash.stats.keys === 'saved' ? 'saved earlier (may be stale)' : 'not set'}</b></div>
               <div>Messages accepted by the TFT: <b className="text-green-400">{dash.stats.ok}</b> · rejected: <b className={dash.stats.failed ? 'text-red-400' : ''}>{dash.stats.failed}</b></div>
               {dash.stats.lastError && <div className="text-red-300">Last error: {dash.stats.lastError}</div>}
-              <div>Start mode: {mode === 'original' ? 'A' : mode === 'standard' ? 'B' : 'C'} · Display writes: {(() => { const m = writeModes.get(`${ble.deviceId}|${CH.TURN_ICON}`); return m === 'noResponse' ? 'without ack' : m === 'response' ? 'with ack' : 'with ack (default)'; })()}</div>
             </div>
           )}
           <button className="btn press w-full !border-accent text-accent" onClick={repair}>No arrow? Re-pair (new keys)</button>
-          <div className="text-xs text-muted">Using the official KTM app gives the TFT new keys for your phone, so RideLink’s saved ones stop working. Re-pair fixes that: tap it, approve “add device” on the TFT if it asks, wait for Ready ✓, then Test again. Still nothing? Try another mode:</div>
-          <div className="seg">
-            <button className={`press ${mode === 'original' ? 'on' : ''}`} onClick={() => switchMode('original')}>Mode A</button>
-            <button className={`press ${mode === 'standard' ? 'on' : ''}`} onClick={() => switchMode('standard')}>Mode B</button>
-            <button className={`press ${mode === 'alt' ? 'on' : ''}`} onClick={() => switchMode('alt')}>Mode C</button>
-          </div>
+          <div className="text-xs text-muted">Using the official KTM app gives the TFT new keys for your phone, so RideLink’s saved ones stop working. Re-pair fixes that: tap it, approve “add device” on the TFT if it asks, wait for Ready ✓, then Test again. </div>
         </div>
       )}
       {ble.state === 'connected' && dash.state === 'ready'

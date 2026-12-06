@@ -1,9 +1,16 @@
 /**
- * Experimental BCCU session: handshake + encrypted navigation writes over a BleBackend.
- * Port of the navigation path of NavGen3's BccuConnectionService.kt (MIT). Unverified on hardware by RideLink.
+ * BCCU session: handshake + encrypted navigation writes over a BleBackend.
+ * Port of the navigation path of NavGen3's BccuConnectionService.kt (MIT).
+ *
+ * THIS IS THE ios-build-4 SESSION — the build the rider confirmed shows directions on his 250 Duke TFT.
+ * Everything that reaches the dashboard is byte-for-byte what build-4 sent:
+ *   handshake (stored key pool reused after the first pairing) → NAVIGATION_STATE [03 FF] once →
+ *   the five guidance slots, each written only when it changes.
+ * Additions since then are strictly local (they never write to the dash unless the rider turns them on):
+ *   counters for the self-check, a "link lost" signal after repeated write failures, a stalled-handshake
+ *   recovery counter, a restart when the dash repeats its opening nonce, and opt-in live engine data.
  *
  * First pairing: the dashboard shows its own "add device" prompt and the rider must approve it there.
- * RideLink never skips or fakes that step. If the bike refuses, this session simply times out.
  */
 import type { BleBackend } from '../backend';
 import type { DashPayload } from '../../nav/types';
@@ -25,6 +32,20 @@ export const loadPool = (id: string): Uint8Array[] | null => {
 const savePool = (id: string, keys: Uint8Array[]) => { try { localStorage.setItem(poolKey(id), keys.map(C.toHex).join(',')); } catch { /* private mode */ } };
 export const forgetPool = (id: string) => { try { localStorage.removeItem(poolKey(id)); } catch { /* ignore */ } };
 
+/**
+ * One-time: builds 18–30 changed how keys were handled and the official KTM app may have re-keyed the dash since.
+ * Start this version like build-4's first run — fresh pairing — then keep the pool exactly as build-4 did.
+ */
+(() => {
+  try {
+    if (localStorage.getItem('rl.build4Keys') === '1') return;
+    for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k?.startsWith('rl.bccu.pool.')) localStorage.removeItem(k); }
+    localStorage.setItem('rl.build4Keys', '1');
+  } catch { /* storage unavailable (tests) */ }
+})();
+
+export interface LinkStats { keys: 'fresh' | 'saved' | 'none'; ok: number; failed: number; lastError: string }
+
 export interface SessionOpts {
   backend: BleBackend;
   deviceId: string;
@@ -34,33 +55,15 @@ export interface SessionOpts {
   rnd?: (n: number) => Uint8Array;
   timeoutMs?: number;
   leftHandTraffic?: boolean;
-  /** how many handshakes in a row have stalled for this bike: after a stall, stop trusting the stored keys */
+  /** handshakes in a row that stalled for this bike: after a stall, stop trusting the stored keys */
   attempt?: number;
-  /** several display writes failed in a row: the link is dead even if Bluetooth says connected */
+  /** several writes failed in a row: the link is dead even if Bluetooth says connected (local signal only) */
   onLinkLost?: (why: string) => void;
-  /**
-   * How to switch the TFT into guidance after the handshake.
-   * 'original' (default) = exactly what RideLink's first build sent, which showed directions on the rider's 250 Duke:
-   *   NAVIGATION_STATE [03 FF] straight after authentication, nothing else.
-   * 'standard' = Navigator Gen3 / KTMnav order (field-tested): subscribe 0103 + 070b, then NAVIGATION_STATE [03 FF].
-   * 'alt' = RideConnect's variant: additionally 070C ← 0x64, then NAVIGATION_STATE [03 31], [03 32].
-   */
-  navStart?: 'original' | 'standard' | 'alt';
-  /** ask the bike for RPM/gear/temps after linking (off by default: the original working build never did this) */
-  liveEngine?: boolean;
-  /**
-   * Reuse the key pool saved from an earlier pairing (fewer prompts). Off by default: a saved pool goes stale when
-   * another app (the official KTM app) pairs with the dash; the handshake still "succeeds" but the dash can't read
-   * our display writes, so nothing shows. Fresh keys every time is what the first, working build did.
-   */
-  reuseKeys?: boolean;
-  /** shown on the TFT right after linking (like Navigator Gen3's greeting) */
-  greetName?: string;
-  /** live counters for the self-check shown on the Connect card */
+  /** live counters for the self-check (local only) */
   onStats?: (s: LinkStats) => void;
+  /** opt-in: ask the bike for RPM/gear/temps after linking (build-4 never did this; off by default) */
+  liveEngine?: boolean;
 }
-
-export interface LinkStats { keys: 'fresh' | 'saved' | 'none'; ok: number; failed: number; lastError: string }
 
 export class BccuSession {
   state: SessionState = 'idle';
@@ -69,21 +72,21 @@ export class BccuSession {
   private keys: Uint8Array[] | null = null;
   private active: Uint8Array | null = null;
   private recoveries = 0;
-  private m1: string | null = null;
-  stats: LinkStats = { keys: 'none', ok: 0, failed: 0, lastError: '' };
-  private emitStats() { this.o.onStats?.({ ...this.stats }); }
-  private writeFails = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private queue: { ch: string; data: Uint8Array; svc: string; key: string }[] = [];
-  private sid = 0;
   private pumping = false;
   private last = new Map<string, string>();
   private rnd: (n: number) => Uint8Array;
+  private m1: string | null = null;
+  private writeFails = 0;
+  private sid = 0;
+  stats: LinkStats = { keys: 'none', ok: 0, failed: 0, lastError: '' };
 
   constructor(private o: SessionOpts) { this.rnd = o.rnd ?? C.randomBytes; }
 
   private log(m: string) { this.o.log?.(`[dash] ${m}`); }
   private set(s: SessionState, msg?: string) { this.state = s; this.o.onState?.(s, msg); }
+  private emitStats() { this.o.onStats?.({ ...this.stats }); }
 
   async start() {
     this.reset();
@@ -91,7 +94,7 @@ export class BccuSession {
     this.set('handshaking');
     const { backend, deviceId } = this.o;
     await backend.subscribe(deviceId, P.SVC_MAIN, P.CH.AUTH_REQUEST, (v) => { void this.onAuth(v).catch((e) => this.log(`auth error: ${e?.message ?? e}`)); });
-    const known = !!this.o.reuseKeys && !!loadPool(deviceId); // fresh keys may need an "add device" approval: allow the long budget
+    const known = !!loadPool(deviceId);
     const budget = this.o.timeoutMs ?? (known ? 25_000 : 75_000);
     this.timer = setTimeout(() => {
       if (this.state !== 'ready') {
@@ -106,7 +109,6 @@ export class BccuSession {
 
   stop() {
     if (this.active && useTelemetry.getState().status === 'live') {
-      // best effort: tell the bike to stop streaming
       const data = C.encryptData(P.telemetryControl(this.nextSid(), P.TELEMETRY_STOP), this.active, this.tempIv!);
       this.o.backend.write(this.o.deviceId, P.SVC_PRPC, P.PRPC.REQUEST, data).catch(() => {});
     }
@@ -116,15 +118,12 @@ export class BccuSession {
   private reset() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null; this.tempIv = this.tempSecret = this.keys = this.active = null;
-    this.queue = []; this.last.clear(); this.m1 = null; this.writeFails = 0; this.stats = { keys: 'none', ok: 0, failed: 0, lastError: '' };
+    this.queue = []; this.last.clear(); this.m1 = null; this.writeFails = 0;
+    this.stats = { keys: 'none', ok: 0, failed: 0, lastError: '' };
   }
 
-  /** Rewrite every display slot on the next send (heals a dropped/blanked dash screen). */
-  refresh() {
-    if (this.state !== 'ready') return;
-    this.last.clear();
-    if ((this.o.navStart ?? 'original') !== 'original') this.startGuidance();
-  }
+  /** Forget what the dash shows, so the next send() writes every guidance slot again (no write by itself). */
+  refresh() { this.last.clear(); }
 
   private async replyControl(cmd: number) {
     if (!this.tempIv || !this.tempSecret) return;
@@ -134,9 +133,8 @@ export class BccuSession {
 
   /** Public for tests: feed one message received on AUTH_REQUEST. */
   async onAuth(value: Uint8Array) {
-    // The dash sometimes sends its opening nonce again ("round 1 repeat", seen by other Gen-3 apps on real bikes).
-    // Treating it as an encrypted control block stalls the handshake until timeout: restart the exchange instead.
-    if (this.tempIv && this.m1 && value.length >= 16 && C.toHex(value.slice(0, 16)) === this.m1) {
+    // the dash sending its opening nonce again would otherwise stall the handshake: answer it afresh
+    if (this.tempIv && this.m1 && this.state !== 'ready' && value.length >= 16 && C.toHex(value.slice(0, 16)) === this.m1) {
       this.log('Dashboard repeated its opening nonce: restarting the key exchange');
       this.tempIv = this.tempSecret = null;
     }
@@ -155,7 +153,7 @@ export class BccuSession {
     if (dec.length < 3) return;
     const cmd = dec[2];
     if (cmd === P.CMD_HELLO) {
-      const pool = this.o.reuseKeys ? loadPool(this.o.deviceId) : null;
+      const pool = loadPool(this.o.deviceId);
       if (pool && this.recoveries === 0) {
         this.keys = pool;
         this.stats.keys = 'saved'; this.emitStats();
@@ -166,9 +164,9 @@ export class BccuSession {
         await this.replyControl(P.CMD_HELLO);
       }
     } else if (cmd === P.CMD_GENERATE_KEYS) {
-      this.log('GENERATE_KEYS: deriving fresh session keys from the dashboard');
-      this.stats.keys = 'fresh'; this.emitStats();
+      this.log('GENERATE_KEYS: deriving session keys');
       this.keys = C.deriveSessionKeys(dec, C.buildMirrored(dec), this.tempIv, this.tempSecret);
+      this.stats.keys = 'fresh'; this.emitStats();
       savePool(this.o.deviceId, this.keys);
       await this.replyControl(2);
     } else if (cmd >= 16 && cmd <= 31) {
@@ -181,64 +179,12 @@ export class BccuSession {
         this.recoveries = 0;
         this.set('ready');
         this.log(`Authenticated (key ${idx})`);
-        void this.afterAuth();
+        this.write(P.CH.NAVIGATION_STATE, P.navigationStatePayload(true, true));
+        if (this.o.liveEngine) setTimeout(() => void this.startTelemetry(), 3000);
       }
     }
   }
 
-  /** Same steps, same order as the Gen-3 apps that work on real bikes. */
-  private async afterAuth() {
-    const { backend, deviceId } = this.o;
-    const mode = this.o.navStart ?? 'original';
-    if (mode === 'original') {
-      this.startGuidance();
-      this.greet();
-      if (this.o.liveEngine) setTimeout(() => void this.startTelemetry(), 3000);
-      return;
-    }
-    try { await backend.subscribe(deviceId, P.SVC_RCM, P.CH_RCM, () => {}); this.log('Listening to the handlebar remote (0103)'); }
-    catch (e: any) { this.log(`Handlebar remote not offered: ${e?.message ?? e}`); }
-    try { await backend.subscribe(deviceId, P.SVC_MAIN, P.CH.TBT_NAV_REQUEST, (v) => this.log(`Dashboard nav request (${v.length} bytes)`)); this.log('Listening for dashboard navigation requests (070b)'); }
-    catch (e: any) { this.log(`070b not offered: ${e?.message ?? e}`); }
-    this.startGuidance();
-    this.greet();
-    if (this.o.liveEngine) setTimeout(() => void this.startTelemetry(), 3000); // probes later, rider-visible writes first (as KTMnav does)
-  }
-
-  private greetTimer: ReturnType<typeof setTimeout> | null = null;
-  /**
-   * Connect greeting, as Navigator Gen3 does: START icon + "Hi <name>!" in the guidance area, plus a bottom banner.
-   * Also a live test: if the banner shows but not the guidance area, the TFT reads us but keeps its navigation view off.
-   */
-  greet() {
-    const F = P.Visibility.FULL, OFF = P.Visibility.OFF;
-    const hi = this.o.greetName?.trim() ? `Hi ${this.o.greetName.trim()}!` : 'RideLink ready';
-    this.slot(P.CH.TURN_ICON, P.turnIconPayload(P.Icon.START, F));
-    this.slot(P.CH.TURN_ROAD, P.labelPayload(hi, P.MAX.ROAD, F));
-    this.slot(P.CH.TURN_DISTANCE, P.labelPayload('', P.MAX.DISTANCE, OFF));
-    this.write(P.CH.NOTIFICATION, P.notificationPayload('RideLink linked', 6), P.SVC_MAIN, false);
-    if (this.greetTimer) clearTimeout(this.greetTimer);
-    // clear after 6 s unless navigation has already replaced it
-    this.greetTimer = setTimeout(() => {
-      if (this.last.get(P.CH.TURN_ICON) === C.toHex(P.turnIconPayload(P.Icon.START, F))) this.send({ kind: 'idle' } as any);
-    }, 6000);
-  }
-
-  /** bottom banner on the TFT (070a) */
-  banner(text: string, icon = 6) { if (this.state === 'ready') this.write(P.CH.NOTIFICATION, P.notificationPayload(text, icon), P.SVC_MAIN, false); }
-
-  /** Tell the dash that turn-by-turn guidance is on (repeated by refresh()). */
-  private startGuidance() {
-    if (this.o.navStart === 'alt') {
-      this.write(P.CH.TBT_NAV_RESPONSE, Uint8Array.of(0x64), P.SVC_MAIN, false);
-      this.write(P.CH.NAVIGATION_STATE, Uint8Array.of(0x03, 0x31), P.SVC_MAIN, false);
-      this.write(P.CH.NAVIGATION_STATE, Uint8Array.of(0x03, 0x32), P.SVC_MAIN, false);
-    } else {
-      this.write(P.CH.NAVIGATION_STATE, P.navigationStatePayload(true, true));
-    }
-  }
-
-  /** Nav slots are de-duplicated (only the newest value matters); RPC requests must all be sent. */
   private write(ch: string, payload: Uint8Array, svc = P.SVC_MAIN, dedupe = true): boolean {
     if (!this.active || !this.tempIv) return false;
     const data = C.encryptData(payload, this.active, this.tempIv);
@@ -249,10 +195,59 @@ export class BccuSession {
     return true;
   }
 
-  /**
-   * Ask the bike to stream RPM, gear, wheel speed, coolant, fuel and battery (read-only).
-   * Bikes without the engine-data service simply report "unsupported"; navigation is unaffected.
-   */
+  private async pump() {
+    if (this.pumping) return;
+    this.pumping = true;
+    try {
+      while (this.queue.length) {
+        const q = this.queue.shift()!;
+        try { await this.o.backend.write(this.o.deviceId, q.svc, q.ch, q.data); this.writeFails = 0; this.stats.ok++; this.emitStats(); }
+        catch (e: any) {
+          this.log(`write failed: ${e?.message ?? e}`);
+          this.stats.failed++; this.stats.lastError = String(e?.message ?? e); this.emitStats();
+          this.last.delete(q.ch); // rewrite this slot next time instead of leaving it stale
+          if (++this.writeFails >= 3 && this.state === 'ready') { this.queue = []; this.o.onLinkLost?.(`${this.writeFails} writes failed`); }
+        }
+      }
+    } finally { this.pumping = false; }
+  }
+
+  private slot(ch: string, bytes: Uint8Array) {
+    const k = C.toHex(bytes);
+    if (this.last.get(ch) === k) return;
+    if (this.write(ch, bytes)) this.last.set(ch, k);
+  }
+
+  /** Map a RideLink payload onto the dash's centre-screen slots; only changed slots are written. (build-4) */
+  send(p: DashPayload) {
+    if (this.state !== 'ready') return;
+    const F = P.Visibility.FULL, OFF = P.Visibility.OFF;
+    if (p.kind === 'idle') {
+      this.slot(P.CH.TURN_ICON, P.turnIconPayload(P.Icon.UNDEFINED, OFF));
+      this.slot(P.CH.TURN_DISTANCE, P.labelPayload('', P.MAX.DISTANCE, OFF));
+      this.slot(P.CH.TURN_ROAD, P.labelPayload('', P.MAX.ROAD, OFF));
+      this.slot(P.CH.ETA, P.labelPayload('', P.MAX.ETA, OFF));
+      this.slot(P.CH.REMAINING_DISTANCE, P.labelPayload('', P.MAX.REMAINING, OFF));
+      return;
+    }
+    if (p.kind === 'arrived') {
+      this.slot(P.CH.TURN_ICON, P.turnIconPayload(P.Icon.END, F));
+      this.slot(P.CH.TURN_DISTANCE, P.labelPayload('', P.MAX.DISTANCE, OFF));
+      this.slot(P.CH.TURN_ROAD, P.labelPayload('Arrived', P.MAX.ROAD, F));
+      return;
+    }
+    if (p.kind === 'rerouting') {
+      this.slot(P.CH.TURN_ROAD, P.labelPayload('Rerouting', P.MAX.ROAD, F));
+      return;
+    }
+    this.slot(P.CH.TURN_ICON, P.turnIconPayload(P.iconFor(p.maneuver, this.o.leftHandTraffic ?? true), F));
+    this.slot(P.CH.TURN_DISTANCE, P.labelPayload(formatDistance(p.distanceToTurnM), P.MAX.DISTANCE, F));
+    this.slot(P.CH.TURN_ROAD, P.labelPayload(p.roadName || '', P.MAX.ROAD, F));
+    this.slot(P.CH.ETA, P.labelPayload(formatClock(new Date(p.etaMs)), P.MAX.ETA, F));
+    this.slot(P.CH.REMAINING_DISTANCE, P.labelPayload(formatDistance(p.remainingDistanceM), P.MAX.REMAINING, F));
+  }
+
+  /** Opt-in only (Settings → Live engine data). Ask the bike to stream RPM, gear, wheel speed, coolant, fuel, battery. */
   async startTelemetry() {
     const tel = useTelemetry.getState();
     tel.set({ status: 'waiting', source: null });
@@ -283,58 +278,5 @@ export class BccuSession {
     const patch: Record<string, number> = {};
     for (const { id, value: x } of vals) patch[P.DATAPOINTS[id].key] = Math.round(x * 10) / 10;
     useTelemetry.getState().set({ ...patch, source: 'bike', status: 'live' });
-  }
-
-  private async pump() {
-    if (this.pumping) return;
-    this.pumping = true;
-    try {
-      while (this.queue.length) {
-        const q = this.queue.shift()!;
-        try { await this.o.backend.write(this.o.deviceId, q.svc, q.ch, q.data); this.writeFails = 0; this.stats.ok++; this.emitStats(); }
-        catch (e: any) {
-          this.log(`write failed: ${e?.message ?? e}`);
-          this.stats.failed++; this.stats.lastError = String(e?.message ?? e); this.emitStats();
-          // forget what we think the dash shows, so this slot is written again next time instead of left stale
-          this.last.delete(q.ch);
-          if (++this.writeFails >= 3 && this.state === 'ready') { this.queue = []; this.o.onLinkLost?.(`${this.writeFails} writes failed`); }
-        }
-      }
-    } finally { this.pumping = false; }
-  }
-
-  private slot(ch: string, bytes: Uint8Array) {
-    const k = C.toHex(bytes);
-    if (this.last.get(ch) === k) return;
-    if (this.write(ch, bytes)) this.last.set(ch, k); // not sent (keys changing) → try again next time
-  }
-
-  /** Map a RideLink payload onto the dash's centre-screen slots; only changed slots are written. */
-  send(p: DashPayload) {
-    if (this.state !== 'ready') return;
-    const F = P.Visibility.FULL, OFF = P.Visibility.OFF;
-    if (p.kind === 'idle') {
-      this.slot(P.CH.TURN_ICON, P.turnIconPayload(P.Icon.UNDEFINED, OFF));
-      this.slot(P.CH.TURN_DISTANCE, P.labelPayload('', P.MAX.DISTANCE, OFF));
-      this.slot(P.CH.TURN_ROAD, P.labelPayload('', P.MAX.ROAD, OFF));
-      this.slot(P.CH.ETA, P.labelPayload('', P.MAX.ETA, OFF));
-      this.slot(P.CH.REMAINING_DISTANCE, P.labelPayload('', P.MAX.REMAINING, OFF));
-      return;
-    }
-    if (p.kind === 'arrived') {
-      this.slot(P.CH.TURN_ICON, P.turnIconPayload(P.Icon.END, F));
-      this.slot(P.CH.TURN_DISTANCE, P.labelPayload('', P.MAX.DISTANCE, OFF));
-      this.slot(P.CH.TURN_ROAD, P.labelPayload('Arrived', P.MAX.ROAD, F));
-      return;
-    }
-    if (p.kind === 'rerouting') {
-      this.slot(P.CH.TURN_ROAD, P.labelPayload('Rerouting', P.MAX.ROAD, F));
-      return;
-    }
-    this.slot(P.CH.TURN_ICON, P.turnIconPayload(P.iconFor(p.maneuver, this.o.leftHandTraffic ?? true), F));
-    this.slot(P.CH.TURN_DISTANCE, P.labelPayload(formatDistance(p.distanceToTurnM), P.MAX.DISTANCE, F));
-    this.slot(P.CH.TURN_ROAD, P.labelPayload(p.roadName || '', P.MAX.ROAD, F));
-    this.slot(P.CH.ETA, P.labelPayload(formatClock(new Date(p.etaMs)), P.MAX.ETA, F));
-    this.slot(P.CH.REMAINING_DISTANCE, P.labelPayload(formatDistance(p.remainingDistanceM), P.MAX.REMAINING, F));
   }
 }

@@ -53,7 +53,7 @@ export function startAutoDash() {
     try { await ktmGen3.start(); } catch { /* reported through the link state */ }
   };
   useBle.subscribe((s) => {
-    if (s.state === 'connected' && prev !== 'connected') setTimeout(link, 300);
+    if (s.state === 'connected' && prev !== 'connected') setTimeout(link, 2000);
     if (s.state !== 'connected' && prev === 'connected' && ktmGen3.state !== 'idle' && !recovering) ktmGen3.stop(); // the drop handler reconnects; relink then
     prev = s.state;
   });

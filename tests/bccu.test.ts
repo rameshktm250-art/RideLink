@@ -221,93 +221,43 @@ describe('dashboard link stability (techniques from field-tested Gen-3 apps)', (
   });
 });
 
-describe('switching the TFT into guidance (order used by the Gen-3 apps that work on real bikes)', () => {
-  async function run(navStart?: 'original' | 'standard' | 'alt') {
+describe('exactly what ios-build-4 sent (the build that showed directions on the 250 Duke TFT)', () => {
+  async function link(opts: { pool?: boolean } = {}) {
     const events: string[] = [];
     const bike = fakeBike();
-    const sub = bike.b.subscribe; bike.b.subscribe = async (id, s, ch, cb) => { events.push(`sub ${ch.slice(9, 13)}`); return sub(id, s, ch, cb); };
-    const w = bike.b.write; bike.b.write = async (id, s, ch, v) => { if (ch !== P.CH.AUTH_REPLY) events.push(`write ${ch.slice(9, 13)}`); return w(id, s, ch, v); };
-    const s = new BccuSession({ backend: bike.b, deviceId: 'devG' + (navStart ?? ''), rnd: seq(11), navStart });
+    const sub = bike.b.subscribe; bike.b.subscribe = async (id, s2, ch, cb) => { events.push(`sub ${ch.slice(9, 13)}`); return sub(id, s2, ch, cb); };
+    const w = bike.b.write; bike.b.write = async (id, s2, ch, v) => { if (ch !== P.CH.AUTH_REPLY) events.push(`write ${ch.slice(9, 13)}`); return w(id, s2, ch, v); };
+    if (opts.pool) mem.set('rl.bccu.pool.dev4', Array.from({ length: 16 }, () => '22'.repeat(16)).join(','));
+    let keys = '';
+    const s = new BccuSession({ backend: bike.b, deviceId: 'dev4', rnd: seq(11), onStats: (st) => (keys = st.keys) });
     await s.start();
     const m1 = seq(200)(16); bike.push(m1); await tick();
     const { iv, secret } = C.computeTempIvAndSecret(m1, bike.last(P.CH.AUTH_REPLY)!.v);
-    const gk = Uint8Array.from({ length: 16 }, (_, i) => (i * 13 + 5) & 0xff); gk[2] = P.CMD_GENERATE_KEYS;
-    bike.push(C.encryptControl(gk, secret, iv)); await tick();
-    const key = C.deriveSessionKeys(gk, C.buildMirrored(gk), iv, secret)[4];
-    const sel = new Uint8Array(16).fill(7); sel[2] = 16 | 4; bike.push(C.encryptControl(sel, secret, iv));
-    for (let i = 0; i < 8; i++) await tick();
-    return { events, bike, iv, key };
+    const hello = new Uint8Array(16).fill(9); hello[2] = P.CMD_HELLO;
+    bike.push(C.encryptControl(hello, secret, iv)); await tick();
+    const replyCmd = C.decryptControl(bike.last(P.CH.AUTH_REPLY)!.v, secret, iv)[4];
+    return { s, bike, events, iv, secret, replyCmd, keys: () => keys };
   }
-  it('mode A (default) = exactly the first working build: NAVIGATION_STATE [03 FF] only, no extra requests', async () => {
-    const { events, bike, iv, key } = await run();
-    expect(events.filter((e) => e.startsWith('sub ')).map((e) => e.slice(4))).toEqual(['0701']); // only the auth channel
-    const writes = events.filter((e) => e.startsWith('write '));
-    expect(writes[0]).toBe('write 0703');                                   // navigation on, first
-    expect(writes.slice(1).sort()).toEqual(['write 0704', 'write 0705', 'write 070a', 'write 0707'].sort()); // greeting + banner
-    expect(Array.from(C.decryptData(bike.last(P.CH.NAVIGATION_STATE)!.v, key, iv))).toEqual([3, 255]);
-    await new Promise((r) => setTimeout(r, 3200));
-    expect(bike.writes.some((w) => w.ch === P.PRPC.REQUEST)).toBe(false); // no engine-data burst
-  }, 6000);
-  it('mode B: listen on 0103 and 070b first, then NAVIGATION_STATE [03 FF]', async () => {
-    const { events, bike, iv, key } = await run('standard');
-    const i0103 = events.indexOf('sub 0103'), i070b = events.indexOf('sub 070b'), iState = events.indexOf('write 0703');
-    expect(i0103).toBeGreaterThan(-1); expect(i070b).toBeGreaterThan(i0103); expect(iState).toBeGreaterThan(i070b);
-    expect(Array.from(C.decryptData(bike.last(P.CH.NAVIGATION_STATE)!.v, key, iv))).toEqual([3, 255]);
-  });
-  it('mode C (RideConnect): 070C ← 0x64, then NAVIGATION_STATE [03 31], [03 32]', async () => {
-    const { bike, iv, key } = await run('alt');
-    expect(Array.from(C.decryptData(bike.last(P.CH.TBT_NAV_RESPONSE)!.v, key, iv))).toEqual([0x64]);
-    const states = bike.writes.filter((w) => w.ch === P.CH.NAVIGATION_STATE).map((w) => Array.from(C.decryptData(w.v, key, iv)));
-    expect(states).toEqual([[3, 0x31], [3, 0x32]]);
-  });
-});
-
-describe('keys (why "Linked" can still show nothing)', () => {
-  it('by default a saved key pool is NOT reused: fresh keys from the TFT every connection', async () => {
-    mem.set('rl.bccu.pool.devK', Array.from({ length: 16 }, () => '11'.repeat(16)).join(','));
-    const bike = fakeBike();
-    let keys = '';
-    const s = new BccuSession({ backend: bike.b, deviceId: 'devK', rnd: seq(11), onStats: (st) => (keys = st.keys) });
-    await s.start();
-    const m1 = seq(200)(16); bike.push(m1); await tick();
-    const { iv, secret } = C.computeTempIvAndSecret(m1, bike.last(P.CH.AUTH_REPLY)!.v);
-    const hello = new Uint8Array(16).fill(9); hello[2] = P.CMD_HELLO;
-    bike.push(C.encryptControl(hello, secret, iv)); await tick();
-    expect(C.decryptControl(bike.last(P.CH.AUTH_REPLY)!.v, secret, iv)[4]).toBe(P.CMD_HELLO); // asks the TFT for new keys
-    const gk = Uint8Array.from({ length: 16 }, (_, i) => (i * 7 + 1) & 0xff); gk[2] = P.CMD_GENERATE_KEYS;
-    bike.push(C.encryptControl(gk, secret, iv)); await tick();
-    expect(keys).toBe('fresh');
-  });
-  it('reusing saved keys is opt-in', async () => {
-    mem.set('rl.bccu.pool.devK2', Array.from({ length: 16 }, () => '11'.repeat(16)).join(','));
-    const bike = fakeBike();
-    let keys = '';
-    const s = new BccuSession({ backend: bike.b, deviceId: 'devK2', rnd: seq(11), reuseKeys: true, onStats: (st) => (keys = st.keys) });
-    await s.start();
-    const m1 = seq(200)(16); bike.push(m1); await tick();
-    const { iv, secret } = C.computeTempIvAndSecret(m1, bike.last(P.CH.AUTH_REPLY)!.v);
-    const hello = new Uint8Array(16).fill(9); hello[2] = P.CMD_HELLO;
-    bike.push(C.encryptControl(hello, secret, iv)); await tick();
-    expect(C.decryptControl(bike.last(P.CH.AUTH_REPLY)!.v, secret, iv)[4]).toBe(P.CMD_GENERATE_KEYS);
-    expect(keys).toBe('saved');
-  });
-});
-
-describe('connect greeting (as Navigator Gen3 does)', () => {
-  it('START icon + "Hi <name>!" in the guidance area and a bottom banner, right after linking', async () => {
-    const bike = fakeBike();
-    const s = new BccuSession({ backend: bike.b, deviceId: 'devH', rnd: seq(11), greetName: 'Romi' });
-    await s.start();
-    const m1 = seq(200)(16); bike.push(m1); await tick();
-    const { iv, secret } = C.computeTempIvAndSecret(m1, bike.last(P.CH.AUTH_REPLY)!.v);
+  it('after the handshake: only the auth channel is subscribed and only NAVIGATION_STATE [03 FF] is written', async () => {
+    const r = await link();
     const gk = Uint8Array.from({ length: 16 }, (_, i) => (i * 13 + 5) & 0xff); gk[2] = P.CMD_GENERATE_KEYS;
-    bike.push(C.encryptControl(gk, secret, iv)); await tick();
-    const key = C.deriveSessionKeys(gk, C.buildMirrored(gk), iv, secret)[2];
-    const sel = new Uint8Array(16).fill(7); sel[2] = 16 | 2; bike.push(C.encryptControl(sel, secret, iv));
-    for (let i = 0; i < 10; i++) await tick();
-    expect(Array.from(C.decryptData(bike.last(P.CH.TURN_ICON)!.v, key, iv))).toEqual([3, P.Icon.START]);
-    expect(new TextDecoder().decode(C.decryptData(bike.last(P.CH.TURN_ROAD)!.v, key, iv).slice(1))).toBe('Hi Romi!');
-    const banner = C.decryptData(bike.last(P.CH.NOTIFICATION)!.v, key, iv);
-    expect(banner[0]).toBe(3); expect(new TextDecoder().decode(banner.slice(2))).toBe('RideLink linked');
+    r.bike.push(C.encryptControl(gk, r.secret, r.iv)); await tick();
+    const key = C.deriveSessionKeys(gk, C.buildMirrored(gk), r.iv, r.secret)[4];
+    const sel = new Uint8Array(16).fill(7); sel[2] = 16 | 4; r.bike.push(C.encryptControl(sel, r.secret, r.iv));
+    for (let i = 0; i < 8; i++) await tick();
+    expect(r.events).toEqual(['sub 0701', 'write 0703']);
+    expect(Array.from(C.decryptData(r.bike.last(P.CH.NAVIGATION_STATE)!.v, key, r.iv))).toEqual([3, 255]);
+    await new Promise((res) => setTimeout(res, 3200));
+    expect(r.events).toEqual(['sub 0701', 'write 0703']); // nothing else later either (no engine-data burst, no greeting)
+    // a turn writes the five guidance slots, nothing more
+    r.s.send({ kind: 'turn', maneuver: 'TURN_LEFT', distanceToTurnM: 240, roadName: 'Galle Road', etaMs: Date.now() + 600000, remainingDistanceM: 5200, remainingDurationS: 600, speedKmh: 30 });
+    for (let i = 0; i < 8; i++) await tick();
+    expect(r.events.slice(2).sort()).toEqual(['write 0704', 'write 0705', 'write 0707', 'write 0708', 'write 0709']);
+  }, 6000);
+  it('first pairing asks the TFT for keys (echo HELLO); after that the saved keys are reused, as build-4 did', async () => {
+    expect((await link()).replyCmd).toBe(P.CMD_HELLO);
+    const again = await link({ pool: true });
+    expect(again.replyCmd).toBe(P.CMD_GENERATE_KEYS);
+    expect(again.keys()).toBe('saved');
   });
 });

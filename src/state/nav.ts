@@ -119,10 +119,8 @@ export const useNav = create<NavStore>((set, get) => {
 
   // Keep the TFT fed like the other Gen-3 apps do (they resend on every ~1 s Maps update): guidance every second
   // even when standing still, and every slot rewritten every 10 s so a missed write can never leave a stale arrow.
-  let beat = 0;
   setInterval(() => {
     if (get().mode !== 'navigating' || !ktmGen3.available()) return;
-    if (++beat % 10 === 0) ktmGen3.refresh();
     pushDash(true);
   }, 1000);
   // the dash finished its handshake mid-ride (bike switched on later, or relinked after a drop): show the turn now
