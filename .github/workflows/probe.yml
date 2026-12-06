@@ -51,3 +51,35 @@ jobs:
           }
           SWIFT
           swift probe.swift
+  capacitor-exact:
+    runs-on: macos-15-intel
+    steps:
+      - name: Same calls RideLink makes (CapacitorHttp disableRedirects = URLSession delegate refusing redirects)
+        env: { LINK: '${{ inputs.link }}' }
+        run: |
+          cat > cap.swift <<'SWIFT'
+          import Foundation
+          final class NoRedirect: NSObject, URLSessionTaskDelegate {
+            func urlSession(_ s: URLSession, task: URLSessionTask, willPerformHTTPRedirection r: HTTPURLResponse, newRequest q: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
+          }
+          let ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+          let session = URLSession(configuration: .default, delegate: NoRedirect(), delegateQueue: nil)
+          var url = URL(string: ProcessInfo.processInfo.environment["LINK"]!)!
+          for hop in 0..<4 {
+            var req = URLRequest(url: url); req.setValue(ua, forHTTPHeaderField: "User-Agent"); req.setValue("en", forHTTPHeaderField: "Accept-Language")
+            let sem = DispatchSemaphore(value: 0); var next: URL? = nil
+            let t0 = Date()
+            session.dataTask(with: req) { d, r, e in
+              let h = r as? HTTPURLResponse
+              let loc = h?.value(forHTTPHeaderField: "Location") ?? "-"
+              print("hop \(hop) status=\(h?.statusCode ?? -1) bytes=\(d?.count ?? 0) ms=\(Int(Date().timeIntervalSince(t0)*1000)) err=\(e?.localizedDescription ?? "none")")
+              print("   Location: \(loc.prefix(160))")
+              if let l = h?.value(forHTTPHeaderField: "Location"), let rng = l.range(of: "0x[0-9a-f]{12,16}:0x[0-9a-f]{4,16}", options: .regularExpression) { print("   PLACE ID FOUND: \(l[rng])") }
+              if (300..<400).contains(h?.statusCode ?? 0), let l = h?.value(forHTTPHeaderField: "Location") { next = URL(string: l, relativeTo: url)?.absoluteURL }
+              sem.signal()
+            }.resume()
+            sem.wait()
+            guard let n = next else { break }; url = n
+          }
+          SWIFT
+          swift cap.swift
