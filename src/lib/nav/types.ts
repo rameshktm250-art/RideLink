@@ -52,7 +52,8 @@ export interface Place {
 }
 
 export interface NavSnapshot {
-  status: 'idle' | 'navigating' | 'rerouting' | 'arrived';
+  /** approach = past the end of the road route, guiding straight to the pin (e.g. a shop set back from the road) */
+  status: 'idle' | 'navigating' | 'rerouting' | 'arrived' | 'approach';
   position: LatLng | null;
   snapped: LatLng | null;
   speedKmh: number;

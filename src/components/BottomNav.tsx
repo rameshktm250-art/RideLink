@@ -5,7 +5,7 @@ const tabs = [
   { to: '/garage', label: 'Garage', d: 'M5 17a3 3 0 100-6 3 3 0 000 6zm14 0a3 3 0 100-6 3 3 0 000 6zM8 14h6l3-6h-4M10 8h3' },
   { to: '/connect', label: 'Connect', d: 'M7 7l10 10-5 5V2l5 5L7 17' },
   { to: '/places', label: 'Places', d: 'M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11zm0-8.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z' },
-  { to: '/rides', label: 'Rides', d: 'M4 19h16M6 15l4-5 3 3 5-7' },
+  { to: '/rides', label: 'Timeline', d: 'M4 19h16M6 15l4-5 3 3 5-7' },
 ];
 
 export function BottomNav() {

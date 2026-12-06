@@ -42,6 +42,16 @@ export interface Trip {
   avgSpeedKmh: number;
   maxSpeedKmh: number;
   simulated?: boolean;
+  /** recorded GPS track, thinned: [lat, lng, secondsFromStart, speedKmh] */
+  track?: [number, number, number, number][];
+  fromName?: string;
+  destLocation?: LatLng;
+  riderId?: string;
+  riderName?: string;
+  /** seconds actually moving (> 3 km/h) */
+  movingS?: number;
+  /** 'nav' = followed a route, 'free' = recorded without navigation */
+  kind?: 'nav' | 'free';
 }
 
 export type MaintType = 'chain' | 'oil' | 'tyre' | 'brake' | 'coolant' | 'service' | 'other';

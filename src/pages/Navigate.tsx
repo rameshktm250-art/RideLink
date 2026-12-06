@@ -173,6 +173,7 @@ export default function Navigate() {
       <button className="qa press" disabled={!!busyKind} onClick={() => showNearby('workshop', 'Workshop')}><Icon name="wrench" size={16} />{busyKind === 'Workshop' ? 'Finding…' : 'Workshop'}</button>
       {parking ? <button className="qa press" onClick={goParking}><Icon name="parking" size={16} />My bike</button>
         : <button className="qa press" onClick={parkHere}><Icon name="parking" size={16} />Park</button>}
+      <button className={`qa press ${nav.recording ? '!bg-red-600 !text-white' : ''}`} onClick={() => (nav.recording ? nav.stopRecording(true).then(() => setToast('Ride saved to Timeline')) : nav.startRecording())}><Icon name={nav.recording ? 'clock' : 'play'} size={16} />{nav.recording ? 'Stop rec' : 'Record'}</button>
       <button className="qa press" onClick={() => setSnap('half')}><Icon name="plus" size={16} />More</button>
     </div>
   );

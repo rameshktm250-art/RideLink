@@ -1,6 +1,6 @@
 import type { LatLng } from '../geo';
-import { haversine, projectOnPath } from '../geo';
-import type { DashPayload, NavSnapshot, Route } from './types';
+import { bearing, haversine, projectOnPath } from '../geo';
+import type { DashPayload, Maneuver, NavSnapshot, Route } from './types';
 import { EMPTY_SNAPSHOT } from './types';
 
 export interface EngineOptions {
@@ -64,8 +64,14 @@ export class NavEngine {
   get snapshot() { return this.snap; }
   get currentRoute() { return this.route; }
 
-  start(route: Route, nowMs = Date.now(), announce = true) {
+  /** the actual destination pin (may be off the road where the route ends) */
+  private target: { location: LatLng; name: string } | null = null;
+  private approachSpoken = false;
+
+  start(route: Route, nowMs = Date.now(), announce = true, target?: { location: LatLng; name: string } | null) {
     this.route = route;
+    if (target !== undefined) this.target = target;
+    if (announce) this.approachSpoken = false;
     this.offCount = 0;
     this.lastAlong = 0;
     this.spoken.clear();
@@ -89,7 +95,20 @@ export class NavEngine {
 
   /** Swap in a freshly computed route after a reroute, keeping listeners. */
   replaceRoute(route: Route, nowMs = Date.now()) {
-    this.start(route, nowMs, false);
+    this.start(route, nowMs, false); // keeps the same target pin
+  }
+
+  /** Arrow for the last metres: where is the pin relative to the way the rider is heading? */
+  private pinGuidance(pos: LatLng, heading: number | null): { maneuver: Maneuver; side: string; dist: number } {
+    const pin = this.target!.location;
+    const dist = haversine(pos, pin);
+    const path = this.route!.path;
+    const h = heading ?? (path.length > 1 ? bearing(path[Math.max(0, path.length - 2)], path[path.length - 1]) : 0);
+    const rel = ((bearing(pos, pin) - h + 540) % 360) - 180; // −180…180, negative = left
+    const a = Math.abs(rel), L = rel < 0;
+    const maneuver: Maneuver = a < 25 ? 'STRAIGHT' : a < 60 ? (L ? 'TURN_SLIGHT_LEFT' : 'TURN_SLIGHT_RIGHT') : a < 120 ? (L ? 'TURN_LEFT' : 'TURN_RIGHT') : a < 160 ? (L ? 'TURN_SHARP_LEFT' : 'TURN_SHARP_RIGHT') : (L ? 'UTURN_LEFT' : 'UTURN_RIGHT');
+    const side = a < 25 ? 'ahead' : a > 150 ? 'behind you' : L ? 'on your left' : 'on your right';
+    return { maneuver, side, dist };
   }
 
   stop() {
@@ -101,6 +120,10 @@ export class NavEngine {
   update(fix: Fix) {
     const route = this.route;
     if (!route || this.snap.status === 'arrived') return;
+    if (this.snap.status === 'approach' && this.target) {
+      if (fix.accuracy != null && fix.accuracy > this.opts.maxAccuracyM) return;
+      return this.approach(fix, fix.speed != null && fix.speed >= 0 ? fix.speed * 3.6 : this.snap.speedKmh);
+    }
     if (fix.accuracy != null && fix.accuracy > this.opts.maxAccuracyM) return;
 
     const total = route.distanceM || route.cum[route.cum.length - 1];
@@ -114,6 +137,10 @@ export class NavEngine {
     }
     const speedKmh = fix.speed != null && fix.speed >= 0 ? fix.speed * 3.6 : this.snap.speedKmh;
 
+    if (proj.offRoute > this.opts.offRouteThresholdM && this.target && haversine(fix.pos, this.target.location) < 150) {
+      // leaving the road to reach the destination itself (car park, lane, shop entrance): guide, don't reroute
+      return this.approach(fix, speedKmh);
+    }
     if (proj.offRoute > this.opts.offRouteThresholdM) {
       this.offCount++;
       if (this.offCount >= this.opts.offRouteFixes && this.snap.status !== 'rerouting') {
@@ -147,9 +174,9 @@ export class NavEngine {
       speedKmh,
       headingDeg: fix.heading ?? this.snap.headingDeg,
       stepIndex: idx,
-      nextManeuver: upcoming?.maneuver ?? 'ARRIVE',
-      nextInstruction: upcoming?.instruction ?? 'Arrive at destination',
-      nextRoad: upcoming?.roadName ?? '',
+      nextManeuver: upcoming?.maneuver ?? 'STRAIGHT',
+      nextInstruction: upcoming?.instruction ?? `Continue to ${this.target?.name ?? 'your destination'}`,
+      nextRoad: upcoming?.roadName ?? (this.target?.name ?? ''),
       distanceToTurnM: distanceToTurn,
       remainingDistanceM: remaining,
       remainingDurationS: remainingS,
@@ -159,14 +186,37 @@ export class NavEngine {
     };
 
     const dest = route.path[route.path.length - 1];
-    if (remaining < this.opts.arriveRadiusM || haversine(fix.pos, dest) < this.opts.arriveRadiusM) {
-      this.snap = { ...this.snap, status: 'arrived', remainingDistanceM: 0, remainingDurationS: 0, distanceToTurnM: 0, traveledM: total };
-      this.emit({ type: 'announce', text: 'You have arrived at your destination' });
-      this.emit({ type: 'arrived' });
-      return;
+    if (!this.target) {
+      if (remaining < this.opts.arriveRadiusM || haversine(fix.pos, dest) < this.opts.arriveRadiusM) return this.arrive(total);
+    } else {
+      const toPin = haversine(fix.pos, this.target.location);
+      if (toPin < 15 || (toPin < 35 && speedKmh < 3)) return this.arrive(total);
+      // on the last stretch: point at the pin for the final 80 m; past the end of the road route: approach mode
+      if (!upcoming && (remaining < this.opts.arriveRadiusM || toPin < 80)) return this.approach(fix, speedKmh);
     }
 
     this.emit(this.voiceCue(idx, distanceToTurn, upcoming?.instruction));
+  }
+
+  private arrive(total: number) {
+    this.snap = { ...this.snap, status: 'arrived', nextManeuver: 'ARRIVE', nextInstruction: 'You have arrived', remainingDistanceM: 0, remainingDurationS: 0, distanceToTurnM: 0, traveledM: total };
+    this.emit({ type: 'announce', text: 'You have arrived at your destination' });
+    this.emit({ type: 'arrived' });
+  }
+
+  private approach(fix: Fix, speedKmh: number) {
+    const heading = fix.heading ?? this.snap.headingDeg;
+    const g = this.pinGuidance(fix.pos, heading);
+    const name = this.target!.name || 'Destination';
+    this.snap = {
+      ...this.snap, status: 'approach', position: fix.pos, speedKmh, headingDeg: heading,
+      nextManeuver: g.maneuver, nextInstruction: `${name} ${g.side}`, nextRoad: name,
+      distanceToTurnM: g.dist, remainingDistanceM: g.dist, remainingDurationS: Math.max(10, g.dist / 4), etaMs: fix.t + Math.max(10, g.dist / 4) * 1000,
+    };
+    if (g.dist < 15 || (g.dist < 35 && speedKmh < 3)) return this.arrive(this.route!.distanceM);
+    let ev: EngineEvent | undefined;
+    if (!this.approachSpoken) { this.approachSpoken = true; ev = { type: 'announce', text: `${name} is ${Math.round(g.dist / 10) * 10} metres ${g.side}` }; }
+    this.emit(ev);
   }
 
   /** Voice prompts at ~400 m / 150 m / now, once per step per band. */
@@ -191,7 +241,7 @@ export class NavEngine {
   toDashPayload(): DashPayload {
     const s = this.snap;
     return {
-      kind: s.status === 'arrived' ? 'arrived' : s.status === 'rerouting' ? 'rerouting' : s.status === 'navigating' ? 'turn' : 'idle',
+      kind: s.status === 'arrived' ? 'arrived' : s.status === 'rerouting' ? 'rerouting' : s.status === 'navigating' || s.status === 'approach' ? 'turn' : 'idle',
       maneuver: s.nextManeuver,
       distanceToTurnM: Math.round(s.distanceToTurnM),
       roadName: s.nextRoad,

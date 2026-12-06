@@ -6,7 +6,7 @@ import { RouteSimulator } from '../lib/nav/simulator';
 import { demoLoop, routeFromWaypoints } from '../lib/nav/synthetic';
 import { EMPTY_SNAPSHOT, type NavSnapshot, type Place, type Route } from '../lib/nav/types';
 import { computeRoutes, NoBikeRouteError } from '../lib/maps/routes';
-import { nearby } from '../lib/maps/places';
+import { nearby, reverseGeocode } from '../lib/maps/places';
 import { formatClock, formatDuration } from '../lib/format';
 import { isDemo } from '../lib/maps/engine';
 import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
@@ -42,6 +42,10 @@ interface NavStore {
   maxSpeed: number;
   /** a finished trip waiting to be persisted by <App> (so it is saved even if the user left the Navigate tab) */
   pendingTrip: Trip | null;
+  /** recording a ride without navigation (timeline) */
+  recording: boolean;
+  startRecording(): void;
+  stopRecording(save?: boolean): Promise<void>;
   ackTrip(): void;
 
   watchLocation(): () => void;
@@ -144,16 +148,40 @@ export const useNav = create<NavStore>((set, get) => {
     if (document.visibilityState === 'visible' && get().mode === 'navigating') acquireWake();
   });
 
+  // ── ride track for the timeline ──
+  let track: [number, number, number, number][] = [];
+  let trackT0 = 0, movingS = 0, lastFixT = 0, fromName = '';
+  const resetTrack = () => { track = []; trackT0 = Date.now(); movingS = 0; lastFixT = 0; fromName = ''; };
+  const recordFix = (fix: Fix, kmh: number) => {
+    const t = (fix.t - trackT0) / 1000;
+    if (lastFixT && kmh > 3) movingS += Math.min(30, (fix.t - lastFixT) / 1000);
+    lastFixT = fix.t;
+    const last = track[track.length - 1];
+    // keep a point every ≥15 m or ≥15 s, so an hour's ride is a few hundred points
+    if (!last || haversine({ lat: last[0], lng: last[1] }, fix.pos) >= 15 || t - last[2] >= 15) {
+      track.push([+fix.pos.lat.toFixed(6), +fix.pos.lng.toFixed(6), Math.round(t), Math.round(kmh)]);
+      if (track.length > 3000) track = track.filter((_, i) => i % 2 === 0); // very long rides: halve resolution
+    }
+  };
+  const trackKm = () => { let d = 0; for (let i = 1; i < track.length; i++) d += haversine({ lat: track[i - 1][0], lng: track[i - 1][1] }, { lat: track[i][0], lng: track[i][1] }); return d / 1000; };
+  const whoRides = () => { const st = useSettings.getState(); return { riderId: st.activeRiderId || undefined, bikeId: st.activeBikeId || undefined }; };
+  const nameFor = (p: LatLng): Promise<string> => reverseGeocode(p).then((pl) => (pl.name === 'Dropped pin' ? '' : pl.name)).catch(() => '');
+
   const onFix = (fix: Fix) => {
     const kmh = fix.speed != null && fix.speed >= 0 ? fix.speed * 3.6 : get().liveSpeedKmh * 0.6;
     set({ position: fix.pos, accuracy: fix.accuracy ?? null, fixQuality: quality(fix.accuracy), liveSpeedKmh: kmh < 1.5 ? 0 : kmh });
+    if (get().mode === 'navigating' || get().recording) {
+      recordFix(fix, kmh);
+      if (get().recording) set({ maxSpeed: Math.max(get().maxSpeed, kmh) });
+      if (!fromName && track.length === 1) nameFor(fix.pos).then((n: string) => (fromName = n));
+    }
     if (get().mode === 'navigating') engine.update(fix);
   };
 
   return {
     position: null, accuracy: null, fixQuality: 'none', liveSpeedKmh: 0, gpsError: null, destination: null, via: [], routes: [], selected: 0,
     loading: false, error: null, mode: 'idle', simulating: false, simSpeed: 40,
-    snapshot: EMPTY_SNAPSHOT, startedAt: 0, maxSpeed: 0, pendingTrip: null,
+    snapshot: EMPTY_SNAPSHOT, startedAt: 0, maxSpeed: 0, pendingTrip: null, recording: false,
     ackTrip: () => set({ pendingTrip: null }),
 
     watchLocation() {
@@ -199,9 +227,12 @@ export const useNav = create<NavStore>((set, get) => {
       const route = get().routes[get().selected];
       if (!route) return;
       const simulate = !!opts.simulate;
+      if (get().recording) get().stopRecording(true);
+      resetTrack();
       set({ mode: 'navigating', simulating: simulate, startedAt: Date.now(), maxSpeed: 0 });
       useSettings.getState().voice; // voice state is read in speak()
-      engine.start(route);
+      const d = get().destination;
+      engine.start(route, Date.now(), true, d ? { location: d.location, name: d.name } : null);
       acquireWake();
       // Native shell: switch to OS-level location updates so guidance continues with the screen locked.
       if (isNative && !simulate) startBackgroundFixes(onFix, (m) => set({ gpsError: m }));
@@ -228,15 +259,48 @@ export const useNav = create<NavStore>((set, get) => {
       set({ mode: 'preview', simulating: false, snapshot: EMPTY_SNAPSHOT });
       if (!save || !wasNav) return;
       const dur = (Date.now() - s.startedAt) / 1000;
-      const dKm = (snap.traveledM || 0) / 1000;
+      const dKm = Math.max((snap.traveledM || 0) / 1000, trackKm());
       if (dKm < 0.05) return;
       const simScale = s.simulating ? 8 : 1;
       const durationS = dur * simScale;
+      const moving = Math.round(movingS) || Math.round(durationS); // fix timestamps already run at simulator speed
       set({ pendingTrip: {
         id: uid(), startedAt: s.startedAt, endedAt: Date.now(), destName: s.destination?.name ?? 'Trip',
         distanceKm: +dKm.toFixed(2), durationS: Math.round(durationS),
-        avgSpeedKmh: durationS > 0 ? +((dKm / durationS) * 3600).toFixed(1) : 0,
+        avgSpeedKmh: moving > 0 ? +((dKm / moving) * 3600).toFixed(1) : 0,
         maxSpeedKmh: Math.round(s.maxSpeed), simulated: s.simulating,
+        track: track.length > 1 ? track : undefined, fromName: fromName || undefined, destLocation: s.destination?.location,
+        movingS: moving, kind: 'nav', ...whoRides(),
+      } });
+    },
+
+    startRecording() {
+      if (get().recording || get().mode === 'navigating') return;
+      resetTrack();
+      set({ recording: true, startedAt: Date.now(), maxSpeed: 0 });
+      get().watchLocation();
+      if (isNative) startBackgroundFixes(onFix, (m) => set({ gpsError: m }));
+      acquireWake();
+      speak('Ride recording started');
+    },
+
+    async stopRecording(save = true) {
+      const s = get();
+      if (!s.recording) return;
+      set({ recording: false });
+      if (isNative && s.mode !== 'navigating') stopBackgroundFixes();
+      if (get().mode !== 'navigating') { wakeLock?.release().catch(() => {}); wakeLock = null; }
+      const dKm = trackKm();
+      if (!save || dKm < 0.05 || track.length < 2) return;
+      const last = track[track.length - 1];
+      const endName = await nameFor({ lat: last[0], lng: last[1] });
+      const durationS = Math.round((Date.now() - s.startedAt) / 1000);
+      const moving = Math.round(movingS) || durationS;
+      set({ pendingTrip: {
+        id: uid(), startedAt: s.startedAt, endedAt: Date.now(), destName: endName || 'Free ride',
+        distanceKm: +dKm.toFixed(2), durationS, avgSpeedKmh: moving > 0 ? +((dKm / moving) * 3600).toFixed(1) : 0,
+        maxSpeedKmh: Math.round(s.maxSpeed), track, fromName: fromName || undefined, destLocation: { lat: last[0], lng: last[1] },
+        movingS: moving, kind: 'free', ...whoRides(),
       } });
     },
 
