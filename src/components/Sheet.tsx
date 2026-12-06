@@ -35,14 +35,14 @@ export function Sheet({ snap, onSnap, peek, half = 0.5, full = 0.88, children, h
   };
 
   return (
-    <section className={`sheet ${safeBottom ? 'safe-b' : ''}`} style={{ height: dock ? `calc(${h}px + var(--dock-space))` : safeBottom ? `calc(${h}px + env(safe-area-inset-bottom))` : h, paddingBottom: dock ? 'var(--dock-space)' : undefined, transition: drag == null ? undefined : 'none' }} data-snap={snap}>
+    <section className={`sheet ${safeBottom ? 'safe-b' : ''}`} style={{ height: dock ? `calc(${h}px + var(--dock-space))` : safeBottom ? `calc(${h}px + env(safe-area-inset-bottom))` : h, paddingBottom: dock ? 'var(--dock-space)' : undefined, maxHeight: 'calc(100% - env(safe-area-inset-top) - 64px)', transition: drag == null ? undefined : 'none' }} data-snap={snap}>
       <div className="touch-none select-none pt-2" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
         role="button" aria-label={snap === 'full' ? 'Collapse panel' : 'Expand panel'} tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSnap(ORDER[(ORDER.indexOf(snap) + 1) % 3]); }}>
         <div className="mx-auto mb-2 h-1.5 w-11 rounded-full bg-muted/40" />
         {header}
       </div>
-      <div className={`sheet-body no-scrollbar ${snap === 'peek' && drag == null ? 'overflow-hidden' : 'overflow-y-auto'}`}>{children}</div>
+      <div className={`sheet-body no-scrollbar min-h-0 ${snap === 'peek' && drag == null ? 'overflow-hidden' : 'overflow-y-auto'}`}>{children}</div>
     </section>
   );
 }

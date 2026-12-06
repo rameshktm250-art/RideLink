@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 
 const tabs = [
   { to: '/', label: 'Navigate', d: 'M12 2l7 19-7-4-7 4z' },
@@ -9,66 +9,62 @@ const tabs = [
   { to: '/rides', label: 'Timeline', d: 'M4 19h16M6 15l4-5 3 3 5-7' },
 ];
 
+const CELL = 58; // width of one icon slot when collapsed
+const PAD = 6;
+
 /**
- * Floating "liquid glass" tab bar: a frosted capsule with a glass lens behind the active tab.
- * The lens stretches as it slides, lifts when pressed, and can be dragged across tabs (release to switch).
+ * Icon-only floating tab bar (Meta style).
+ * Like Apple Music: a moment after you pick a tab, or when you scroll down, it shrinks to 3 icons
+ * (the current tab in the middle with its neighbours). Scroll up or tap it to open all tabs again.
  */
 export function BottomNav() {
   const { pathname } = useLocation();
-  const go = useNavigate();
   const idx = Math.max(0, tabs.findIndex((t) => (t.to === '/' ? pathname === '/' : pathname.startsWith(t.to))));
-  const track = useRef<HTMLUListElement>(null);
-  const g = useRef<{ x: number; id: number; dragging: boolean } | null>(null);
-  const [pressed, setPressed] = useState(false);
-  const [dragX, setDragX] = useState<number | null>(null); // lens offset in px while dragging
-  const suppressClick = useRef(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [vw, setVw] = useState(window.innerWidth);
+  const timer = useRef<number | undefined>(undefined);
+  const lastY = useRef(0);
 
-  const cell = () => (track.current?.clientWidth ?? 0) / tabs.length;
-  const nearest = (x: number) => Math.min(tabs.length - 1, Math.max(0, Math.round(x / cell())));
+  const collapseSoon = (ms = 2600) => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setCollapsed(true), ms); };
+  const expand = () => { setCollapsed(false); collapseSoon(4000); };
 
-  const onDown = (e: React.PointerEvent) => { g.current = { x: e.clientX, id: e.pointerId, dragging: false }; setPressed(true); };
-  const onMove = (e: React.PointerEvent) => {
-    const s = g.current; if (!s || !track.current) return;
-    if (!s.dragging && Math.abs(e.clientX - s.x) > 8) { s.dragging = true; track.current.setPointerCapture(s.id); }
-    if (s.dragging) {
-      const left = track.current.getBoundingClientRect().left;
-      setDragX(Math.min(cell() * (tabs.length - 1), Math.max(0, e.clientX - left - cell() / 2)));
-    }
-  };
-  const onUp = () => {
-    const s = g.current; g.current = null; setPressed(false);
-    if (s?.dragging && dragX != null) {
-      suppressClick.current = true;
-      const i = nearest(dragX);
-      setDragX(null);
-      if (i !== idx) go(tabs[i].to);
-    } else setDragX(null);
-  };
+  // new tab → show all, then tuck away
+  useEffect(() => { setCollapsed(false); collapseSoon(); return () => window.clearTimeout(timer.current); }, [pathname]);
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY, dy = y - lastY.current; lastY.current = y;
+      if (dy > 6 && y > 40) { window.clearTimeout(timer.current); setCollapsed(true); }
+      else if (dy < -10) expand();
+    };
+    const onResize = () => setVw(window.innerWidth);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onResize); };
+  }, []);
 
-  const lensStyle = dragX != null
-    ? { width: `${100 / tabs.length}%`, transform: `translateX(${dragX}px)`, transition: 'none' }
-    : { width: `${100 / tabs.length}%`, transform: `translateX(${idx * 100}%)` };
-  const hover = dragX != null ? nearest(dragX) : idx;
+  // the 3 icons kept when collapsed: current one plus its neighbours
+  const lo = Math.min(Math.max(0, idx - 1), tabs.length - 3);
+  const shown = (i: number) => !collapsed || (i >= lo && i < lo + 3);
+  const full = Math.min(vw - 28, 440);
+  const width = collapsed ? CELL * 3 + PAD * 2 : full;
+  const cell = collapsed ? CELL : (full - PAD * 2) / tabs.length;
 
   return (
-    <nav className="glass-dock" aria-label="Main">
-      <div className="glass-bar">
-        <ul ref={track} className="relative flex h-full touch-none select-none"
-          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-          onClickCapture={(e) => { if (suppressClick.current) { suppressClick.current = false; e.preventDefault(); e.stopPropagation(); } }}>
-          <span aria-hidden className={`glass-lens-track ${pressed || dragX != null ? 'lifted' : ''}`} style={lensStyle}>
-            {/* re-keyed on every move so the lens does a quick liquid stretch */}
-            <span key={idx} className="glass-lens" />
-          </span>
-          {tabs.map((t, i) => (
-            <li key={t.to} className="relative z-[1] flex-1">
-              <NavLink to={t.to} end={t.to === '/'} draggable={false} aria-label={t.label}
-                className={`flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide transition-colors duration-300 ${i === hover ? 'text-accent' : 'text-fg/70'}`}>
-                <svg className={`transition-transform duration-300 ${i === hover ? 'scale-110' : ''}`} width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={i === hover ? 2.3 : 1.9} strokeLinecap="round" strokeLinejoin="round"><path d={t.d} /></svg>
-                {t.label}
-              </NavLink>
-            </li>
-          ))}
+    <nav className="dock" aria-label="Main">
+      <div className={`dock-bar ${collapsed ? 'small' : ''}`} style={{ width }}
+        onClick={(e) => { if (collapsed && (e.target as HTMLElement).closest('a')?.getAttribute('aria-current')) { e.preventDefault(); expand(); } }}>
+        <ul className="flex h-full items-center">
+          {tabs.map((t, i) => {
+            const on = i === idx, vis = shown(i);
+            return (
+              <li key={t.to} className="dock-item" style={{ width: vis ? cell : 0, opacity: vis ? 1 : 0, transform: vis ? 'none' : 'scale(.4)' }} aria-hidden={!vis}>
+                <NavLink to={t.to} end={t.to === '/'} aria-label={t.label} tabIndex={vis ? 0 : -1}
+                  className={`dock-btn ${on ? 'on' : ''}`} onClick={() => { if (!on) setCollapsed(false); }}>
+                  <svg width="25" height="25" viewBox="0 0 24 24" fill={on ? 'currentColor' : 'none'} fillOpacity={on ? 0.22 : 0} stroke="currentColor" strokeWidth={on ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round"><path d={t.d} /></svg>
+                </NavLink>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </nav>

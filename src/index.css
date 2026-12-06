@@ -180,27 +180,21 @@ button[role="tab"]:active { transform: scale(.95); }
 .btn:active, .qa:active { transform: scale(.96); }
 @media (prefers-reduced-motion: reduce) { .page-anim, .page-body > * { animation: none !important; } .tab-slider { transition: none; } }
 
-/* ───── liquid glass tab bar ───── */
-:root { --dock-h: 62px; --dock-gap: 10px; --dock-space: calc(var(--dock-h) + var(--dock-gap) * 1.6 + env(safe-area-inset-bottom)); }
-.glass-dock { position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom)); padding: 0 14px; pointer-events: none; animation: dockIn .6s var(--spring) backwards; }
-@keyframes dockIn { from { opacity: 0; transform: translateY(30px) scale(.92); } }
-.glass-bar { pointer-events: auto; position: relative; max-width: 30rem; height: var(--dock-h); margin: 0 auto; padding: 5px; border-radius: 999px; isolation: isolate;
-  background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.03) 45%, rgba(255,255,255,.06)), color-mix(in srgb, var(--panel) 42%, transparent);
-  -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.08); backdrop-filter: blur(22px) saturate(190%) brightness(1.08);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.07), inset 0 0 0 1px rgba(255,255,255,.10), 0 12px 34px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.25); }
-/* specular sheen across the top edge, like light hitting curved glass */
-.glass-bar::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
-  background: radial-gradient(120% 70% at 30% -20%, rgba(255,255,255,.22), transparent 55%), radial-gradient(80% 60% at 85% 120%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%); }
-.glass-lens-track { position: absolute; top: 0; bottom: 0; left: 0; display: grid; padding: 0 1px; pointer-events: none; transition: transform .55s cubic-bezier(.3,1.45,.45,1); }
-.glass-lens { border-radius: 999px; animation: liquid .55s cubic-bezier(.3,1.4,.45,1);
-  background: linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,.07) 55%, rgba(255,255,255,.12)), color-mix(in srgb, var(--accent) 10%, transparent);
-  -webkit-backdrop-filter: blur(3px) saturate(220%); backdrop-filter: blur(3px) saturate(220%);
-  box-shadow: inset 0 1.5px 0 rgba(255,255,255,.55), inset 0 -1px 1px rgba(255,255,255,.18), inset 0 0 0 1px rgba(255,255,255,.14), inset 0 -8px 14px color-mix(in srgb, var(--accent) 12%, transparent), 0 4px 14px rgba(0,0,0,.28);
-  transition: transform .35s cubic-bezier(.3,1.5,.45,1), background .3s; }
-/* liquid stretch while travelling to the new tab */
-@keyframes liquid { 0% { transform: scale(1.18, .86); } 45% { transform: scale(.94, 1.07); } 75% { transform: scale(1.03, .98); } 100% { transform: none; } }
-/* finger down / dragging: the lens lifts and swells like a droplet */
-.glass-lens-track.lifted .glass-lens { transform: scale(1.14, 1.2); background: linear-gradient(180deg, rgba(255,255,255,.30), rgba(255,255,255,.05) 60%, rgba(255,255,255,.16)); box-shadow: inset 0 2px 0 rgba(255,255,255,.65), inset 0 0 0 1px rgba(255,255,255,.2), 0 10px 26px rgba(0,0,0,.35); }
-html:not(.dark) .glass-bar { background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.25)), rgba(255,255,255,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), inset 0 0 0 1px rgba(0,0,0,.06), 0 12px 30px rgba(0,0,0,.18); }
-html:not(.dark) .glass-lens { background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.5)), color-mix(in srgb, var(--accent) 8%, transparent); }
-@media (prefers-reduced-motion: reduce) { .glass-lens, .glass-dock { animation: none; } .glass-lens-track { transition: none; } }
+/* ───── floating icon tab bar (Meta style, shrinks like Apple Music) ───── */
+:root { --dock-h: 58px; --dock-gap: 10px; --dock-space: calc(var(--dock-h) + var(--dock-gap) * 1.6 + env(safe-area-inset-bottom)); }
+.dock { position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; animation: dockIn .55s var(--spring) backwards; }
+@keyframes dockIn { from { opacity: 0; transform: translateY(26px); } }
+.dock-bar { pointer-events: auto; height: var(--dock-h); padding: 0 6px; border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--panel) 96%, transparent); border: 1px solid var(--line);
+  box-shadow: 0 10px 28px rgba(0,0,0,.42), 0 2px 6px rgba(0,0,0,.2);
+  transition: width .5s cubic-bezier(.32,1.25,.5,1), height .4s var(--spring); }
+.dock-bar.small { height: calc(var(--dock-h) - 6px); }
+.dock-item { flex: none; height: 100%; display: grid; place-items: center; overflow: hidden;
+  transition: width .5s cubic-bezier(.32,1.25,.5,1), opacity .3s ease, transform .4s var(--spring); }
+.dock-btn { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 999px; color: color-mix(in srgb, var(--fg) 62%, transparent);
+  transition: color .25s, transform .18s var(--ease), background-color .25s; -webkit-tap-highlight-color: transparent; }
+.dock-btn:active { transform: scale(.86); }
+.dock-btn.on { color: var(--accent); animation: tabPop .45s var(--spring); }
+.dock-btn svg { transition: transform .3s var(--spring); }
+@keyframes tabPop { 0% { transform: scale(.8); } 60% { transform: scale(1.12); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dock-bar, .dock-item { transition: none; } .dock, .dock-btn.on { animation: none; } }

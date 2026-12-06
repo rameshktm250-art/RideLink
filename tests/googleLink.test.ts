@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { resolveGoogleLink, coordsFromGoogleHtml, cidFromFtid, nameFromGoogle, isGoogleMapsLink } from '../src/lib/maps/googleLink';
 
 const SHORT = 'https://maps.app.goo.gl/L6X397uHxFsYJRp58?g_st=ic';
-const RESOLVED = 'https://maps.google.com/?q=EFI+BIKE+HOUSE,+Badalkumbura&ftid=0x3ae4c1a2b3c4d5e6:0x1a2b3c4d5e6f7081&entry=gps&g_st=ic';
+const RESOLVED = 'https://maps.google.com/?q=EFI+BIKE+HOUSE,+Badalkumbura&ftid=0xfae4c1a2b3c4d5e6:0x1a2b3c4d5e6f7081&entry=gps&g_st=ic';
 
 describe('Google Maps links', () => {
   it('recognises share links and normal links', () => {
@@ -41,5 +41,26 @@ describe('Google Maps links', () => {
   });
   it('returns null (honest failure) when nothing can be found', async () => {
     expect(await resolveGoogleLink(SHORT, async (u) => ({ url: u === SHORT ? RESOLVED : u, html: '' }))).toBeNull();
+  });
+});
+
+import { s2CellToLatLng, coordsFromPlaceId } from '../src/lib/maps/googleLink';
+describe('Google place id → coordinates', () => {
+  it('decodes the S2 cell in a place id (Empire State Building)', () => {
+    const c = s2CellToLatLng('89c259a9b3117469')!;
+    expect(c.lat).toBeCloseTo(40.74807, 4); expect(c.lng).toBeCloseTo(-73.98496, 4);
+  });
+  it('decodes a Sri Lankan place (Badalkumbura)', () => {
+    const c = s2CellToLatLng('0x3ae45ca65f1004c3')!;
+    expect(c.lat).toBeCloseTo(6.85424, 4); expect(c.lng).toBeCloseTo(81.24797, 4);
+  });
+  it('finds the id inside an iPhone share redirect, even URL-encoded in a consent page', () => {
+    expect(coordsFromPlaceId('https://maps.google.com/?q=EFI+BIKE+HOUSE,+Badalkumbura&ftid=0x3ae45ca65f1004c3:0x9d1c2b3a4f5e6d7c&entry=gps')!.lat).toBeCloseTo(6.85424, 4);
+    expect(coordsFromPlaceId('https://consent.google.com/m?continue=https%3A%2F%2Fmaps.google.com%2F%3Fq%3DEFI%26ftid%3D0x3ae45ca65f1004c3%3A0x9d1c2b3a4f5e6d7c')!.lng).toBeCloseTo(81.24797, 4);
+  });
+  it('a pasted share link resolves with only the redirect (no page data needed)', async () => {
+    const get = async () => ({ url: 'https://maps.google.com/?q=EFI+BIKE+HOUSE,+Badalkumbura&ftid=0x3ae45ca65f1004c3:0x9d1c2b3a4f5e6d7c&entry=gps&g_st=ic', html: '<html></html>' });
+    const p = (await resolveGoogleLink('https://maps.app.goo.gl/L6X397uHxFsYJRp58?g_st=ic', get))!;
+    expect(p.name).toBe('EFI BIKE HOUSE'); expect(p.location.lat).toBeCloseTo(6.85424, 4);
   });
 });
