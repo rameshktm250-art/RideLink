@@ -11,7 +11,6 @@ import Maintenance from './pages/Maintenance';
 import Settings from './pages/Settings';
 import { useEffect, useState } from 'react';
 import { Splash } from './components/Splash';
-import { useSettings } from './state/settings';
 import { useNav } from './state/nav';
 import { useCollection } from './state/data';
 import type { Trip } from './lib/data/types';
@@ -21,7 +20,7 @@ export default function App() {
   const trips = useCollection<Trip>('trips');
   const pending = useNav((n) => n.pendingTrip);
   const navigating = useNav((n) => n.mode === 'navigating');
-  const [intro, setIntro] = useState(() => useSettings.getState().introOn);
+  const [intro, setIntro] = useState(true); // the intro always plays on launch
   useEffect(() => {
     if (pending && user) { trips.upsert(pending); useNav.getState().ackTrip(); }
   }, [pending]); // eslint-disable-line

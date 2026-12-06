@@ -80,11 +80,6 @@ export default function Settings() {
 
         <OfflineMaps />
 
-        <section className="card space-y-2 p-4">
-          <div className="flex items-center justify-between"><div className="label">Opening intro</div><Toggle label="Show intro" on={s.introOn} set={(v) => s.set('introOn', v)} /></div>
-          <input className="input" placeholder="Intro tagline (default: BUILT TO RIDE)" maxLength={24} value={s.introTagline} onChange={(e) => s.set('introTagline', e.target.value.toUpperCase())} />
-          <p className="text-[11px] text-muted">Shown under the RideLink mark with the Austrian flag and “Powered by RoMi”.</p>
-        </section>
 
         <a href="#/garage" className="card block p-4"><div className="label">Rider profiles</div><div className="text-sm text-muted">Create riders, pick who is riding and set emergency details → Garage</div></a>
 

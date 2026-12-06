@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useSettings } from '../state/settings';
 
 /** Original RideLink mark: two slanted blades forming a forward chevron. */
 export function Mark({ size = 64 }: { size?: number }) {
@@ -18,12 +17,16 @@ const Flag = () => (
   </svg>
 );
 
+/** Fixed intro text. Not configurable anywhere in the app. */
+const TAGLINE = 'BUILT TO RIDE';
+const POWERED_BY = 'RoMi';
+
 /**
- * Opening intro: orange/black slashes sweep across, the wordmark slides in, the tagline and
+ * Opening intro (always shown, cannot be turned off or edited): orange/black slashes sweep across, the wordmark slides in, the tagline and
  * "Powered by RoMi" follow, then the whole panel slides away. Tap to skip. About 2.6 s.
  */
 export function Splash({ onDone }: { onDone: () => void }) {
-  const tagline = useSettings((s) => s.introTagline) || 'BUILT TO RIDE';
+  const tagline = TAGLINE;
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -40,7 +43,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
         <div className="splash-mark"><Mark size={84} /></div>
         <div className="splash-word ktm-num">RIDE<span>LINK</span></div>
         <div className="splash-tag"><Flag /><span>{tagline}</span></div>
-        <div className="splash-by">POWERED BY <b>RoMi</b></div>
+        <div className="splash-by">POWERED BY <b>{POWERED_BY}</b></div>
       </div>
       <div className="splash-bar"><span /></div>
     </div>
