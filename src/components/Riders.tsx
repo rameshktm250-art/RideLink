@@ -12,6 +12,7 @@ const COLOURS = ['#ff6600', '#e11d48', '#2563eb', '#16a34a', '#eab308', '#a855f7
 const BLOOD = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 export const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?';
 
+let migrated = false;
 /** Active rider + their bike, with a one-time migration from the old single "rider name" setting. */
 export function useActiveRider() {
   const riders = useCollection<Rider>('riders');
@@ -19,7 +20,9 @@ export function useActiveRider() {
   const st = useSettings();
   const { user } = useAuth();
   useEffect(() => {
-    if (riders.loading || riders.items.length || !user) return;
+    // many components use this hook at once: only the first may create the starter profile
+    if (riders.loading || riders.items.length || !user || migrated) return;
+    migrated = true;
     const r: Rider = { id: uid(), name: st.riderName || (user.name !== 'Rider' ? user.name : 'Me'), bikeId: st.activeBikeId || bikes.items[0]?.id, createdAt: Date.now() };
     riders.upsert(r); st.set('activeRiderId', r.id);
   }, [riders.loading, riders.items.length, user]); // eslint-disable-line

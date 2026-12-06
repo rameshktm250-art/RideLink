@@ -4,7 +4,8 @@ import type { Units } from '../lib/format';
 export type WidgetId = 'eta' | 'remaining' | 'speed' | 'tft';
 
 interface Settings {
-  theme: 'dark' | 'light';
+  /** auto = dark after sunset, light in daylight */
+  theme: 'auto' | 'dark' | 'light';
   units: Units;
   voice: boolean;
   preferTwoWheeler: boolean;
@@ -39,6 +40,8 @@ interface Settings {
   widgets: Record<WidgetId, boolean>;
   safetyLock: boolean;       // lock the UI while the phone is moving fast
   speedAlertKmh: number;     // 0 = off
+  shiftLight: boolean;       // flash the screen edges at shiftRpm (KTM-style shift light)
+  shiftRpm: number;
   notifyMaintenance: boolean;
   set<K extends keyof Omit<Settings, 'set' | 'toggleWidget'>>(k: K, v: Settings[K]): void;
   toggleWidget(w: WidgetId): void;
@@ -46,11 +49,11 @@ interface Settings {
 
 const KEY = 'rl.settings';
 const defaults = {
-  theme: 'dark' as const, units: 'metric' as Units, voice: true, preferTwoWheeler: true,
+  theme: 'auto' as Settings['theme'], units: 'metric' as Units, voice: true, preferTwoWheeler: true,
   avoidHighways: true, avoidTolls: true, avoidFerries: false, region: 'lk',
-  bikeLegalOnly: true, trafficAware: true, trafficLayer: false, mapType: 'roadmap' as const, accent: '#ff6600', activeBikeId: '', v: 4, engine: 'osm' as const, rpmMax: 12000, redlineRpm: 10000, riderName: '', activeRiderId: '', speedScaleKmh: 160, autoRecord: true,
+  bikeLegalOnly: true, trafficAware: true, trafficLayer: false, mapType: 'roadmap' as const, accent: '#ff6600', activeBikeId: '', v: 5, engine: 'osm' as const, rpmMax: 12000, redlineRpm: 10000, riderName: '', activeRiderId: '', speedScaleKmh: 160, autoRecord: true,
   widgets: { eta: true, remaining: true, speed: true, tft: false },
-  safetyLock: true, speedAlertKmh: 70, notifyMaintenance: true,
+  safetyLock: true, speedAlertKmh: 70, notifyMaintenance: true, shiftLight: true, shiftRpm: 9000,
 };
 const load = () => {
   try {
@@ -61,6 +64,8 @@ const load = () => {
     if (saved.v < 3) { saved.engine = 'osm'; if (!saved.speedAlertKmh) saved.speedAlertKmh = 70; saved.v = 3; }
     // v4: KTM-style orange
     if (saved.v < 4) { if (!saved.accent || saved.accent === '#ff6a00') saved.accent = '#ff6600'; saved.v = 4; }
+    // v5: theme follows the sun by default
+    if (saved.v < 5) { saved.theme = 'auto'; saved.v = 5; }
     return { ...defaults, ...saved };
   } catch { return defaults; }
 };
@@ -72,7 +77,6 @@ export const useSettings = create<Settings>((set, get) => ({
     set({ [k]: v } as any);
     const { set: _s, toggleWidget: _t, ...rest } = get();
     localStorage.setItem(KEY, JSON.stringify(rest));
-    if (k === 'theme') document.documentElement.classList.toggle('dark', v === 'dark');
     if (k === 'accent') applyAccent(v as string);
   },
   toggleWidget: (w) => get().set('widgets', { ...get().widgets, [w]: !get().widgets[w] }),

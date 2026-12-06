@@ -198,3 +198,25 @@ button[role="tab"]:active { transform: scale(.95); }
 .dock-btn svg { transition: transform .3s var(--spring); }
 @keyframes tabPop { 0% { transform: scale(.8); } 60% { transform: scale(1.12); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .dock-bar, .dock-item { transition: none; } .dock, .dock-btn.on { animation: none; } }
+
+/* heading beam under the ME dot (turns with the phone / bike) */
+.me-beam { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 55%, transparent) 0, color-mix(in srgb, var(--accent) 22%, transparent) 38%, transparent 70%);
+  clip-path: polygon(50% 50%, 22% 0, 78% 0); transition: transform .25s linear, opacity .3s; }
+.recenter-fab { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 999px; color: var(--accent);
+  background: color-mix(in srgb, var(--panel) 96%, transparent); border: 1px solid var(--line); box-shadow: 0 8px 22px rgba(0,0,0,.4); }
+.recenter-fab:active { transform: scale(.9); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); }
+.seg > button { min-height: 40px; border-radius: 10px; font-weight: 700; font-size: 13px; color: var(--muted); transition: background-color .25s, color .25s; }
+.seg > button.on { background: var(--accent); color: var(--accent-fg); }
+
+/* ───── shift light (edges + LED row only; never blocks the map) ───── */
+.shift-light { position: fixed; inset: 0; z-index: 70; pointer-events: none; }
+.shift-leds { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 4px); transform: translateX(-50%); display: flex; gap: 4px; padding: 4px 6px; border-radius: 999px; background: rgba(0,0,0,.55); }
+.shift-leds > span { width: 16px; height: 6px; border-radius: 3px; border: 1px solid rgba(255,255,255,.18); transition: background .08s; }
+.shift-light.shift { animation: shiftFlash .14s steps(1) infinite alternate; }
+@keyframes shiftFlash {
+  0% { box-shadow: inset 0 0 0 7px var(--accent), inset 0 0 70px 10px color-mix(in srgb, var(--accent) 75%, transparent); }
+  100% { box-shadow: inset 0 0 0 7px #fff, inset 0 0 70px 10px rgba(255,255,255,.65); }
+}
+@media (prefers-reduced-motion: reduce) { .shift-light.shift { animation: none; box-shadow: inset 0 0 0 7px var(--accent); } }

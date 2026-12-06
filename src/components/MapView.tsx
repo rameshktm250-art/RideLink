@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useIsDark } from '../lib/theme';
 import type { LatLng } from '../lib/geo';
 import type { Place, Route } from '../lib/nav/types';
 import { hasMapsKey, loadGoogleMaps, MAP_ID } from '../lib/maps/loader';
@@ -39,7 +40,7 @@ const dot = (color: string, size = 18) => {
 };
 
 export function MapView(p: Props) {
-  const theme = useSettings((s) => s.theme);
+  const isDark = useIsDark();
   useSettings((s) => s.engine); // re-render on engine change
   const e = engine();
   const [renderer, setR] = useState<Renderer>(getRenderer);
@@ -50,7 +51,7 @@ export function MapView(p: Props) {
     return (
       <div className="relative isolate h-full w-full">
         <Suspense fallback={<div className="h-full w-full shimmer" />}>
-          {renderer === 'vector' ? <OsmMap {...p} dark={theme === 'dark'} onFail={fallback} /> : <SimpleMap {...p} dark={theme === 'dark'} />}
+          {renderer === 'vector' ? <OsmMap {...p} dark={isDark} onFail={fallback} /> : <SimpleMap {...p} dark={isDark} />}
         </Suspense>
         {failNote && (
           <div className="pop pointer-events-none absolute left-3 right-[76px] z-[600] rounded-2xl bg-black/85 px-4 py-2 text-center text-xs text-white/85" style={{ top: 'calc(env(safe-area-inset-top) + 130px)' }}>
@@ -61,7 +62,7 @@ export function MapView(p: Props) {
     );
   }
   if (e === 'demo' || !hasMapsKey) return <DemoMap routes={p.routes} selected={p.selected} position={p.position} dest={p.destination?.location ?? null} onPick={p.onSelectRoute} follow={p.following} />;
-  return <GoogleMapView {...p} dark={theme === 'dark'} />;
+  return <GoogleMapView {...p} dark={isDark} />;
 }
 
 function GoogleMapView({ routes, selected, onSelectRoute, position, heading, destination, via, pins = [], following, onMapClick, onPinClick, recenterSignal, dark, accuracy, traffic, mapType = 'roadmap', bottomInset = 360 }: Props & { dark: boolean }) {

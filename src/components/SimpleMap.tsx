@@ -26,6 +26,7 @@ export default function SimpleMap(p: OsmMapProps) {
   const acc = useRef<L.Circle | null>(null);
   const cb = useRef(p); cb.current = p;
   const freeCam = useRef(false);
+  const wasFollowing = useRef(false);
   const programmatic = useRef(false);
   const [tileErrors, setTileErrors] = useState(0);
   const [tilesOk, setTilesOk] = useState(0);
@@ -38,7 +39,11 @@ export default function SimpleMap(p: OsmMapProps) {
       .on('tileload', () => setTilesOk((n) => n + 1))
       .addTo(m);
     layers.current = { routes: L.layerGroup().addTo(m), marks: L.layerGroup().addTo(m), pins: L.layerGroup().addTo(m) };
-    const userMove = () => { if (!programmatic.current && !freeCam.current) { freeCam.current = true; cb.current.onFreeCamera?.(true); } };
+    // a move counts as "by hand" only right after a finger/mouse/wheel touched the map (our own follow animations don't)
+    let touchedAt = 0;
+    const touched = () => { touchedAt = Date.now(); };
+    for (const ev of ['pointerdown', 'touchstart', 'wheel', 'mousedown']) el.current.addEventListener(ev, touched, { passive: true, capture: true });
+    const userMove = () => { if ((Date.now() - touchedAt < 1500 || !programmatic.current) && !freeCam.current && Date.now() - touchedAt < 1500) { freeCam.current = true; cb.current.onFreeCamera?.(true); } };
     m.on('dragstart', userMove); m.on('zoomstart', userMove);
     m.on('moveend', () => { programmatic.current = false; });
     m.on('click', (e: L.LeafletMouseEvent) => cb.current.onMapClick?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
@@ -87,7 +92,7 @@ export default function SimpleMap(p: OsmMapProps) {
   useEffect(() => {
     const m = map.current; if (!m || !p.position) return;
     const rot = p.heading ?? 0;
-    const html = `<div class="pulse-ring" style="position:relative;width:24px;height:24px;border-radius:50%;background:${accent()};border:3px solid #fff;display:grid;place-items:center"><span class="me-tag">ME</span><div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #fff;transform:rotate(${rot}deg)"></div></div>`;
+    const html = `<div class="pulse-ring" style="position:relative;width:24px;height:24px;border-radius:50%;background:${accent()};border:3px solid #fff;display:grid;place-items:center"><span class="me-tag">ME</span>${p.heading != null ? `<div class="me-beam" style="transform:rotate(${rot}deg)"></div>` : ''}<div style="opacity:${p.heading != null ? 1 : 0};width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #fff;transform:rotate(${rot}deg)"></div></div>`;
     const icon = L.divIcon({ className: '', html, iconSize: [24, 24], iconAnchor: [12, 12] });
     if (!rider.current) rider.current = L.marker(ll(p.position), { icon, zIndexOffset: 1000, interactive: false }).addTo(m);
     else { rider.current.setLatLng(ll(p.position)); rider.current.setIcon(icon); }
@@ -95,6 +100,8 @@ export default function SimpleMap(p: OsmMapProps) {
       if (!acc.current) acc.current = L.circle(ll(p.position), { radius: p.accuracy, color: accent(), weight: 1, opacity: 0.4, fillOpacity: 0.12, interactive: false }).addTo(m);
       else acc.current.setLatLng(ll(p.position)).setRadius(p.accuracy);
     } else { acc.current?.remove(); acc.current = null; }
+    if (p.following && !wasFollowing.current && freeCam.current) { freeCam.current = false; cb.current.onFreeCamera?.(false); } // nav start: back to the bike
+    wasFollowing.current = p.following;
     if (p.following && !freeCam.current) {
       programmatic.current = true;
       // keep the rider in the lower third so more road ahead is visible

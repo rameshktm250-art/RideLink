@@ -29,6 +29,10 @@ import { haversine } from '../lib/geo';
 import type { Place } from '../lib/nav/types';
 import type { Bike, SavedPlace } from '../lib/data/types';
 import { modelById } from '../lib/data/models';
+import { useCompass, askCompass } from '../lib/native/compass';
+import { useIsDark } from '../lib/theme';
+import { AccountButton, AccountSheet, PasteHelp } from '../components/nav/AccountSheet';
+import { RideWeatherCard } from '../components/nav/RideWeather';
 
 interface Contact { id: string; name: string; phone: string }
 
@@ -53,6 +57,8 @@ export default function Navigate() {
   const [snap, setSnap] = useState<Snap>('peek');
   const [searchOpen, setSearchOpen] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteHelp, setPasteHelp] = useState(false);
+  const [account, setAccount] = useState(false);
   const [freeCam, setFreeCam] = useState(false);
   const [favFor, setFavFor] = useState<Place | null>(null);
   const [favEdit, setFavEdit] = useState<SavedPlace | undefined>(undefined);
@@ -71,6 +77,10 @@ export default function Navigate() {
   const navigating = nav.mode === 'navigating';
   const preview = nav.mode === 'preview';
   const s = nav.snapshot;
+  const compass = useCompass();
+  const isDark = useIsDark();
+  // ME arrow: route/GPS direction while riding, live phone compass otherwise (turns as you turn)
+  const heading = navigating ? (s.headingDeg ?? compass) : compass;
   const locked = navigating && st.safetyLock && s.speedKmh > 15;
   const route = nav.routes[nav.selected];
   const badges = useMemo(() => routeBadges(nav.routes), [nav.routes]);
@@ -122,6 +132,7 @@ export default function Navigate() {
   const [me, setMe] = useState(false);
   const [meAddr, setMeAddr] = useState('');
   const showMe = async () => {
+    void askCompass();
     setMe(true); setDropped(null); setRecenter((n) => n + 1);
     await nav.locateNow();
     const p = useNav.getState().position;
@@ -198,7 +209,7 @@ export default function Navigate() {
         <button className="fab press !h-11 !w-11" onClick={nav.clear} aria-label="Close"><Icon name="close" /></button>
       </div>
       <div className="mt-3 flex gap-2">
-        <button className="btn btn-primary press flex-[2] !min-h-13 text-lg" disabled={!route} onClick={() => nav.start()}><Icon name="play" size={20} /> Start</button>
+        <button className="btn btn-primary press flex-[2] !min-h-13 text-lg" disabled={!route} onClick={() => { void askCompass(); nav.start(); }}><Icon name="play" size={20} /> Start</button>
         <button className="btn press flex-1" disabled={!route} onClick={() => nav.start({ simulate: true })}>Test ride</button>
         <button className="btn press !px-3" onClick={() => share()} aria-label="Share"><Icon name="share" /></button>
       </div>
@@ -217,10 +228,10 @@ export default function Navigate() {
   );
 
   return (
-    <div className="fixed inset-x-0 top-0" style={{ bottom: 0 }}>
+    <div className="fixed inset-x-0 top-0" style={{ bottom: 0 }} onPointerDownCapture={() => { void askCompass(); }}>
       <MapView
         routes={nav.routes} selected={nav.selected} onSelectRoute={(i) => { nav.select(i); setOpenRoute(null); }}
-        position={nav.position} accuracy={nav.accuracy} heading={s.headingDeg} destination={nav.destination ?? dropped} via={nav.via}
+        position={nav.position} accuracy={nav.accuracy} heading={heading} destination={nav.destination ?? dropped} via={nav.via}
         pins={pins} following={navigating} onMapClick={onMapClick} onPinClick={choose} recenterSignal={recenter}
         onFreeCamera={setFreeCam} traffic={st.trafficLayer} mapType={st.mapType} bottomInset={(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + (navigating ? 0 : 80)}
       />
@@ -232,15 +243,19 @@ export default function Navigate() {
             <>
               <TurnBanner maneuver={s.nextManeuver} distanceM={s.distanceToTurnM} instruction={s.nextInstruction} rerouting={s.status === 'rerouting'}
                 then={then?.maneuver} thenGapM={thenGap} units={st.units} onDash={dashLinked} />
+              <RideWeatherCard route={nav.routes[Math.max(0, nav.selected)]} compact />
             </>
           ) : (
             <>
-              <button className="press pointer-events-auto flex w-full items-center gap-3 rounded-full border border-line bg-panel/95 px-4 py-3 text-left shadow-xl backdrop-blur" onClick={() => setSearchOpen(true)}>
-                <Icon name="search" className="text-accent" />
-                <span className="flex-1 truncate text-base text-muted">{preview ? nav.destination?.name : 'Where to?'}</span>
-                <span className="badge bg-accent/15 text-accent"><Icon name="bike" size={12} /> Bike</span>
-              </button>
-              {!preview && <button className="qa press pointer-events-auto !py-1.5 text-[11px]" onClick={() => setPasteOpen(true)} aria-label="Paste a Google Maps link"><Icon name="pin" size={14} />Paste Google Maps link</button>}
+              <div className="flex items-center gap-2">
+                <button className="press pointer-events-auto flex min-w-0 flex-1 items-center gap-3 rounded-full border border-line bg-panel/95 px-4 py-3 text-left shadow-xl backdrop-blur" onClick={() => setSearchOpen(true)}>
+                  <Icon name="search" className="text-accent" />
+                  <span className="flex-1 truncate text-base text-muted">{preview ? nav.destination?.name : 'Where to?'}</span>
+                  <span className="badge bg-accent/15 text-accent"><Icon name="bike" size={12} /> Bike</span>
+                </button>
+                <AccountButton onOpen={() => setAccount(true)} />
+              </div>
+              {!preview && <button className="qa press pointer-events-auto !py-1.5 text-[11px]" onClick={() => setPasteHelp(true)} aria-label="Paste a Google Maps link"><Icon name="pin" size={14} />Paste Google Maps link</button>}
               <div className="flex items-start gap-2">
                 {!preview && <RiderCard rider={active.rider} riders={active.riders} onSwitch={active.activate} bike={bike} gps={nav.fixQuality} bt={btState} />}
                 {pins.length > 0 && <button className="chip pop pointer-events-auto !py-1 text-xs !bg-black/80 text-white" onClick={() => setPins([])}>{pinLabel}: {pins.length} · clear ✕</button>}
@@ -256,13 +271,15 @@ export default function Navigate() {
         <button className={`fab press me-fab ${me || (navigating && freeCam) ? 'on' : ''}`} onClick={() => (navigating ? setRecenter((n) => n + 1) : showMe())} aria-label="Me: show my current location"><Icon name="locate" size={18} /><span>ME</span></button>
         {eng === 'google' && <button className={`fab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>}
         {eng === 'google' && !navigating && <button className={`fab press ${st.mapType === 'hybrid' ? 'on' : ''}`} onClick={() => st.set('mapType', st.mapType === 'hybrid' ? 'roadmap' : 'hybrid')} aria-label="Satellite view"><Icon name="layers" /></button>}
-        {eng === 'osm' && <button className="fab press" onClick={() => st.set('theme', st.theme === 'dark' ? 'light' : 'dark')} aria-label="Day / night map"><Icon name="layers" /></button>}
+        {eng === 'osm' && <button className="fab press" onClick={() => st.set('theme', isDark ? 'light' : 'dark')} aria-label="Day / night map"><Icon name="layers" /></button>}
         <button className="fab press !bg-red-600 !text-white" onClick={() => setSos(true)} aria-label="Emergency"><Icon name="sos" /></button>
       </div>
 
+      {/* re-center: only shows after you move/zoom the map yourself; sits just above the speed card's home spot */}
       {navigating && freeCam && (
-        <button className="pop qa press absolute left-1/2 z-20 -translate-x-1/2 !bg-accent !text-black" style={{ bottom: sheetPeek + 14 }} onClick={() => setRecenter((n) => n + 1)}>
-          <Icon name="locate" size={16} />Back to my bike
+        <button className="recenter-fab pop press absolute right-3 z-20" style={{ bottom: (snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 96 }}
+          onClick={() => setRecenter((n) => n + 1)} aria-label="Re-center on my bike">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg>
         </button>
       )}
 
@@ -372,6 +389,8 @@ export default function Navigate() {
                 onSelect={() => { nav.select(i); setOpenRoute(null); }} onToggle={() => { setOpenRoute(openRoute === i ? null : i); setSnap('full'); }} />
             ))}
 
+            {!nav.loading && nav.routes.length > 0 && <RideWeatherCard route={nav.routes[Math.max(0, nav.selected)]} />}
+
             {/* stops */}
             <section className="space-y-2">
               {nav.via.map((v, i) => (
@@ -459,6 +478,8 @@ export default function Navigate() {
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} onPick={choose} bias={nav.position} saved={places.items} onSaveFav={(p) => { setFavEdit(undefined); setFavFor(p); }} />
       <FavouriteDialog place={favFor} existing={favEdit} onClose={() => { setFavFor(null); setFavEdit(undefined); }}
         onSave={(p) => { places.upsert(p); setToast(`Saved “${favName(p)}”`); }} onDelete={() => favEdit && places.remove(favEdit.id)} />
+      <PasteHelp open={pasteHelp} onClose={() => setPasteHelp(false)} onPaste={() => setPasteOpen(true)} />
+      <AccountSheet open={account} onClose={() => setAccount(false)} />
       <SearchOverlay open={pasteOpen} autoPaste title="Paste Google Maps link" onClose={() => setPasteOpen(false)} onPick={choose} bias={nav.position} saved={places.items} onSaveFav={(p) => { setFavEdit(undefined); setFavFor(p); }} />
       <SearchOverlay open={!!setKind} title={setKind === 'home' ? 'Set home' : 'Set work'} onClose={() => setSetKind(null)} onPick={(p) => setKind && saveAs(setKind, p)} bias={nav.position} saved={places.items.filter((x) => x.kind !== 'home' && x.kind !== 'work')} />
       <SearchOverlay open={stopSearch} title="Add a stop" onClose={() => setStopSearch(false)} onPick={(p) => nav.addVia(p)} bias={nav.position} saved={places.items} />

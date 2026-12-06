@@ -53,6 +53,16 @@ export default function OsmMap(p: OsmMapProps) {
   const cb = useRef(p); cb.current = p;
   const styleDark = useRef(p.dark);
   const freeCam = useRef(false);
+  const beamEl = useRef<HTMLDivElement | null>(null);
+  const headingRef = useRef<number | null>(null);
+  headingRef.current = p.heading ?? null;
+  /** point the ME arrow + beam: heading is a compass direction, the map may itself be rotated */
+  const turnMarker = () => {
+    const m = map.current, h = headingRef.current; if (!m) return;
+    const show = h != null;
+    if (beamEl.current) { beamEl.current.style.opacity = show ? '1' : '0'; if (show) beamEl.current.style.transform = `rotate(${h! - m.getBearing()}deg)`; }
+    if (arrow.current) { arrow.current.style.opacity = show ? '1' : '0'; if (show) arrow.current.style.transform = `rotate(${h! - m.getBearing()}deg)`; }
+  };
   const applyStyleRef = useRef<((dark: boolean) => Promise<void>) | null>(null);
 
   // map + sources/layers (re-added after a style switch)
@@ -66,11 +76,14 @@ export default function OsmMap(p: OsmMapProps) {
         container: el.current, style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': p.dark ? '#1b1d22' : '#ece8df' } }] },
         center: ll(p.position ?? DEFAULT_CENTRE), zoom: 14, attributionControl: { compact: true, customAttribution: '© OpenStreetMap contributors · OpenFreeMap' },
         pitchWithRotate: true, dragRotate: true, fadeDuration: 150,
+        // memory: a 3x iPhone canvas is ~2.3x the pixels of 2x and was enough for iOS to close the web view
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 2), maxTileCacheSize: 60, canvasContextAttributes: { antialias: false, powerPreference: 'low-power' } as any,
       });
     } catch (e: any) { setErr(e?.message ?? 'WebGL is not available'); cb.current.onFail?.(`WebGL: ${e?.message ?? e}`); return; }
     map.current = m;
     // only real finger/mouse gestures carry originalEvent; our own easeTo calls do not
     const userMove = (e: any) => { if (e?.originalEvent && !freeCam.current) { freeCam.current = true; cb.current.onFreeCamera?.(true); } };
+    m.on('rotate', () => turnMarker());
     m.on('dragstart', userMove); m.on('zoomstart', userMove); m.on('rotatestart', userMove); m.on('pitchstart', userMove);
     m.on('webglcontextlost', () => cb.current.onFail?.('WebGL context lost'));
     const applyStyle = (dark: boolean) => loadOfmStyle(dark ? STYLE.dark : STYLE.light)
@@ -166,13 +179,15 @@ export default function OsmMap(p: OsmMapProps) {
       wrap.style.cssText = `width:24px;height:24px;border-radius:50%;background:${accent()};border:3px solid #fff;display:grid;place-items:center`;
       const a = document.createElement('div');
       a.style.cssText = 'width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #fff;transition:transform .3s';
+      // Google-style heading beam: which way the bike/phone is pointing, live
+      const beam = document.createElement('div'); beam.className = 'me-beam'; wrap.appendChild(beam); beamEl.current = beam;
       wrap.appendChild(a); arrow.current = a;
       wrap.style.position = 'relative';
       const tag = document.createElement('span'); tag.className = 'me-tag'; tag.textContent = 'ME'; wrap.appendChild(tag);
       rider.current = new maplibregl.Marker({ element: wrap }).setLngLat(ll(p.position)).addTo(m);
     }
     rider.current!.setLngLat(ll(p.position));
-    if (arrow.current && p.heading != null) arrow.current.style.transform = `rotate(${p.heading - (p.following ? m.getBearing() : 0)}deg)`;
+    turnMarker();
     const acc = m.getSource('acc') as GeoJSONSource | undefined;
     acc?.setData(p.accuracy && p.accuracy > 8 && !p.following ? { type: 'FeatureCollection', features: [circle(p.position, p.accuracy)] } : EMPTY);
     if (p.following && !freeCam.current) {
@@ -184,7 +199,9 @@ export default function OsmMap(p: OsmMapProps) {
     const m = map.current;
     if (freeCam.current) { freeCam.current = false; cb.current.onFreeCamera?.(false); }
     if (m && !p.following) m.easeTo({ pitch: 0, bearing: 0, duration: 500, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
-  }, [p.following]);
+    // navigation starts: always fly down to the bike and follow it
+    if (m && p.following && p.position) m.easeTo({ center: ll(p.position), zoom: 17, bearing: p.heading ?? 0, pitch: 50, duration: 1100, padding: { top: 0, bottom: 260, left: 0, right: 0 } });
+  }, [p.following]); // eslint-disable-line
 
   useEffect(() => {
     const m = map.current; if (!p.recenterSignal || !m || !p.position) return;
