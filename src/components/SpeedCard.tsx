@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTelemetry, isFresh } from '../lib/ble/telemetry';
 import { useSettings } from '../state/settings';
 import { Expand } from './Sheet';
+import { ShiftLeds } from './ShiftLight';
 
 /** Smoothly chases a target number (critically-damped spring, ~60 fps). */
 export function useTween(target: number, stiffness = 14) {
@@ -58,7 +59,8 @@ export function SpeedCard({ speedKmh, maxKmh, plate }: { speedKmh: number; maxKm
             <span className={`src-tag ${src === 'BIKE' ? 'text-green-400' : src === 'SIM' ? 'text-amber-400' : 'opacity-50'}`}>{over ? 'SLOW' : src}</span>
           </span>
         </div>
-        <div className="speedbar mx-3 mt-1.5">
+        <div className="mx-3 mt-1.5 flex justify-center"><ShiftLeds /></div>
+        <div className="speedbar mx-3 mt-1">
           <span className="fill" style={{ transform: `scaleX(${Math.min(1, shown / scale)})` }} />
           {st.speedAlertKmh > 0 && <span className="notch" style={{ left: `${Math.min(100, (st.speedAlertKmh / scale) * 100)}%` }} />}
         </div>

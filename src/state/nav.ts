@@ -216,7 +216,10 @@ export const useNav = create<NavStore>((set, get) => {
   const whoRides = () => { const st = useSettings.getState(); return { riderId: st.activeRiderId || undefined, bikeId: st.activeBikeId || undefined }; };
   const nameFor = (p: LatLng): Promise<string> => reverseGeocode(p).then((pl) => (pl.name === 'Dropped pin' ? '' : pl.name)).catch(() => '');
 
+  let newestFixT = 0;
   const onFix = (fix: Fix) => {
+    // two sources can deliver (phone GPS watch + native background watcher): keep only newer fixes
+    if (!get().simulating) { if (fix.t && fix.t <= newestFixT) return; newestFixT = fix.t || Date.now(); }
     const kmh = fix.speed != null && fix.speed >= 0 ? fix.speed * 3.6 : get().liveSpeedKmh * 0.6;
     set({ position: fix.pos, accuracy: fix.accuracy ?? null, fixQuality: quality(fix.accuracy), liveSpeedKmh: kmh < 1.5 ? 0 : kmh });
     autoTick(fix, kmh);
@@ -243,7 +246,8 @@ export const useNav = create<NavStore>((set, get) => {
       geoWatch = navigator.geolocation.watchPosition(
         (p) => {
           set({ gpsError: null });
-          if (get().simulating || nativeWatcherActive()) return; // simulator / native background watcher own position then
+          if (get().simulating) return; // the test-ride simulator owns the position then
+          // always use the phone's own fixes too: the auto-record watcher only reports after 30 m of movement
           onFix({ pos: { lat: p.coords.latitude, lng: p.coords.longitude }, speed: p.coords.speed, heading: p.coords.heading, accuracy: p.coords.accuracy, t: p.timestamp });
         },
         (e) => set({ gpsError: e.code === 1 ? 'Location permission denied. Enable location for this site to navigate.' : 'Could not get a GPS fix.' }),
@@ -285,7 +289,8 @@ export const useNav = create<NavStore>((set, get) => {
       engine.start(route, Date.now(), true, d ? { location: d.location, name: d.name } : null);
       acquireWake();
       // Native shell: switch to OS-level location updates so guidance continues with the screen locked.
-      if (isNative && !simulate) startBackgroundFixes(onFix, (m) => set({ gpsError: m }));
+      if (isNative && !simulate) void startBackgroundFixes(onFix, (m) => set({ gpsError: m }), { distanceFilter: 0 });
+      get().watchLocation();
       if (simulate) {
         sim?.stop();
         sim = new RouteSimulator(route, onFix, { speedKmh: get().simSpeed, tickMs: 1000, timeScale: 8 });
@@ -329,7 +334,7 @@ export const useNav = create<NavStore>((set, get) => {
       resetTrack();
       set({ recording: true, autoRec: !!opts.auto, startedAt: Date.now(), maxSpeed: 0 });
       get().watchLocation();
-      if (isNative) startBackgroundFixes(onFix, (m) => set({ gpsError: m }), { message: 'Recording your ride' });
+      if (isNative) void startBackgroundFixes(onFix, (m) => set({ gpsError: m }), { distanceFilter: 0, message: 'Recording your ride' });
       if (!opts.auto) { acquireWake(); speak('Ride recording started'); }
       persist(true);
     },
@@ -395,7 +400,7 @@ export const useNav = create<NavStore>((set, get) => {
         if (!('geolocation' in navigator)) return resolve();
         navigator.geolocation.getCurrentPosition(
           (p) => {
-            if (!get().simulating && !nativeWatcherActive()) {
+            if (!get().simulating) {
               const acc = p.coords.accuracy;
               // never replace a precise fix with a worse quick one
               if (!(get().fixQuality === 'precise' && quality(acc) === 'coarse')) set({ position: { lat: p.coords.latitude, lng: p.coords.longitude }, accuracy: acc, fixQuality: quality(acc), gpsError: null });

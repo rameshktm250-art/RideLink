@@ -4,6 +4,8 @@ import { getCached, putCached, isTileUrl, offlineMaxZoom } from './offline';
 // which left the map black on iPhone. Bundle the worker explicitly and tell MapLibre where it is.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 maplibregl.setWorkerUrl(workerUrl);
+// iPhone memory: each map worker is a separate JS heap; two are plenty for one map
+try { maplibregl.setWorkerCount(2); maplibregl.setMaxParallelImageRequests(8); } catch { /* older API */ }
 
 /**
  * iPhone fix: inside the app's WKWebView, MapLibre's background workers could not download OpenFreeMap tiles,

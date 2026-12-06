@@ -13,8 +13,8 @@ import Settings from './pages/Settings';
 import { useEffect, useState } from 'react';
 import { Splash } from './components/Splash';
 import { useIsDark } from './lib/theme';
-import { ShiftLight } from './components/ShiftLight';
-import { recoveredLaunch, startHeartbeat, saveResume, readResume } from './lib/native/crashGuard';
+import { OdometerSync } from './components/OdometerSync';
+import { recoveredLaunch, startHeartbeat, saveResume, readResume, switchedToLite, crumb } from './lib/native/crashGuard';
 import { useNav } from './state/nav';
 import { useCollection } from './state/data';
 import type { Trip } from './lib/data/types';
@@ -54,12 +54,17 @@ export default function App() {
     });
   }, [user]);
   // remember what is on screen so a reload can restore it
+  useEffect(() => { crumb(`screen ${loc.pathname}`); }, [loc.pathname]);
+  const [liteNote, setLiteNote] = useState(switchedToLite);
+  useEffect(() => { if (!liteNote) return; const t = setTimeout(() => setLiteNote(false), 9000); return () => clearTimeout(t); }, [liteNote]);
   useEffect(() => {
     startHeartbeat();
+    const tap = (e: Event) => { const el = (e.target as HTMLElement)?.closest('button,a,[role=button]'); if (el) crumb(`tap ${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30)}`); };
+    document.addEventListener('click', tap, true);
     let key = '';
     return useNav.subscribe((n) => {
       const k = `${n.mode}|${n.destination?.id}|${n.via.length}|${n.selected}`;
-      if (k === key) return; key = k;
+      if (k === key) return; key = k; crumb(`nav ${n.mode} ${n.destination?.name ?? ''} route ${n.selected}`);
       if (n.mode === 'idle' || !n.destination) saveResume(null);
       else saveResume({ dest: n.destination, via: n.via, selected: n.selected, navigating: n.mode === 'navigating', simulating: n.simulating, ts: Date.now() });
     });
@@ -70,7 +75,9 @@ export default function App() {
   return (
     <>
       {splash}
-      <ShiftLight />
+      <OdometerSync />
+      {liteNote && <div className="pop fixed inset-x-4 z-[80] mx-auto max-w-md rounded-2xl bg-black/90 px-4 py-3 text-center text-sm text-white" style={{ top: 'calc(env(safe-area-inset-top) + 70px)' }} onClick={() => setLiteNote(false)}>
+        The phone closed the 3D map to save memory, so RideLink switched to the light map to keep running. Your route is back. (Settings → Map style to change.)</div>}
       <div key={loc.pathname} className={`page-anim ${dir.current}`}>
       <Routes location={loc}>
         <Route path="/" element={<NavigatePage />} />

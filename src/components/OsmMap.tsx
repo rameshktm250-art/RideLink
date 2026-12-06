@@ -77,7 +77,7 @@ export default function OsmMap(p: OsmMapProps) {
         center: ll(p.position ?? DEFAULT_CENTRE), zoom: 14, attributionControl: { compact: true, customAttribution: '© OpenStreetMap contributors · OpenFreeMap' },
         pitchWithRotate: true, dragRotate: true, fadeDuration: 150,
         // memory: a 3x iPhone canvas is ~2.3x the pixels of 2x and was enough for iOS to close the web view
-        pixelRatio: Math.min(window.devicePixelRatio || 1, 2), maxTileCacheSize: 60, canvasContextAttributes: { antialias: false, powerPreference: 'low-power' } as any,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 2), maxTileCacheSize: 40, maxPitch: 45, renderWorldCopies: false, refreshExpiredTiles: false, canvasContextAttributes: { antialias: false, powerPreference: 'low-power' } as any,
       });
     } catch (e: any) { setErr(e?.message ?? 'WebGL is not available'); cb.current.onFail?.(`WebGL: ${e?.message ?? e}`); return; }
     map.current = m;
@@ -178,7 +178,7 @@ export default function OsmMap(p: OsmMapProps) {
       wrap.className = 'pulse-ring';
       wrap.style.cssText = `width:24px;height:24px;border-radius:50%;background:${accent()};border:3px solid #fff;display:grid;place-items:center`;
       const a = document.createElement('div');
-      a.style.cssText = 'width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #fff;transition:transform .3s';
+      a.style.cssText = 'width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:12px solid #fff;margin-top:-3px;transform-origin:50% 75%;transition:transform .25s linear';
       // Google-style heading beam: which way the bike/phone is pointing, live
       const beam = document.createElement('div'); beam.className = 'me-beam'; wrap.appendChild(beam); beamEl.current = beam;
       wrap.appendChild(a); arrow.current = a;
@@ -191,7 +191,7 @@ export default function OsmMap(p: OsmMapProps) {
     const acc = m.getSource('acc') as GeoJSONSource | undefined;
     acc?.setData(p.accuracy && p.accuracy > 8 && !p.following ? { type: 'FeatureCollection', features: [circle(p.position, p.accuracy)] } : EMPTY);
     if (p.following && !freeCam.current) {
-      m.easeTo({ center: ll(p.position), zoom: 17, bearing: p.heading ?? m.getBearing(), pitch: 50, duration: 900, padding: { top: 0, bottom: 260, left: 0, right: 0 } });
+      m.easeTo({ center: ll(p.position), zoom: 17, bearing: p.heading ?? m.getBearing(), pitch: 40, duration: 900, padding: { top: 0, bottom: 260, left: 0, right: 0 } });
     }
   }, [p.position, p.heading, p.following, p.accuracy, ready, rev]); // eslint-disable-line
 
@@ -200,13 +200,13 @@ export default function OsmMap(p: OsmMapProps) {
     if (freeCam.current) { freeCam.current = false; cb.current.onFreeCamera?.(false); }
     if (m && !p.following) m.easeTo({ pitch: 0, bearing: 0, duration: 500, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     // navigation starts: always fly down to the bike and follow it
-    if (m && p.following && p.position) m.easeTo({ center: ll(p.position), zoom: 17, bearing: p.heading ?? 0, pitch: 50, duration: 1100, padding: { top: 0, bottom: 260, left: 0, right: 0 } });
+    if (m && p.following && p.position) m.easeTo({ center: ll(p.position), zoom: 17, bearing: p.heading ?? 0, pitch: 40, duration: 1100, padding: { top: 0, bottom: 260, left: 0, right: 0 } });
   }, [p.following]); // eslint-disable-line
 
   useEffect(() => {
     const m = map.current; if (!p.recenterSignal || !m || !p.position) return;
     if (freeCam.current) { freeCam.current = false; cb.current.onFreeCamera?.(false); }
-    if (p.following) m.easeTo({ center: ll(p.position), zoom: 17, bearing: p.heading ?? m.getBearing(), pitch: 50, duration: 700, padding: { top: 0, bottom: 260, left: 0, right: 0 } });
+    if (p.following) m.easeTo({ center: ll(p.position), zoom: 17, bearing: p.heading ?? m.getBearing(), pitch: 40, duration: 700, padding: { top: 0, bottom: 260, left: 0, right: 0 } });
     else m.easeTo({ center: ll(p.position), zoom: 16, duration: 600 });
   }, [p.recenterSignal]); // eslint-disable-line
 

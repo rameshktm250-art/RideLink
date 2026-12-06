@@ -47,6 +47,7 @@ export default function Maintenance() {
         <div className="card flex items-center justify-between p-3 text-sm">
           <span>Odometer is entered manually: no verified interface exposes it to this app.</span>
           <input className="input !min-h-10 !w-28" type="number" inputMode="numeric" value={bike.odometerKm} onChange={(e) => bikes.upsert({ ...bike, odometerKm: +e.target.value })} aria-label="Odometer" />
+          <span className="text-[10px] text-muted">counts up by itself while you ride</span>
         </div>
 
         <section className="space-y-2">

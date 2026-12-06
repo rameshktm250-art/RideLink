@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useNav } from '../state/nav';
 import { useSettings } from '../state/settings';
@@ -78,6 +78,13 @@ export default function Navigate() {
   const preview = nav.mode === 'preview';
   const s = nav.snapshot;
   const compass = useCompass();
+  // first GPS fix after opening the app: centre the map on you once
+  const centredOnce = useRef(false);
+  useEffect(() => {
+    if (centredOnce.current || !nav.position || nav.mode !== 'idle') return;
+    centredOnce.current = true; setRecenter((n) => n + 1);
+  }, [nav.position, nav.mode]);
+  useEffect(() => { void nav.locateNow(); }, []); // eslint-disable-line
   const isDark = useIsDark();
   // ME arrow: route/GPS direction while riding, live phone compass otherwise (turns as you turn)
   const heading = navigating ? (s.headingDeg ?? compass) : compass;
@@ -136,6 +143,8 @@ export default function Navigate() {
     setMe(true); setDropped(null); setRecenter((n) => n + 1);
     await nav.locateNow();
     const p = useNav.getState().position;
+    if (p) setRecenter((n) => n + 1); // fly to the fix we just got (the first tap may have had none yet)
+    else setToast('Finding you… make sure Location is on for RideLink');
     if (p) { setMeAddr('Finding address…'); reverseGeocode(p).then((pl) => setMeAddr(pl.address && pl.address !== `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}` ? `${pl.name}, ${pl.address}` : pl.name)).catch(() => setMeAddr('')); }
   };
   const saveAs = (kind: 'home' | 'work', p: Place) => {
@@ -286,7 +295,7 @@ export default function Navigate() {
       {/* compact speed card: orange above your speed alert; tap to cascade open RPM / gear / stats */}
       {showSpeed && (
         <Draggable storageKey="rl.speedPos" resetEvent="rl:speed-reset"
-          defaultStyle={{ right: 12, bottom: (snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10 }}>
+          defaultStyle={{ right: 12, bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10}px + ${navigating ? '0px' : 'var(--dock-space)'})` }}>
           <SpeedCard speedKmh={navigating ? s.speedKmh : nav.liveSpeedKmh} maxKmh={navigating ? nav.maxSpeed : undefined} plate={bike?.plate} />
         </Draggable>
       )}

@@ -1,3 +1,5 @@
+import { ShiftLeds } from '../components/ShiftLight';
+import { crashLog } from '../lib/native/crashGuard';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSettings, type WidgetId } from '../state/settings';
@@ -79,6 +81,14 @@ export default function Settings() {
         </section>
 
         <OfflineMaps />
+        {crashLog().length > 0 && (
+          <details className="card p-4 text-xs">
+            <summary className="label cursor-pointer">Restart report ({crashLog().length}) · screenshot this for support</summary>
+            {crashLog().map((c, i) => (
+              <div key={i} className="mt-2 rounded-xl bg-panel2 p-2"><div className="font-bold">{new Date(c.t).toLocaleString()} · map: {c.renderer}</div>
+                <div className="mt-1 space-y-0.5 font-mono text-[10px] text-muted">{c.trail.map((l, k) => <div key={k}>{l}</div>)}</div></div>))}
+          </details>
+        )}
 
 
         <a href="#/garage" className="card block p-4"><div className="label">Rider profiles</div><div className="text-sm text-muted">Create riders, pick who is riding and set emergency details → Garage</div></a>
@@ -89,16 +99,16 @@ export default function Settings() {
           <Row label="Speed alert" hint={s.speedAlertKmh ? `Speed turns orange and you hear a warning above ${s.speedAlertKmh} km/h` : 'Off'}>
             <div className="flex items-center gap-2"><input type="range" min={0} max={140} step={5} value={s.speedAlertKmh} onChange={(e) => s.set('speedAlertKmh', +e.target.value)} className="w-28 accent-orange-500" aria-label="Speed alert threshold" /><span className="display w-10 text-right text-lg">{s.speedAlertKmh || 'Off'}</span></div>
           </Row>
-          <Row label="Shift light" hint={s.shiftLight ? `Screen edges flash at ${s.shiftRpm.toLocaleString()} rpm (needs the bike connected)` : 'Off'}>
-            <Toggle label="Shift light" on={s.shiftLight} set={(v) => s.set('shiftLight', v)} />
-          </Row>
-          {s.shiftLight && (
+          <Row label="Shift light" hint={s.shiftLight ? `Small LEDs in the speed card strobe at ${s.shiftRpm.toLocaleString()} rpm` : 'Off'}>
             <div className="flex items-center gap-2">
-              <input type="range" min={3000} max={11500} step={250} value={s.shiftRpm} onChange={(e) => s.set('shiftRpm', +e.target.value)} className="flex-1 accent-orange-500" aria-label="Shift light RPM" />
-              <span className="display w-20 text-right text-lg">{s.shiftRpm.toLocaleString()}</span>
-              <button className="qa press !py-1.5" onClick={() => window.dispatchEvent(new Event('rl:shift-preview'))}>Preview</button>
+              <ShiftLeds />
+              <select className="input !w-28" value={s.shiftLight ? s.shiftRpm : 0} aria-label="Shift light RPM"
+                onChange={(e) => { const v = +e.target.value; s.set('shiftLight', v > 0); if (v) { s.set('shiftRpm', v); setTimeout(() => window.dispatchEvent(new Event('rl:shift-preview')), 50); } }}>
+                <option value={0}>Off</option>
+                {Array.from({ length: 18 }, (_, k) => 3000 + k * 500).map((r) => <option key={r} value={r}>{r.toLocaleString()}</option>)}
+              </select>
             </div>
-          )}
+          </Row>
           <Row label="Redline" hint="Blades turn red from here">
             <select className="input !w-28" value={s.redlineRpm} onChange={(e) => s.set('redlineRpm', +e.target.value)}>{[8000, 8500, 9000, 9500, 10000, 10500, 11000, 12000].map((r) => <option key={r} value={r}>{r.toLocaleString()}</option>)}</select>
           </Row>
@@ -123,13 +133,9 @@ export default function Settings() {
         </section>
 
         <section className="card divide-y divide-line px-4">
-          <div className="space-y-1.5">
-            <div className="text-sm font-semibold">Theme</div>
-            <div className="seg">{(['auto', 'light', 'dark'] as const).map((t) => (
-              <button key={t} className={`press ${s.theme === t ? 'on' : ''}`} onClick={() => s.set('theme', t)} aria-pressed={s.theme === t}>{t === 'auto' ? 'Auto (sun)' : t === 'light' ? 'Light' : 'Dark'}</button>))}
-            </div>
-            <div className="text-xs text-muted">Auto switches to dark at sunset and back to light at sunrise where you are.</div>
-          </div>
+          <Row label="Theme" hint={s.theme === 'auto' ? 'Dark after sunset, light after sunrise' : undefined}>
+            <select className="input !w-32" value={s.theme} onChange={(e) => s.set('theme', e.target.value as any)}><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
+          </Row>
           <Row label="Units"><select className="input !w-32" value={s.units} onChange={(e) => s.set('units', e.target.value as any)}><option value="metric">Metric</option><option value="imperial">Imperial</option></select></Row>
           <Row label="Voice guidance"><Toggle label="Voice guidance" on={s.voice} set={(v) => s.set('voice', v)} /></Row>
           <Row label="Search region" hint="2-letter country code bias (Sri Lanka = lk)"><input className="input !w-20 text-center uppercase" maxLength={2} value={s.region} onChange={(e) => s.set('region', e.target.value.toLowerCase())} /></Row>
