@@ -6,6 +6,7 @@ import { Page, PageHeader } from '../components/Header';
 import { hasMapsKey, mapsKeySource, MAPS_KEY, MAP_ID, setRuntimeMapsKey } from '../lib/maps/loader';
 import { firebaseConfigured } from '../lib/auth/firebase';
 import { engine, ENGINE_LABEL } from '../lib/maps/engine';
+import { getRenderer, setRenderer, diag } from '../lib/maps/tileProtocol';
 
 const Row = ({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) => (
   <div className="flex items-center justify-between gap-3 py-3"><div><div className="font-semibold">{label}</div>{hint && <div className="text-xs text-muted">{hint}</div>}</div>{children}</div>
@@ -47,6 +48,19 @@ export default function Settings() {
               </button>
             ))}
           </div>
+          {s.engine === 'osm' && (
+            <div className="space-y-2 pt-1">
+              <div className="label">Map drawing</div>
+              <div className="grid grid-cols-2 gap-2">
+                {([['vector', '3D map', 'Sharp, rotates with you'], ['simple', 'Simple map', 'Most compatible']] as const).map(([id, name, hint]) => (
+                  <button key={id} className={`press rounded-2xl border p-3 text-left ${getRenderer() === id ? 'border-accent bg-accent/10' : 'border-line'}`} onClick={() => { setRenderer(id); location.reload(); }}>
+                    <div className="text-sm font-bold">{name}</div><div className="text-[11px] text-muted">{hint}</div>
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-muted">If the 3D map stays black, the app switches to the simple map by itself. Last map check: {diag.tilesOk} tiles loaded{diag.lastError ? `, last error: ${diag.lastError}` : ''}.</p>
+            </div>
+          )}
           {s.engine === 'google' && (
             <div className="space-y-2 pt-1">
               <div className={`text-sm ${hasMapsKey ? 'text-green-400' : 'text-amber-400'}`}>

@@ -7,6 +7,7 @@ import type { LatLng } from '../lib/geo';
 import { destination as dest } from '../lib/geo';
 import type { Place, Route } from '../lib/nav/types';
 import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
+import { installOfmProtocol, loadOfmStyle, diag } from '../lib/maps/tileProtocol';
 
 export interface OsmMapProps {
   routes: Route[]; selected: number; onSelectRoute?: (i: number) => void;
@@ -14,6 +15,8 @@ export interface OsmMapProps {
   destination: Place | null; via: Place[]; pins?: Place[];
   following: boolean; onMapClick?: (p: LatLng) => void; onPinClick?: (p: Place) => void;
   recenterSignal?: number; dark: boolean; bottomInset?: number;
+  /** called when this phone can't draw the vector map, so the caller can switch renderer */
+  onFail?: (reason: string) => void;
 }
 
 /** OpenFreeMap vector styles: free, no key, no limits. Map data © OpenStreetMap contributors. */
@@ -45,19 +48,33 @@ export default function OsmMap(p: OsmMapProps) {
   const arrow = useRef<HTMLDivElement | null>(null);
   const cb = useRef(p); cb.current = p;
   const styleDark = useRef(p.dark);
+  const applyStyleRef = useRef<((dark: boolean) => Promise<void>) | null>(null);
 
   // map + sources/layers (re-added after a style switch)
   useEffect(() => {
     if (!el.current) return;
     let m: MLMap;
+    let dead = false;
+    installOfmProtocol();
     try {
       m = new maplibregl.Map({
-        container: el.current, style: p.dark ? STYLE.dark : STYLE.light,
-        center: ll(p.position ?? DEFAULT_CENTRE), zoom: 14, attributionControl: { compact: true },
+        container: el.current, style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': p.dark ? '#1b1d22' : '#ece8df' } }] },
+        center: ll(p.position ?? DEFAULT_CENTRE), zoom: 14, attributionControl: { compact: true, customAttribution: '© OpenStreetMap contributors · OpenFreeMap' },
         pitchWithRotate: true, dragRotate: true, fadeDuration: 150,
       });
-    } catch (e: any) { setErr(e?.message ?? 'WebGL is not available'); return; }
+    } catch (e: any) { setErr(e?.message ?? 'WebGL is not available'); cb.current.onFail?.(`WebGL: ${e?.message ?? e}`); return; }
     map.current = m;
+    m.on('webglcontextlost', () => cb.current.onFail?.('WebGL context lost'));
+    const applyStyle = (dark: boolean) => loadOfmStyle(dark ? STYLE.dark : STYLE.light)
+      .catch(() => (dark ? loadOfmStyle(STYLE.light) : Promise.reject(new Error('style'))))
+      .then((st) => { if (!dead) m.setStyle(st); })
+      .catch((e) => { if (!dead) { setTilesDown(true); diag.lastError = String(e?.message ?? e); } });
+    applyStyleRef.current = applyStyle;
+    void applyStyle(p.dark);
+    // if no tile has arrived after 12 s with a working connection, this renderer is not usable here
+    const watchdog = setTimeout(() => {
+      if (!dead && diag.tilesOk === 0 && navigator.onLine !== false) cb.current.onFail?.(diag.lastError || (diag.styleOk ? 'No map tiles were drawn' : 'Map style did not load'));
+    }, 12000);
     const addLayers = () => {
       if (!m.getSource('routes')) {
         m.addSource('acc', { type: 'geojson', data: EMPTY });
@@ -76,18 +93,13 @@ export default function OsmMap(p: OsmMapProps) {
       setReady(true);
       setRev((n) => n + 1);
     };
-    m.on('load', () => { setTilesDown(false); addLayers(); });
-    m.on('style.load', addLayers);
+    m.on('style.load', () => { if (diag.styleOk) setTilesDown(false); addLayers(); });
     m.on('click', (e) => {
       if (m.queryRenderedFeatures(e.point, { layers: ['route-line'] }).length) return;
       cb.current.onMapClick?.({ lat: e.lngLat.lat, lng: e.lngLat.lng });
     });
-    m.on('error', (e: any) => {
-      if (!m.loaded()) setTilesDown(true);
-      // dark style unavailable → fall back to the light one
-      if (styleDark.current && String(e?.error?.message ?? '').includes('styles/dark')) { styleDark.current = false; m.setStyle(STYLE.light); }
-    });
-    return () => { m.remove(); map.current = null; };
+    m.on('error', (e: any) => { diag.lastError = String(e?.error?.message ?? diag.lastError); });
+    return () => { dead = true; clearTimeout(watchdog); m.remove(); map.current = null; };
   }, []); // eslint-disable-line
 
   const [rev, setRev] = useState(0);
@@ -95,7 +107,7 @@ export default function OsmMap(p: OsmMapProps) {
   useEffect(() => {
     const m = map.current; if (!m || !ready || styleDark.current === p.dark) return;
     styleDark.current = p.dark;
-    m.setStyle(p.dark ? STYLE.dark : STYLE.light);
+    void applyStyleRef.current?.(p.dark);
   }, [p.dark, ready]);
 
   // routes
@@ -169,7 +181,7 @@ export default function OsmMap(p: OsmMapProps) {
 
   if (err) return <div className="grid h-full place-items-center bg-bg p-6 text-center text-sm text-muted">Map could not start: {err}</div>;
   return (
-    <div className="relative h-full w-full">
+    <div className="relative isolate h-full w-full">
       <div ref={el} className="h-full w-full" />
       {tilesDown && !ready && <div className="pointer-events-none absolute inset-x-0 top-1/3 mx-auto w-fit rounded-2xl bg-black/80 px-4 py-2 text-center text-xs text-white/80">Map tiles need internet.<br />Routing, voice and the dashboard still work once a route is loaded.</div>}
     </div>

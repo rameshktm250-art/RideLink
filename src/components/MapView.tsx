@@ -8,6 +8,8 @@ import { useSettings } from '../state/settings';
 import { engine } from '../lib/maps/engine';
 
 const OsmMap = lazy(() => import('./OsmMap'));
+const SimpleMap = lazy(() => import('./SimpleMap'));
+import { getRenderer, setRenderer, type Renderer } from '../lib/maps/tileProtocol';
 
 interface Props {
   routes: Route[];
@@ -39,7 +41,24 @@ export function MapView(p: Props) {
   const theme = useSettings((s) => s.theme);
   useSettings((s) => s.engine); // re-render on engine change
   const e = engine();
-  if (e === 'osm') return <Suspense fallback={<div className="h-full w-full shimmer" />}><OsmMap {...p} dark={theme === 'dark'} /></Suspense>;
+  const [renderer, setR] = useState<Renderer>(getRenderer);
+  const [failNote, setFailNote] = useState('');
+  useEffect(() => { if (!failNote) return; const t = setTimeout(() => setFailNote(''), 9000); return () => clearTimeout(t); }, [failNote]);
+  if (e === 'osm') {
+    const fallback = (reason: string) => { setRenderer('simple'); setR('simple'); setFailNote(reason); };
+    return (
+      <div className="relative isolate h-full w-full">
+        <Suspense fallback={<div className="h-full w-full shimmer" />}>
+          {renderer === 'vector' ? <OsmMap {...p} dark={theme === 'dark'} onFail={fallback} /> : <SimpleMap {...p} dark={theme === 'dark'} />}
+        </Suspense>
+        {failNote && (
+          <div className="pop pointer-events-none absolute left-3 right-[76px] z-[600] rounded-2xl bg-black/85 px-4 py-2 text-center text-xs text-white/85" style={{ top: 'calc(env(safe-area-inset-top) + 130px)' }}>
+            Switched to the simple map (the 3D map couldn't draw here: {failNote}). Change it in Settings.
+          </div>
+        )}
+      </div>
+    );
+  }
   if (e === 'demo' || !hasMapsKey) return <DemoMap routes={p.routes} selected={p.selected} position={p.position} dest={p.destination?.location ?? null} onPick={p.onSelectRoute} follow={p.following} />;
   return <GoogleMapView {...p} dark={theme === 'dark'} />;
 }

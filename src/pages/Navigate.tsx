@@ -306,7 +306,7 @@ export default function Navigate() {
                 <b>Offline demo.</b> Switch the map engine to OpenStreetMap in Settings for real maps and routes (free, no key).
               </Link>
             )}
-            {eng === 'osm' && <p className="px-1 text-center text-[11px] text-muted">Free maps & motorcycle routing from OpenStreetMap. No live traffic.</p>}
+            {eng === 'osm' && <p className="px-1 text-center text-[11px] text-muted">Map data © OpenStreetMap contributors · OpenFreeMap · Valhalla. No live traffic.</p>}
           </div>
         )}
 

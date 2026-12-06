@@ -78,3 +78,8 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-u
 .cluster.shift::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid #ef4444; animation: shiftflash .25s steps(2) infinite; pointer-events: none; }
 @keyframes shiftflash { 50% { opacity: 0; } }
 .speedo.over { border-color: #ff8a00; background: #3a2208; color: #ff8a00; }
+/* simple (Leaflet) map: night look by inverting the light OSM tiles */
+.map-dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9) saturate(.6); }
+.leaflet-container { font: inherit; }
+.leaflet-control-attribution { font-size: 10px; background: rgba(0,0,0,.45) !important; color: #ddd !important; }
+.leaflet-control-attribution a { color: #fff !important; }
