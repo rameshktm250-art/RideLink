@@ -12,7 +12,8 @@ import { isDemo } from '../lib/maps/engine';
 import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
 import { speak } from '../lib/nav/voice';
 import { isNative } from '../lib/native/platform';
-import { nativeWatcherActive, startBackgroundFixes, stopBackgroundFixes } from '../lib/native/location';
+import { startBackgroundFixes, stopBackgroundFixes } from '../lib/native/location';
+import { useConnectivity, reportNet, startConnectivity, setRideTileCache } from '../lib/native/connectivity';
 import { simulatedTft, companion, ktmGen3 } from '../lib/ble/dashLink';
 import { useSettings } from './settings';
 import { useTelemetry, simulatedEngine } from '../lib/ble/telemetry';
@@ -28,6 +29,8 @@ interface NavStore {
   /** GPS speed in km/h, updated on every fix (also when not navigating) */
   liveSpeedKmh: number;
   gpsError: string | null;
+  /** when the last real location fix arrived (ms) */
+  lastFixAt: number;
   destination: Place | null;
   via: Place[];
   routes: Route[];
@@ -115,6 +118,8 @@ export const useNav = create<NavStore>((set, get) => {
   }
 
   engine.subscribe(async (snap, ev) => {
+    // back on the loaded route by following the arrow (e.g. while offline): nothing left to reroute
+    if (pendingReroute && snap.status === 'navigating' && (snap.offRouteM ?? 0) < 40) { pendingReroute = false; offlineWarned = false; set({ error: null }); }
     set({ snapshot: snap, maxSpeed: Math.max(get().maxSpeed, snap.speedKmh) });
     pushDash();
     const st = useSettings.getState();
@@ -126,25 +131,52 @@ export const useNav = create<NavStore>((set, get) => {
       lastSpeedAlert = Date.now();
       speak('Speed alert. Please slow down.');
     }
-    if (ev?.type === 'reroute' && !rerouting) {
-      rerouting = true;
-      speak('Rerouting');
-      try {
-        const d = get().destination!;
-        let r: Route;
-        if (!isDemo()) {
-          const rs = await computeRoutes({ ...routeOpts(), origin: ev.from, destination: d.location, via: get().via.map((v) => v.location), alternatives: false });
-          r = rs[0];
-        } else r = syntheticRoutes(ev.from, d.location)[0];
-        set({ routes: [r], selected: 0, error: null });
-        engine.replaceRoute(r);
-        sim?.setRoute(r, null);
-        sim?.returnToRoute();
-      } catch (e: any) {
-        set({ error: `Reroute failed: ${e.message}` });
-        speak('Unable to reroute. Check your connection.');
-      } finally { rerouting = false; }
+    if (ev?.type === 'reroute' && !rerouting) void reroute(ev.from);
+  });
+
+  /**
+   * New route from where the rider is. Without internet we don't keep failing every 20 s: guidance keeps pointing
+   * back to the loaded route (it is already on the phone), the map draws from saved tiles, and the reroute
+   * runs by itself the moment a connection comes back.
+   */
+  let offlineWarned = false;
+  let pendingReroute = false;
+  async function reroute(from: { lat: number; lng: number }) {
+    if (rerouting) return;
+    const d = get().destination; if (!d) return;
+    if (!isDemo() && !useConnectivity.getState().online) {
+      pendingReroute = true;
+      set({ error: 'Offline: follow the arrow back to your route. A new route is made as soon as you have signal.' });
+      if (!offlineWarned) { offlineWarned = true; speak('No signal. Head back to the route.'); }
+      return;
     }
+    rerouting = true;
+    speak('Rerouting');
+    try {
+      let r: Route;
+      if (!isDemo()) {
+        const t0 = Date.now();
+        const rs = await computeRoutes({ ...routeOpts(), origin: from, destination: d.location, via: get().via.map((v) => v.location), alternatives: false });
+        reportNet(true, Date.now() - t0);
+        r = rs[0];
+      } else r = syntheticRoutes(from, d.location)[0];
+      set({ routes: [r], selected: 0, error: null });
+      engine.replaceRoute(r);
+      sim?.setRoute(r, null);
+      sim?.returnToRoute();
+      pendingReroute = false; offlineWarned = false;
+    } catch (e: any) {
+      reportNet(false, 0);
+      pendingReroute = true;
+      set({ error: `Couldn't reroute (${e.message}). Keep following the arrow; retrying when the connection is better.` });
+      if (!offlineWarned) { offlineWarned = true; speak('Unable to reroute. Head back to the route.'); }
+    } finally { rerouting = false; }
+  }
+  // connection back during a ride: finish the reroute that was waiting
+  startConnectivity((online) => {
+    if (!online || get().mode !== 'navigating') return;
+    const snap = get().snapshot;
+    if ((pendingReroute || snap.status === 'rerouting') && get().position) void reroute(get().position!);
   });
 
   async function acquireWake() {
@@ -221,7 +253,7 @@ export const useNav = create<NavStore>((set, get) => {
     // two sources can deliver (phone GPS watch + native background watcher): keep only newer fixes
     if (!get().simulating) { if (fix.t && fix.t <= newestFixT) return; newestFixT = fix.t || Date.now(); }
     const kmh = fix.speed != null && fix.speed >= 0 ? fix.speed * 3.6 : get().liveSpeedKmh * 0.6;
-    set({ position: fix.pos, accuracy: fix.accuracy ?? null, fixQuality: quality(fix.accuracy), liveSpeedKmh: kmh < 1.5 ? 0 : kmh });
+    set({ position: fix.pos, accuracy: fix.accuracy ?? null, fixQuality: quality(fix.accuracy), liveSpeedKmh: kmh < 1.5 ? 0 : kmh, lastFixAt: Date.now() });
     autoTick(fix, kmh);
     if (get().mode === 'navigating' || get().recording) {
       recordFix(fix, kmh);
@@ -232,7 +264,7 @@ export const useNav = create<NavStore>((set, get) => {
   };
 
   return {
-    position: null, accuracy: null, fixQuality: 'none', liveSpeedKmh: 0, gpsError: null, destination: null, via: [], routes: [], selected: 0,
+    position: null, accuracy: null, fixQuality: 'none', liveSpeedKmh: 0, gpsError: null, lastFixAt: 0, destination: null, via: [], routes: [], selected: 0,
     loading: false, error: null, mode: 'idle', simulating: false, simSpeed: 40,
     snapshot: EMPTY_SNAPSHOT, startedAt: 0, maxSpeed: 0, pendingTrip: null, recording: false, autoRec: false,
     ackTrip: () => set({ pendingTrip: null }),
@@ -288,6 +320,7 @@ export const useNav = create<NavStore>((set, get) => {
       const d = get().destination;
       engine.start(route, Date.now(), true, d ? { location: d.location, name: d.name } : null);
       acquireWake();
+      setRideTileCache(true);
       // Native shell: switch to OS-level location updates so guidance continues with the screen locked.
       if (isNative && !simulate) void startBackgroundFixes(onFix, (m) => set({ gpsError: m }), { distanceFilter: 0 });
       get().watchLocation();
@@ -299,6 +332,7 @@ export const useNav = create<NavStore>((set, get) => {
     },
 
     stop(save = true) {
+      setRideTileCache(false);
       sim?.stop(); sim = null;
       if (useTelemetry.getState().source === 'sim') useTelemetry.getState().reset();
       stopBackgroundFixes().then(() => get().syncAutoRecord());
@@ -403,7 +437,7 @@ export const useNav = create<NavStore>((set, get) => {
             if (!get().simulating) {
               const acc = p.coords.accuracy;
               // never replace a precise fix with a worse quick one
-              if (!(get().fixQuality === 'precise' && quality(acc) === 'coarse')) set({ position: { lat: p.coords.latitude, lng: p.coords.longitude }, accuracy: acc, fixQuality: quality(acc), gpsError: null });
+              if (!(get().fixQuality === 'precise' && quality(acc) === 'coarse')) set({ position: { lat: p.coords.latitude, lng: p.coords.longitude }, accuracy: acc, fixQuality: quality(acc), gpsError: null, lastFixAt: Date.now() });
             }
             resolve();
           },

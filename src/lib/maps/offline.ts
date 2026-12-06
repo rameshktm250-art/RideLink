@@ -104,6 +104,7 @@ export const listPacks = () => req<Pack[]>(PACKS, 'readonly', (s) => s.getAll() 
 export const hasOfflinePacks = async () => (await listPacks()).some((p) => p.complete);
 
 export async function deletePack(id: string) {
+  setTimeout(() => window.dispatchEvent(new Event('rl:packs-changed')), 500);
   const packs = await listPacks();
   const me = packs.find((p) => p.id === id); if (!me) return;
   const keep = new Set(packs.filter((p) => p.id !== id).flatMap((p) => p.keys));
@@ -160,6 +161,7 @@ export async function downloadPack(opts: { name: string; center: LatLng; radiusK
   const all = [...extras, ...tileUrls];
   const pack: Pack = { id: existing?.id ?? `pack-${Date.now().toString(36)}`, kind: opts.country ? 'country' : 'area', name: opts.name, center: opts.center, radiusKm: opts.radiusKm, maxZoom, tiles: tileUrls.length, bytes: 0, createdAt: Date.now(), keys: all.map(cacheKey), complete: false };
   await req(PACKS, 'readwrite', (s) => s.put(pack));
+  window.dispatchEvent(new Event('rl:packs-changed'));
   const prog: Progress = { done: 0, total: all.length, bytes: 0, failed: 0 };
   let i = 0;
   const worker = async () => {
@@ -178,6 +180,7 @@ export async function downloadPack(opts: { name: string; center: LatLng; radiusK
   pack.bytes = prog.bytes;
   pack.complete = !signal.aborted && prog.failed < Math.max(3, all.length * 0.02);
   await req(PACKS, 'readwrite', (s) => s.put(pack));
+  window.dispatchEvent(new Event('rl:packs-changed'));
   onProgress({ ...prog });
   if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
   return pack;

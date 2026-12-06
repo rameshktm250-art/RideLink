@@ -216,3 +216,12 @@ button[role="tab"]:active { transform: scale(.95); }
 .shift-leds.strobe > span { animation: strobe .1s steps(1) infinite alternate; }
 @keyframes strobe { 0% { background: #fff; box-shadow: 0 0 8px #fff; } 100% { background: var(--accent); box-shadow: 0 0 8px var(--accent); } }
 @media (prefers-reduced-motion: reduce) { .shift-leds.strobe > span { animation: none; background: #ff2a2a; } }
+
+/* ───── GPS / data / Wi-Fi / offline-map status strip ───── */
+.status-strip { position: relative; display: inline-flex; align-items: center; gap: 2px; padding: 4px 6px; border-radius: 999px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.status-item { display: grid; place-items: center; width: 24px; height: 22px; transition: color .3s; }
+.status-item.weak svg, .status-item.searching svg { animation: statusBlink 1.6s ease-in-out infinite; }
+@keyframes statusBlink { 50% { opacity: .35; } }
+.status-pop { position: fixed; z-index: 90; display: grid; gap: 4px; width: 250px; padding: 10px 12px; border-radius: 14px; text-align: left; font-size: 11px; line-height: 1.35; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.4); color: var(--fg); }
+.status-pop b { display: inline-block; min-width: 78px; }
+@media (prefers-reduced-motion: reduce) { .status-item svg { animation: none !important; } }

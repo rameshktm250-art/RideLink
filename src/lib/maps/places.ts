@@ -30,9 +30,14 @@ export async function autocomplete(input: string, bias?: LatLng, region = 'lk'):
   if (pasted) return [{ placeId: pasted.id, main: pasted.name, secondary: pasted.address, place: pasted }];
   if (isGoogleMapsLink(input)) {
     if (!Capacitor.isNativePlatform()) throw new Error('Google Maps share links open only in the iPhone app. Paste the coordinates instead.');
-    const p = await resolveGoogleLink(input, nativeGet).catch(() => null);
+    // free geocoder as a last resort when Google's link carries only the name + address
+    const geocode = async (q: string) => { const r = await photonSearch(q, bias, region).catch(() => [] as Suggestion[]); return r[0]?.place ?? (await nominatimSearch(q, bias, region).catch(() => [] as Suggestion[]))[0]?.place ?? null; };
+    let p: Place | null = null, why = '';
+    try { p = await resolveGoogleLink(input, nativeGet, geocode); } catch (e: any) { why = e?.message === 'offline' ? 'offline' : 'no-place'; console.warn('[google link]', e?.detail ?? e); }
     if (p) return [{ placeId: p.id, main: p.name, secondary: `From Google Maps · ${p.address}`, place: p }];
-    throw new Error('Could not read the place from that Google Maps link. Check your data connection, or in Google Maps long-press the spot and copy the coordinates.');
+    throw new Error(why === 'offline'
+      ? 'No internet right now, so the short link can\'t be opened. Try again when you have data, or paste the coordinates (long-press the spot in Google Maps).'
+      : 'Google didn\'t return a location for that link. Try sharing the place again from Google Maps, or long-press the spot and copy the coordinates.');
   }
   if (engine() === 'osm') {
     // Photon first; if it finds little, ask Nominatim too (different matching), merged and de-duplicated

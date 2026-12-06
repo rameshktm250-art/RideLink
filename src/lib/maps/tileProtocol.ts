@@ -1,5 +1,6 @@
 import * as maplibregl from 'maplibre-gl';
 import { getCached, putCached, isTileUrl, offlineMaxZoom } from './offline';
+import { reportNet, reportOfflineHit, useConnectivity, rideTileBudget } from '../native/connectivity';
 // MapLibre 6 looks for its worker next to its own file; once bundled that file is gone ("Worker failed to load"),
 // which left the map black on iPhone. Bundle the worker explicitly and tell MapLibre where it is.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
@@ -28,17 +29,21 @@ export function installOfmProtocol() {
     const tile = isTileUrl(url);
     const decode = (buf: ArrayBuffer) => (params.type === 'json' ? { data: JSON.parse(toOfm(new TextDecoder().decode(buf))) } : { data: buf });
     // tiles: saved offline copy first (works with no data); everything else: network first, saved copy as fallback
-    if (tile) { const c = await getCached(url); if (c) { diag.tilesOk++; diag.offlineHits++; return decode(c); } }
+    if (tile) { const c = await getCached(url); if (c) { diag.tilesOk++; diag.offlineHits++; if (!useConnectivity.getState().online) reportOfflineHit(); return decode(c); } }
+    const t0 = performance.now();
     try {
       const res = await fetch(url, { signal: abort.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status} for ${url.replace(OFM, '')}`);
       const buf = await res.arrayBuffer();
-      if (tile) diag.tilesOk++; else void putCached(url, buf.slice(0));
+      reportNet(true, performance.now() - t0);
+      if (tile) { diag.tilesOk++; if (rideTileBudget.left > 0) { rideTileBudget.left--; void putCached(url, buf.slice(0)); } } else void putCached(url, buf.slice(0));
       return decode(buf);
     } catch (e: any) {
+      if (e?.name !== 'AbortError') reportNet(false, performance.now() - t0);
       if (!tile) {
         const c = await getCached(url);
         if (c) {
+          reportOfflineHit();
           const out: any = decode(c);
           // offline TileJSON: stop at the saved country zoom so deeper zooms reuse (over-zoom) saved tiles
           const cap = /\/planet$/.test(url) ? await offlineMaxZoom() : null;

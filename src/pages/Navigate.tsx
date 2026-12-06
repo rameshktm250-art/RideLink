@@ -33,6 +33,7 @@ import { useCompass, askCompass } from '../lib/native/compass';
 import { useIsDark } from '../lib/theme';
 import { AccountButton, AccountSheet, PasteHelp } from '../components/nav/AccountSheet';
 import { RideWeatherCard } from '../components/nav/RideWeather';
+import { StatusStrip } from '../components/nav/StatusStrip';
 
 interface Contact { id: string; name: string; phone: string }
 
@@ -229,7 +230,7 @@ export default function Navigate() {
     <div className="flex items-center gap-3 px-4 pb-2">
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2"><span className="ktm-num text-3xl leading-none text-accent">{formatClock(new Date(s.etaMs || Date.now()))}</span><span className="text-[10px] font-extrabold tracking-[.16em] text-muted">ETA</span></div>
-        <div className="text-sm text-muted">{formatDuration(s.remainingDurationS)} · {formatDistance(s.remainingDistanceM, st.units)}</div>
+        <div className="flex items-center gap-2"><span className="text-sm text-muted">{formatDuration(s.remainingDurationS)} · {formatDistance(s.remainingDistanceM, st.units)}</span><StatusStrip up className="!py-0.5 !shadow-none" /></div>
       </div>
       <button className="fab press !h-11 !w-11" disabled={locked} onClick={() => st.set('voice', !st.voice)} aria-label={st.voice ? 'Mute voice' : 'Unmute voice'}><Icon name={st.voice ? 'volume' : 'mute'} /></button>
       <button className="btn btn-danger press ktm-cut !min-h-11 !rounded-none !px-5" onClick={() => nav.stop(true)}>End</button>
@@ -252,6 +253,7 @@ export default function Navigate() {
             <>
               <TurnBanner maneuver={s.nextManeuver} distanceM={s.distanceToTurnM} instruction={s.nextInstruction} rerouting={s.status === 'rerouting'}
                 then={then?.maneuver} thenGapM={thenGap} units={st.units} onDash={dashLinked} />
+              {nav.error && <div className="pop pointer-events-auto rounded-2xl bg-black/85 px-3 py-2 text-xs text-amber-200" role="status">{nav.error}</div>}
               <RideWeatherCard route={nav.routes[Math.max(0, nav.selected)]} compact />
             </>
           ) : (
@@ -264,7 +266,10 @@ export default function Navigate() {
                 </button>
                 <AccountButton onOpen={() => setAccount(true)} />
               </div>
-              {!preview && <button className="qa press pointer-events-auto !py-1.5 text-[11px]" onClick={() => setPasteHelp(true)} aria-label="Paste a Google Maps link"><Icon name="pin" size={14} />Paste Google Maps link</button>}
+              <div className="flex items-center gap-2">
+                {!preview && <button className="qa press pointer-events-auto !py-1.5 text-[11px]" onClick={() => setPasteHelp(true)} aria-label="Paste a Google Maps link"><Icon name="pin" size={14} />Paste Google Maps link</button>}
+                <StatusStrip />
+              </div>
               <div className="flex items-start gap-2">
                 {!preview && <RiderCard rider={active.rider} riders={active.riders} onSwitch={active.activate} bike={bike} gps={nav.fixQuality} bt={btState} />}
                 {pins.length > 0 && <button className="chip pop pointer-events-auto !py-1 text-xs !bg-black/80 text-white" onClick={() => setPins([])}>{pinLabel}: {pins.length} · clear ✕</button>}

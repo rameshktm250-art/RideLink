@@ -14,10 +14,9 @@ export function coordsFromGoogleHtml(html: string): { lat: number; lng: number }
   const tries: [RegExp, (m: RegExpExecArray) => [number, number]][] = [
     [/!3d(-?\d{1,2}\.\d{3,})!4d(-?\d{1,3}\.\d{3,})/, (m) => [+m[1], +m[2]]],                 // place pin
     [/\[null,null,(-?\d{1,2}\.\d{4,}),(-?\d{1,3}\.\d{4,})\]/, (m) => [+m[1], +m[2]]],       // place data blob
-    [/[?&]center=(-?\d{1,2}\.\d{3,})(?:%2C|,)(-?\d{1,3}\.\d{3,})/, (m) => [+m[1], +m[2]]],  // og:image static map
-    [/markers=(-?\d{1,2}\.\d{3,})(?:%2C|,)(-?\d{1,3}\.\d{3,})/, (m) => [+m[1], +m[2]]],
-    [/@(-?\d{1,2}\.\d{3,}),(-?\d{1,3}\.\d{3,}),\d/, (m) => [+m[1], +m[2]]],                  // canonical URL
-    [/APP_INITIALIZATION_STATE=\[\[\[[\d.]+,(-?\d{1,3}\.\d{3,}),(-?\d{1,2}\.\d{3,})\]/, (m) => [+m[2], +m[1]]], // viewport (lng, lat)
+    [/markers=(-?\d{1,2}\.\d{3,})(?:%2C|,)(-?\d{1,3}\.\d{3,})/, (m) => [+m[1], +m[2]]],       // a marker is the place
+    // NOT used: center=, @lat,lng in the page, APP_INITIALIZATION_STATE — that is the map view around the *viewer*
+    // (a real iPhone share page returned Chicago for a place in Galle when opened from a US server)
   ];
   for (const [re, f] of tries) { const m = re.exec(h); if (m) { const [lat, lng] = f(m); if (ok(lat, lng)) return { lat, lng }; } }
   return null;
@@ -78,48 +77,106 @@ export function cidFromFtid(url: string): string | null {
 
 export const isGoogleMapsLink = (t: string) => /^https?:\/\/((maps\.app\.goo\.gl|goo\.gl\/maps)\/|(www\.|maps\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+\/)/i.test(t.trim());
 
-type Get = (url: string, ua?: string) => Promise<{ url: string; html: string }>;
-const DESKTOP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15';
+export interface HttpResult { status: number; url: string; html: string; location?: string }
+/** fetch one URL; `follow: false` returns the redirect itself (status 30x + Location) instead of following it */
+export type Get = (url: string, opts?: { ua?: string; follow?: boolean }) => Promise<HttpResult>;
+// Tested against real iPhone share links (maps.app.goo.gl/…?g_st=ic):
+//  - desktop Safari UA → 200 "open in app" page, NO redirect, no place data  (this is why links failed before)
+//  - iPhone Safari UA / curl / plain URLSession → 302 → maps.google.com?q=<name, address>&ftid=0x…:0x… → www.google.com/maps?…
+export const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+export const LINK_UAS = [IPHONE_UA, 'curl/8.4.0'];
 
-/** Resolve any Google Maps link to a Place. `get` follows redirects and returns the final URL and page HTML. */
-export async function resolveGoogleLink(link: string, get: Get): Promise<Place | null> {
-  link = link.trim();
-  const direct = parseLocationText(link);
-  if (direct) return direct;
-  const mk = (c: { lat: number; lng: number }, name: string): Place =>
-    ({ id: `gm-${c.lat.toFixed(6)},${c.lng.toFixed(6)}`, name: name || 'Google Maps place', address: `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`, location: c });
-  const inLink = coordsFromPlaceId(link);
-  if (inLink) return mk(inLink, nameFromGoogle(link));
-
-  // open the short link (follows redirects); try a second browser identity if Google answers oddly
-  let first: { url: string; html: string } | null = null;
-  for (const ua of [DESKTOP_UA, 'curl/8.4.0']) {
-    try { first = await get(link, ua); } catch { continue; }
-    if (coordsFromPlaceId(first.url + first.html) || parseLocationText(first.url) || coordsFromGoogleHtml(first.html)) break;
-  }
-  if (!first) throw new Error('offline');
-  const name = nameFromGoogle(first.url, first.html);
-  // 1) exact pin in the final URL, 2) Google place id → cell centre, 3) anything in the page
-  const pin = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(decodeURIComponent(first.url));
-  if (pin && ok(+pin[1], +pin[2])) return mk({ lat: +pin[1], lng: +pin[2] }, name);
-  const byId = coordsFromPlaceId(first.url) ?? coordsFromPlaceId(first.html);
-  if (byId) return mk(byId, name);
-  const fromUrl = parseLocationText(first.url);
-  if (fromUrl) return { ...fromUrl, name: name || fromUrl.name };
-  let coords = coordsFromGoogleHtml(first.html);
-  if (!coords) {
-    const cid = cidFromFtid(first.url);
-    for (const u of [cid ? `https://maps.google.com/?cid=${cid}&hl=en` : ''].filter(Boolean)) {
-      try { const r = await get(u); coords = coordsFromPlaceId(r.url + r.html) ?? parseLocationText(r.url)?.location ?? coordsFromGoogleHtml(r.html); } catch { /* next */ }
-    }
-  }
-  return coords ? mk(coords, name) : null;
+/** Everything we can learn from one URL, without any network. */
+export function placeFromUrl(url: string): Place | null {
+  const direct = parseLocationText(url);
+  let dec = url; try { dec = decodeURIComponent(url); } catch { /* keep raw */ }
+  const pin = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(dec);
+  const name = nameFromGoogle(url);
+  const mk = (c: { lat: number; lng: number }): Place =>
+    ({ id: `gm-${c.lat.toFixed(6)},${c.lng.toFixed(6)}`, name: name || 'Google Maps place', address: addressFromGoogle(url) || `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`, location: c });
+  if (pin && ok(+pin[1], +pin[2])) return mk({ lat: +pin[1], lng: +pin[2] });  // exact pin
+  const byId = coordsFromPlaceId(url);                                         // Google place id → its map cell
+  if (byId) return mk(byId);
+  if (direct) return name ? { ...direct, name } : direct;                      // ?q=lat,lng / @lat,lng in the link itself
+  return null;
 }
 
-/** The app's native HTTP (no CORS): follows redirects, returns final URL + body. */
-export async function nativeGet(url: string, ua = DESKTOP_UA): Promise<{ url: string; html: string }> {
+/** "q=Name, street, town" → "street, town" */
+export function addressFromGoogle(url: string): string {
+  try { const q = new URL(url).searchParams.get('q'); if (q && !/^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(q)) return q.split(',').slice(1).join(',').trim(); } catch { /* */ }
+  return '';
+}
+
+export class LinkError extends Error { constructor(msg: string, public detail: string) { super(msg); } }
+type Geocode = (text: string) => Promise<Place | null>;
+
+/**
+ * Resolve any Google Maps link to a Place.
+ * 1) the link itself; 2) walk the redirects one hop at a time and read each Location header (fast: the
+ * place id is in the first redirect, the 800 KB page is never downloaded); 3) followed page as fallback;
+ * 4) last resort: look up the name + address from the link with the free geocoder.
+ */
+export async function resolveGoogleLink(link: string, get: Get, geocode?: Geocode): Promise<Place | null> {
+  link = (/https?:\/\/\S+/.exec(link)?.[0] ?? link).trim();
+  const here = placeFromUrl(link);
+  if (here) return here;
+  const tried: string[] = [];
+  let lastUrl = link;
+  // 2) manual redirect walk
+  for (const ua of LINK_UAS) {
+    let url = link;
+    try {
+      for (let hop = 0; hop < 6; hop++) {
+        const r = await get(url, { ua, follow: false });
+        tried.push(`${ua.slice(0, 6)} ${r.status}${r.location ? ' →' + r.location.slice(8, 40) : ''}`);
+        if (r.location) {
+          const next = new URL(r.location, url).toString();
+          lastUrl = next;
+          const p = placeFromUrl(next);
+          if (p) return p;
+          url = next; continue;
+        }
+        const p = placeFromUrl(r.url) ?? fromHtml(r.html, r.url);
+        if (p) return p;
+        break;
+      }
+    } catch (e: any) { tried.push(`${ua.slice(0, 6)} error ${e?.message ?? e}`); }
+  }
+  // 3) let the phone follow redirects itself
+  for (const ua of LINK_UAS) {
+    try {
+      const r = await get(link, { ua, follow: true });
+      tried.push(`follow ${r.status} ${r.url.slice(8, 40)}`);
+      if (r.url !== link) lastUrl = r.url;
+      const p = placeFromUrl(r.url) ?? fromHtml(r.html, r.url);
+      if (p) return p;
+    } catch (e: any) { tried.push(`follow error ${e?.message ?? e}`); }
+  }
+  // 4) the link told us the name + address but no position: look it up
+  const name = nameFromGoogle(lastUrl), addr = addressFromGoogle(lastUrl);
+  if (geocode && (name || addr)) {
+    const g = await geocode([name, addr].filter(Boolean).join(', ')).catch(() => null) ?? (addr ? await geocode(addr).catch(() => null) : null);
+    if (g) return { ...g, name: name || g.name, address: addr || g.address };
+  }
+  throw new LinkError(tried.some((t) => /error/.test(t)) && !tried.some((t) => / [23]\d\d/.test(t)) ? 'offline' : 'no-place', tried.join(' | '));
+}
+
+function fromHtml(html: string, url: string): Place | null {
+  const c = coordsFromPlaceId(html) ?? coordsFromGoogleHtml(html);
+  if (!c) return null;
+  const name = nameFromGoogle(url, html);
+  return { id: `gm-${c.lat.toFixed(6)},${c.lng.toFixed(6)}`, name: name || 'Google Maps place', address: addressFromGoogle(url) || `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`, location: c };
+}
+
+/** The app's native HTTP (iOS URLSession via CapacitorHttp: no CORS, can stop at redirects). */
+export async function nativeGet(url: string, opts: { ua?: string; follow?: boolean } = {}): Promise<HttpResult> {
   const { CapacitorHttp } = await import('@capacitor/core');
-  const r = await CapacitorHttp.get({ url, headers: { 'User-Agent': ua, 'Accept-Language': 'en' }, responseType: 'text' as any, connectTimeout: 10000, readTimeout: 15000 });
+  const r = await CapacitorHttp.get({
+    url, headers: { 'User-Agent': opts.ua ?? IPHONE_UA, 'Accept-Language': 'en' }, responseType: 'text' as any,
+    disableRedirects: opts.follow === false, connectTimeout: 12000, readTimeout: 15000,
+  });
+  const h = r.headers ?? {};
+  const location = h.Location ?? h.location ?? Object.entries(h).find(([k]) => k.toLowerCase() === 'location')?.[1];
   if (r.status >= 400) throw new Error(`HTTP ${r.status}`);
-  return { url: r.url || url, html: typeof r.data === 'string' ? r.data : JSON.stringify(r.data ?? '') };
+  return { status: r.status, url: r.url || url, html: typeof r.data === 'string' ? r.data : '', location: r.status >= 300 && r.status < 400 ? location : undefined };
 }
