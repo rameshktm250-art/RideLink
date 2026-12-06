@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useBle } from '../lib/ble/store';
 import { ktmGen3, useDashLink, navStartMode, setNavStartMode, type NavStart } from '../lib/ble/dashLink';
 import { useNav } from '../state/nav';
-import { autoDashOn, setAutoDash } from '../lib/ble/autoDash';
+import { autoDashOn, setAutoDash, relink } from '../lib/ble/autoDash';
 import { useActiveRider } from './Riders';
 import { modelById } from '../lib/data/models';
 import { formatPlate } from './BikeBits';
@@ -38,18 +38,10 @@ export function KtmConnectCard() {
     setTimeout(() => { setTesting(false); if (useNav.getState().mode !== 'navigating') ktmGen3.clear(); }, 10_000);
   };
   /** New security keys: forget the saved ones and relink, so the TFT hands out fresh keys (it may ask "add device"). */
-  const repair = () => {
-    ktmGen3.forget(); ktmGen3.stalls = 0;
-    const id = useBle.getState().deviceId;
-    ktmGen3.stop(); useBle.getState().disconnect();
-    setTimeout(() => { if (id) void useBle.getState().reconnect(id); else void useBle.getState().autoConnect(true); }, 1500);
-  };
+  const repair = () => relink(true);
   const switchMode = (m: NavStart) => {
     setMode(m); setNavStartMode(m);
-    // fresh connection = fresh handshake with the new start sequence (a 2nd handshake on the same link can stall)
-    const id = useBle.getState().deviceId;
-    ktmGen3.stop(); useBle.getState().disconnect();
-    setTimeout(() => { if (id) void useBle.getState().reconnect(id); else void useBle.getState().autoConnect(true); }, 1500);
+    relink(); // fresh connection = fresh handshake with the new start sequence
   };
 
   const phase: Phase =
@@ -67,7 +59,7 @@ export function KtmConnectCard() {
   const busy = phase === 'searching' || phase === 'linking';
 
   const connect = async () => {
-    if (ble.state === 'connected') { if (dash.state !== 'ready') ktmGen3.start().catch(() => {}); return; }
+    if (ble.state === 'connected') { if (dash.state !== 'ready') relink(); return; }
     const ok = await ble.autoConnect(true);
     if (!ok) useBle.setState({ state: 'error', error: 'No KTM found nearby. Turn the ignition on, close the official KTM app, then try again.' });
   };
@@ -89,6 +81,14 @@ export function KtmConnectCard() {
         <div className="space-y-2 rounded-2xl bg-panel2 p-3">
           <button className="btn btn-primary press w-full" disabled={testing} onClick={runTest}>{testing ? 'Look at the TFT now…' : 'Test TFT (show a sample arrow)'}</button>
           <div className="text-xs text-muted">You should see a right-turn arrow, 150 m and “RideLink test” on the bike for 10 s.</div>
+          {dash.stats && (
+            <div className="rounded-xl bg-panel px-3 py-2 font-mono text-[11px] leading-5" aria-label="Link self-check">
+              <div>Keys: <b className={dash.stats.keys === 'fresh' ? 'text-green-400' : 'text-amber-300'}>{dash.stats.keys === 'fresh' ? 'fresh from the TFT' : dash.stats.keys === 'saved' ? 'saved earlier (may be stale)' : 'not set'}</b></div>
+              <div>Messages accepted by the TFT: <b className="text-green-400">{dash.stats.ok}</b> · rejected: <b className={dash.stats.failed ? 'text-red-400' : ''}>{dash.stats.failed}</b></div>
+              {dash.stats.lastError && <div className="text-red-300">Last error: {dash.stats.lastError}</div>}
+              <div>Start mode: {mode === 'original' ? 'A' : mode === 'standard' ? 'B' : 'C'}</div>
+            </div>
+          )}
           <button className="btn press w-full !border-accent text-accent" onClick={repair}>No arrow? Re-pair (new keys)</button>
           <div className="text-xs text-muted">Using the official KTM app gives the TFT new keys for your phone, so RideLink’s saved ones stop working. Re-pair fixes that: tap it, approve “add device” on the TFT if it asks, wait for Ready ✓, then Test again. Still nothing? Try another mode:</div>
           <div className="seg">

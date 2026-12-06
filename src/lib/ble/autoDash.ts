@@ -34,6 +34,14 @@ async function recover(why: string) {
   if (id) await useBle.getState().reconnect(id); else await useBle.getState().autoConnect();
 }
 
+/** Fresh link = fresh handshake: drop Bluetooth and reconnect (a 2nd handshake on the same link can stall). */
+export function relink(forgetKeys = false) {
+  if (forgetKeys) { ktmGen3.forget(); ktmGen3.stalls = 0; }
+  const id = useBle.getState().deviceId;
+  ktmGen3.stop(); useBle.getState().disconnect();
+  setTimeout(() => { if (id) void useBle.getState().reconnect(id); else void useBle.getState().autoConnect(true); }, 1500);
+}
+
 let started = false;
 export function startAutoDash() {
   if (started || !isNative) return; started = true;

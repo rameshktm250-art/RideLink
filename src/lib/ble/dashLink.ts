@@ -33,12 +33,12 @@ export const simulatedTft: DashAdapter = {
  * author: treat every claim that it works as unproven until you have tested it on your own bike (docs/TESTING.md).
  * The dashboard's own "add device" approval on first pairing is never bypassed.
  */
-import { BccuSession, type SessionState, forgetPool } from './bccu/session';
+import { BccuSession, type SessionState, type LinkStats, forgetPool } from './bccu/session';
 import { bleBackend } from './index';
 import { useBle } from './store';
 
 /** Live state of the dashboard handshake, for any screen to show. */
-export const useDashLink = create<{ state: SessionState; message: string }>(() => ({ state: 'idle', message: '' }));
+export const useDashLink = create<{ state: SessionState; message: string; stats: LinkStats | null }>(() => ({ state: 'idle', message: '', stats: null }));
 
 export class Gen3Adapter implements DashAdapter {
   id = 'ktm-gen3'; label = 'KTM Gen 3 TFT (Bluetooth LE)'; status: AdapterStatus = 'experimental';
@@ -67,7 +67,8 @@ export class Gen3Adapter implements DashAdapter {
     this.stop();
     this.deviceId = ble.deviceId;
     this.session = new BccuSession({
-      backend: bleBackend, deviceId: ble.deviceId, attempt: this.stalls, navStart: navStartMode(), liveEngine: localStorage.getItem('rl.liveEngine') === '1',
+      backend: bleBackend, deviceId: ble.deviceId, attempt: this.stalls, navStart: navStartMode(), liveEngine: localStorage.getItem('rl.liveEngine') === '1', reuseKeys: localStorage.getItem('rl.reuseKeys') === '1',
+      onStats: (st) => useDashLink.setState({ stats: st }),
       onLinkLost: (why) => this.onLinkLost?.(why),
       onState: (s, m) => { if (s === 'ready') this.stalls = 0; if (s === 'failed') this.stalls++; this.state = s; this.message = m ?? ''; useDashLink.setState({ state: s, message: m ?? '' }); this.onState?.(s, m); },
       log: (m) => useBle.setState((st) => ({ log: [`${new Date().toLocaleTimeString()}  ${m}`, ...st.log].slice(0, 80) })),

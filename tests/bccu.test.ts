@@ -197,7 +197,7 @@ describe('dashboard link stability (techniques from field-tested Gen-3 apps)', (
     s.send(turn); await tick(); await tick(); await tick();
     const n = bike.writes.length;
     s.refresh(); s.send(turn); await tick(); await tick(); await tick(); await tick();
-    expect(bike.writes.length - n).toBeGreaterThanOrEqual(6); // nav state + 5 display slots
+    expect(bike.writes.length - n).toBeGreaterThanOrEqual(5); // all 5 display slots rewritten (mode A: no extra nav-state write)
   });
 
   it('three failed writes in a row report the link as lost (app then drops and relinks)', async () => {
@@ -257,5 +257,36 @@ describe('switching the TFT into guidance (order used by the Gen-3 apps that wor
     expect(Array.from(C.decryptData(bike.last(P.CH.TBT_NAV_RESPONSE)!.v, key, iv))).toEqual([0x64]);
     const states = bike.writes.filter((w) => w.ch === P.CH.NAVIGATION_STATE).map((w) => Array.from(C.decryptData(w.v, key, iv)));
     expect(states).toEqual([[3, 0x31], [3, 0x32]]);
+  });
+});
+
+describe('keys (why "Linked" can still show nothing)', () => {
+  it('by default a saved key pool is NOT reused: fresh keys from the TFT every connection', async () => {
+    mem.set('rl.bccu.pool.devK', Array.from({ length: 16 }, () => '11'.repeat(16)).join(','));
+    const bike = fakeBike();
+    let keys = '';
+    const s = new BccuSession({ backend: bike.b, deviceId: 'devK', rnd: seq(11), onStats: (st) => (keys = st.keys) });
+    await s.start();
+    const m1 = seq(200)(16); bike.push(m1); await tick();
+    const { iv, secret } = C.computeTempIvAndSecret(m1, bike.last(P.CH.AUTH_REPLY)!.v);
+    const hello = new Uint8Array(16).fill(9); hello[2] = P.CMD_HELLO;
+    bike.push(C.encryptControl(hello, secret, iv)); await tick();
+    expect(C.decryptControl(bike.last(P.CH.AUTH_REPLY)!.v, secret, iv)[4]).toBe(P.CMD_HELLO); // asks the TFT for new keys
+    const gk = Uint8Array.from({ length: 16 }, (_, i) => (i * 7 + 1) & 0xff); gk[2] = P.CMD_GENERATE_KEYS;
+    bike.push(C.encryptControl(gk, secret, iv)); await tick();
+    expect(keys).toBe('fresh');
+  });
+  it('reusing saved keys is opt-in', async () => {
+    mem.set('rl.bccu.pool.devK2', Array.from({ length: 16 }, () => '11'.repeat(16)).join(','));
+    const bike = fakeBike();
+    let keys = '';
+    const s = new BccuSession({ backend: bike.b, deviceId: 'devK2', rnd: seq(11), reuseKeys: true, onStats: (st) => (keys = st.keys) });
+    await s.start();
+    const m1 = seq(200)(16); bike.push(m1); await tick();
+    const { iv, secret } = C.computeTempIvAndSecret(m1, bike.last(P.CH.AUTH_REPLY)!.v);
+    const hello = new Uint8Array(16).fill(9); hello[2] = P.CMD_HELLO;
+    bike.push(C.encryptControl(hello, secret, iv)); await tick();
+    expect(C.decryptControl(bike.last(P.CH.AUTH_REPLY)!.v, secret, iv)[4]).toBe(P.CMD_GENERATE_KEYS);
+    expect(keys).toBe('saved');
   });
 });

@@ -48,7 +48,17 @@ export interface SessionOpts {
   navStart?: 'original' | 'standard' | 'alt';
   /** ask the bike for RPM/gear/temps after linking (off by default: the original working build never did this) */
   liveEngine?: boolean;
+  /**
+   * Reuse the key pool saved from an earlier pairing (fewer prompts). Off by default: a saved pool goes stale when
+   * another app (the official KTM app) pairs with the dash; the handshake still "succeeds" but the dash can't read
+   * our display writes, so nothing shows. Fresh keys every time is what the first, working build did.
+   */
+  reuseKeys?: boolean;
+  /** live counters for the self-check shown on the Connect card */
+  onStats?: (s: LinkStats) => void;
 }
+
+export interface LinkStats { keys: 'fresh' | 'saved' | 'none'; ok: number; failed: number; lastError: string }
 
 export class BccuSession {
   state: SessionState = 'idle';
@@ -58,6 +68,8 @@ export class BccuSession {
   private active: Uint8Array | null = null;
   private recoveries = 0;
   private m1: string | null = null;
+  stats: LinkStats = { keys: 'none', ok: 0, failed: 0, lastError: '' };
+  private emitStats() { this.o.onStats?.({ ...this.stats }); }
   private writeFails = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private queue: { ch: string; data: Uint8Array; svc: string; key: string }[] = [];
@@ -77,7 +89,7 @@ export class BccuSession {
     this.set('handshaking');
     const { backend, deviceId } = this.o;
     await backend.subscribe(deviceId, P.SVC_MAIN, P.CH.AUTH_REQUEST, (v) => { void this.onAuth(v).catch((e) => this.log(`auth error: ${e?.message ?? e}`)); });
-    const known = !!loadPool(deviceId);
+    const known = !!this.o.reuseKeys && !!loadPool(deviceId); // fresh keys may need an "add device" approval: allow the long budget
     const budget = this.o.timeoutMs ?? (known ? 25_000 : 75_000);
     this.timer = setTimeout(() => {
       if (this.state !== 'ready') {
@@ -102,14 +114,14 @@ export class BccuSession {
   private reset() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null; this.tempIv = this.tempSecret = this.keys = this.active = null;
-    this.queue = []; this.last.clear(); this.m1 = null; this.writeFails = 0;
+    this.queue = []; this.last.clear(); this.m1 = null; this.writeFails = 0; this.stats = { keys: 'none', ok: 0, failed: 0, lastError: '' };
   }
 
   /** Rewrite every display slot on the next send (heals a dropped/blanked dash screen). */
   refresh() {
     if (this.state !== 'ready') return;
     this.last.clear();
-    this.startGuidance();
+    if ((this.o.navStart ?? 'original') !== 'original') this.startGuidance();
   }
 
   private async replyControl(cmd: number) {
@@ -141,9 +153,10 @@ export class BccuSession {
     if (dec.length < 3) return;
     const cmd = dec[2];
     if (cmd === P.CMD_HELLO) {
-      const pool = loadPool(this.o.deviceId);
+      const pool = this.o.reuseKeys ? loadPool(this.o.deviceId) : null;
       if (pool && this.recoveries === 0) {
         this.keys = pool;
+        this.stats.keys = 'saved'; this.emitStats();
         this.log('HELLO: reusing stored key pool');
         await this.replyControl(P.CMD_GENERATE_KEYS);
       } else {
@@ -151,7 +164,8 @@ export class BccuSession {
         await this.replyControl(P.CMD_HELLO);
       }
     } else if (cmd === P.CMD_GENERATE_KEYS) {
-      this.log('GENERATE_KEYS: deriving session keys');
+      this.log('GENERATE_KEYS: deriving fresh session keys from the dashboard');
+      this.stats.keys = 'fresh'; this.emitStats();
       this.keys = C.deriveSessionKeys(dec, C.buildMirrored(dec), this.tempIv, this.tempSecret);
       savePool(this.o.deviceId, this.keys);
       await this.replyControl(2);
@@ -251,9 +265,10 @@ export class BccuSession {
     try {
       while (this.queue.length) {
         const q = this.queue.shift()!;
-        try { await this.o.backend.write(this.o.deviceId, q.svc, q.ch, q.data); this.writeFails = 0; }
+        try { await this.o.backend.write(this.o.deviceId, q.svc, q.ch, q.data); this.writeFails = 0; this.stats.ok++; this.emitStats(); }
         catch (e: any) {
           this.log(`write failed: ${e?.message ?? e}`);
+          this.stats.failed++; this.stats.lastError = String(e?.message ?? e); this.emitStats();
           // forget what we think the dash shows, so this slot is written again next time instead of left stale
           this.last.delete(q.ch);
           if (++this.writeFails >= 3 && this.state === 'ready') { this.queue = []; this.o.onLinkLost?.(`${this.writeFails} writes failed`); }

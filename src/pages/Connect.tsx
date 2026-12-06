@@ -5,7 +5,7 @@ import { bleBackend } from '../lib/ble';
 import { hex } from '../lib/ble/backend';
 import { isIOSBrowser, isNative } from '../lib/native/platform';
 import { ADAPTERS, companion, CompanionBridge, ktmGen3, useDashLink } from '../lib/ble/dashLink';
-import { autoDashOn, setAutoDash } from '../lib/ble/autoDash';
+import { autoDashOn, setAutoDash, relink } from '../lib/ble/autoDash';
 import { useCollection } from '../state/data';
 import type { Bike } from '../lib/data/types';
 import { Page, PageHeader } from '../components/Header';
@@ -72,7 +72,7 @@ export default function Connect() {
           {ble.state === 'connected' && (
             <div className={`rounded-xl p-3 text-sm ${dash.state === 'ready' ? 'bg-green-950/60 text-green-300' : dash.state === 'failed' ? 'bg-red-950/60 text-red-300' : 'bg-panel2 text-muted'}`}>
               <b>Dashboard: </b>{dash.state === 'ready' ? 'linked ✓ Directions go to the TFT while you navigate.' : dash.state === 'handshaking' ? 'linking… (first time: approve on the bike screen)' : dash.state === 'failed' ? `link failed: ${dash.message || 'try Reconnect'}` : 'starting link…'}
-              {dash.state === 'failed' && <button className="btn !min-h-9 mt-2 w-full text-xs" onClick={() => { setGen3Err(''); ktmGen3.start().catch((e) => setGen3Err(String(e?.message ?? e))); }}>Try the dashboard link again</button>}
+              {dash.state === 'failed' && <button className="btn !min-h-9 mt-2 w-full text-xs" onClick={() => { setGen3Err(''); relink(); }}>Try the dashboard link again</button>}
             </div>
           )}
           {ble.error && <div className="rounded-xl bg-red-950/60 p-3 text-sm text-red-300">{ble.error}</div>}
