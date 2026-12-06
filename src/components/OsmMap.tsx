@@ -94,7 +94,8 @@ export default function OsmMap(p: OsmMapProps) {
     void applyStyle(p.dark);
     // if no tile has arrived after 12 s with a working connection, this renderer is not usable here
     const watchdog = setTimeout(() => {
-      if (!dead && diag.tilesOk === 0 && navigator.onLine !== false && diag.offlineHits === 0) cb.current.onFail?.(diag.lastError || (diag.styleOk ? 'No map tiles were drawn' : 'Map style did not load'));
+      // slow or no internet is not a reason to leave the 3D map: say so and keep it (saved tiles still draw)
+      if (!dead && diag.tilesOk === 0 && diag.offlineHits === 0) setTilesDown(true);
     }, 12000);
     const addLayers = () => {
       if (!m.getSource('routes')) {

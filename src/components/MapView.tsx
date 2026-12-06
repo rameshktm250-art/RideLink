@@ -45,17 +45,24 @@ export function MapView(p: Props) {
   const e = engine();
   const [renderer, setR] = useState<Renderer>(getRenderer);
   const [failNote, setFailNote] = useState('');
+  const [gen, setGen] = useState(0);
+  const restarts = useRef(0);
   useEffect(() => { if (!failNote) return; const t = setTimeout(() => setFailNote(''), 9000); return () => clearTimeout(t); }, [failNote]);
   if (e === 'osm') {
-    const fallback = (reason: string) => { setRenderer('simple'); setR('simple'); setFailNote(reason); };
+    // The 3D map is always the default. A hiccup (GPU context lost after the phone was busy) is cured by starting the
+    // 3D map again; only if WebGL can't start at all do we show the simple map, for this session only — never saved.
+    const fallback = (reason: string) => {
+      if (/^WebGL:/.test(reason) || restarts.current >= 3) { setR('simple'); setFailNote(reason); return; }
+      restarts.current++; setGen((g) => g + 1);
+    };
     return (
       <div className="relative isolate h-full w-full">
         <Suspense fallback={<div className="h-full w-full shimmer" />}>
-          {renderer === 'vector' ? <OsmMap {...p} dark={isDark} onFail={fallback} /> : <SimpleMap {...p} dark={isDark} />}
+          {renderer === 'vector' ? <OsmMap key={gen} {...p} dark={isDark} onFail={fallback} /> : <SimpleMap {...p} dark={isDark} />}
         </Suspense>
         {failNote && (
           <div className="pop pointer-events-none absolute left-3 right-[76px] z-[600] rounded-2xl bg-black/85 px-4 py-2 text-center text-xs text-white/85" style={{ top: 'calc(env(safe-area-inset-top) + 130px)' }}>
-            Switched to the simple map (the 3D map couldn't draw here: {failNote}). Change it in Settings.
+            Showing the simple map for now (3D couldn't start: {failNote}). The 3D map comes back next time you open the app.
           </div>
         )}
       </div>

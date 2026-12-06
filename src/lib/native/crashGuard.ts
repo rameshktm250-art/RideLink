@@ -42,7 +42,7 @@ export const switchedToLite = (() => {
     const log = JSON.parse(localStorage.getItem('rl.crashLog') ?? '[]') as { t: number; renderer: string; trail: string[] }[];
     log.unshift({ t: Date.now(), renderer, trail: JSON.parse(localStorage.getItem('rl.trail') ?? '[]') });
     localStorage.setItem('rl.crashLog', JSON.stringify(log.slice(0, 5)));
-    if (renderer === 'vector') { localStorage.setItem('rl.mapRenderer', 'simple'); return true; }
+    // (the 3D map is never swapped for the simple one any more: the rider wants 3D always)
   } catch { /* */ }
   return false;
 })();
@@ -56,3 +56,6 @@ export function crumb(s: string) {
   } catch { /* */ }
 }
 export const crashLog = () => { try { return JSON.parse(localStorage.getItem('rl.crashLog') ?? '[]') as { t: number; renderer: string; trail: string[] }[]; } catch { return []; } };
+
+// One-time: earlier builds switched to the simple map by themselves and saved it. Put the 3D map back.
+try { if (localStorage.getItem('rl.map3d') !== '1') { localStorage.setItem('rl.mapRenderer', 'vector'); localStorage.setItem('rl.map3d', '1'); } } catch { /* */ }
