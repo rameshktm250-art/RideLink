@@ -37,6 +37,13 @@ export function KtmConnectCard() {
     setTesting(true);
     setTimeout(() => { setTesting(false); if (useNav.getState().mode !== 'navigating') ktmGen3.clear(); }, 10_000);
   };
+  /** New security keys: forget the saved ones and relink, so the TFT hands out fresh keys (it may ask "add device"). */
+  const repair = () => {
+    ktmGen3.forget(); ktmGen3.stalls = 0;
+    const id = useBle.getState().deviceId;
+    ktmGen3.stop(); useBle.getState().disconnect();
+    setTimeout(() => { if (id) void useBle.getState().reconnect(id); else void useBle.getState().autoConnect(true); }, 1500);
+  };
   const switchMode = (m: NavStart) => {
     setMode(m); setNavStartMode(m);
     // fresh connection = fresh handshake with the new start sequence (a 2nd handshake on the same link can stall)
@@ -81,7 +88,9 @@ export function KtmConnectCard() {
       {ble.state === 'connected' && dash.state === 'ready' && !navigating && (
         <div className="space-y-2 rounded-2xl bg-panel2 p-3">
           <button className="btn btn-primary press w-full" disabled={testing} onClick={runTest}>{testing ? 'Look at the TFT now…' : 'Test TFT (show a sample arrow)'}</button>
-          <div className="text-xs text-muted">You should see a right-turn arrow, 150 m and “RideLink test” on the bike for 10 s. If not, tap another mode (the TFT relinks in a few seconds), then Test again:</div>
+          <div className="text-xs text-muted">You should see a right-turn arrow, 150 m and “RideLink test” on the bike for 10 s.</div>
+          <button className="btn press w-full !border-accent text-accent" onClick={repair}>No arrow? Re-pair (new keys)</button>
+          <div className="text-xs text-muted">Using the official KTM app gives the TFT new keys for your phone, so RideLink’s saved ones stop working. Re-pair fixes that: tap it, approve “add device” on the TFT if it asks, wait for Ready ✓, then Test again. Still nothing? Try another mode:</div>
           <div className="seg">
             <button className={`press ${mode === 'original' ? 'on' : ''}`} onClick={() => switchMode('original')}>Mode A</button>
             <button className={`press ${mode === 'standard' ? 'on' : ''}`} onClick={() => switchMode('standard')}>Mode B</button>
