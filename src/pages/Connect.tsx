@@ -10,6 +10,7 @@ import { useCollection } from '../state/data';
 import type { Bike } from '../lib/data/types';
 import { Page, PageHeader } from '../components/Header';
 import { TftDashboard } from '../components/TftDashboard';
+import { KtmConnectCard } from '../components/KtmConnect';
 
 const dotColor = { idle: 'bg-zinc-500', choosing: 'bg-amber-400', connecting: 'bg-amber-400', connected: 'bg-green-500', reconnecting: 'bg-amber-400', error: 'bg-red-500' } as const;
 
@@ -36,7 +37,7 @@ export default function Connect() {
 
   return (
     <>
-      <PageHeader title="Connect" sub="Bluetooth & dashboard" />
+      <PageHeader title="Connect" sub="Your KTM dashboard" />
       <Page>
         {!support.supported && (
           <div className="card border-amber-600/50 p-4 text-sm">
@@ -51,6 +52,10 @@ export default function Connect() {
             <p className="mt-2 text-muted">You can still plan routes, navigate on the phone screen and try the simulated dashboard below.</p>
           </div>
         )}
+        {support.supported && <KtmConnectCard />}
+        <details className="advanced-connect">
+          <summary className="label cursor-pointer px-1 py-2">Advanced (testing &amp; diagnostics)</summary>
+          <div className="space-y-4 pt-2">
         {isNative && <div className="card p-3 text-xs text-muted">Running as the native app: Bluetooth uses {bleBackend.label} and navigation continues while the phone is locked.</div>}
 
         <section className="card space-y-3 p-4">
@@ -159,6 +164,8 @@ export default function Connect() {
         <details className="card p-4 text-xs text-muted">
           <summary className="cursor-pointer text-sm font-bold text-fg">Event log</summary>
           <pre className="mt-2 whitespace-pre-wrap">{ble.log.join('\n') || 'Nothing yet.'}</pre>
+        </details>
+          </div>
         </details>
       </Page>
     </>

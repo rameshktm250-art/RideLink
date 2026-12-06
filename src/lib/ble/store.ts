@@ -22,7 +22,7 @@ interface BleState {
   scanAndConnect(): Promise<BleRef | null>;
   reconnect(deviceId?: string): Promise<boolean>;
   /** quiet connect on app open: your last bike, else a KTM-only search. Never shows an error. */
-  autoConnect(): Promise<boolean>;
+  autoConnect(byUser?: boolean): Promise<boolean>;
   disconnect(): void;
   refreshDiagnostics(): Promise<void>;
 }
@@ -52,12 +52,18 @@ export const useBle = create<BleState>((set, get) => {
     log('Link dropped');
     set({ state: manualDisconnect ? 'idle' : 'reconnecting', rssi: null });
     if (manualDisconnect || !current) return;
-    // Exponential back-off, max 5 tries. Browsers only allow this while the page is alive; the native app also while backgrounded.
-    while (retries < 5 && !manualDisconnect) {
-      const wait = Math.min(15000, 1000 * 2 ** retries++);
-      log(`Reconnecting in ${Math.round(wait / 1000)} s (try ${retries}/5)`);
+    // Like other Gen-3 apps on real bikes: after a drop retry fast (0.5 / 1.5 / 3 s, 8 s each), then keep trying
+    // every 10 s with no limit (a pending connect on iPhone completes the moment the dash is back in range / switched on).
+    const ladder = [500, 1500, 3000];
+    let attempt = 0;
+    while (!manualDisconnect && current) {
+      const wait = ladder[attempt] ?? 10_000;
+      attempt++;
+      log(`Reconnecting in ${(wait / 1000).toFixed(1)} s (try ${attempt})`);
       await new Promise((r) => setTimeout(r, wait));
-      try { await backend.connect(current.id, onDrop); await afterConnect(current); return; } catch (e: any) { log(`Retry failed: ${e?.message ?? e}`); }
+      if (manualDisconnect || get().state === 'connected') return;
+      try { await backend.connect(current.id, onDrop, attempt <= ladder.length ? 8000 : 15000); await afterConnect(current); return; }
+      catch (e: any) { log(`Retry failed: ${e?.message ?? e}`); }
     }
     if (!manualDisconnect) set({ state: 'error', error: 'Lost connection. Make sure the bike is on and in range, then tap Reconnect.' });
   }
@@ -116,7 +122,8 @@ export const useBle = create<BleState>((set, get) => {
       }
     },
 
-    async autoConnect() {
+    async autoConnect(byUser = false) {
+      if (byUser) manualDisconnect = false; // the rider tapped Connect: that overrides an earlier Disconnect
       if (['connected', 'connecting', 'choosing', 'reconnecting'].includes(get().state) || manualDisconnect) return get().state === 'connected';
       const quiet = (m: string) => { set({ state: 'idle', error: null }); log(`Auto-connect: ${m}`); return false; };
       const known = knownBikes()[0];

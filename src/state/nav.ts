@@ -14,7 +14,7 @@ import { speak } from '../lib/nav/voice';
 import { isNative } from '../lib/native/platform';
 import { startBackgroundFixes, stopBackgroundFixes } from '../lib/native/location';
 import { useConnectivity, reportNet, startConnectivity, setRideTileCache } from '../lib/native/connectivity';
-import { simulatedTft, companion, ktmGen3 } from '../lib/ble/dashLink';
+import { simulatedTft, companion, ktmGen3, useDashLink } from '../lib/ble/dashLink';
 import { useSettings } from './settings';
 import { useTelemetry, simulatedEngine } from '../lib/ble/telemetry';
 import { uid } from '../lib/format';
@@ -107,15 +107,28 @@ function syntheticRoutes(from: LatLng, to: LatLng): Route[] {
 }
 
 export const useNav = create<NavStore>((set, get) => {
-  function pushDash() {
+  function pushDash(force = false) {
     const now = Date.now();
-    if (now - lastDashSent < 800) return;
+    if (!force && now - lastDashSent < 800) return;
     lastDashSent = now;
     const p = engine.toDashPayload();
     simulatedTft.send(p);
     if (companion.available()) companion.send(p);
     if (ktmGen3.available()) ktmGen3.send(p);
   }
+
+  // Keep the TFT fed like the other Gen-3 apps do (they resend on every ~1 s Maps update): guidance every second
+  // even when standing still, and every slot rewritten every 10 s so a missed write can never leave a stale arrow.
+  let beat = 0;
+  setInterval(() => {
+    if (get().mode !== 'navigating' || !ktmGen3.available()) return;
+    if (++beat % 10 === 0) ktmGen3.refresh();
+    pushDash(true);
+  }, 1000);
+  // the dash finished its handshake mid-ride (bike switched on later, or relinked after a drop): show the turn now
+  useDashLink.subscribe((d, before) => {
+    if (d.state === 'ready' && before.state !== 'ready' && get().mode === 'navigating') { ktmGen3.refresh(); pushDash(true); }
+  });
 
   engine.subscribe(async (snap, ev) => {
     // back on the loaded route by following the arrow (e.g. while offline): nothing left to reroute
@@ -321,6 +334,9 @@ export const useNav = create<NavStore>((set, get) => {
       engine.start(route, Date.now(), true, d ? { location: d.location, name: d.name } : null);
       acquireWake();
       setRideTileCache(true);
+      // dash: first arrow immediately, or connect/link now if it isn't yet
+      if (ktmGen3.available()) { ktmGen3.refresh(); setTimeout(() => pushDash(true), 50); }
+      else window.dispatchEvent(new Event('rl:need-dash'));
       // Native shell: switch to OS-level location updates so guidance continues with the screen locked.
       if (isNative && !simulate) void startBackgroundFixes(onFix, (m) => set({ gpsError: m }), { distanceFilter: 0 });
       get().watchLocation();

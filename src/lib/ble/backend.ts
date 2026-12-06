@@ -13,7 +13,7 @@ export interface BleBackend {
   enumeratesAllServices: boolean;
   support(): { supported: boolean; reason?: string };
   request(o: RequestOpts): Promise<BleRef>;
-  connect(id: string, onDrop: () => void): Promise<void>;
+  connect(id: string, onDrop: () => void, timeoutMs?: number): Promise<void>;
   /** reconnect to a remembered device without the chooser, if the platform can */
   reconnect(id: string | undefined, onDrop: () => void): Promise<BleRef | null>;
   disconnect(id: string): Promise<void>;

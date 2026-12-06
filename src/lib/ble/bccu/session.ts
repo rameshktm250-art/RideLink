@@ -34,6 +34,10 @@ export interface SessionOpts {
   rnd?: (n: number) => Uint8Array;
   timeoutMs?: number;
   leftHandTraffic?: boolean;
+  /** how many handshakes in a row have stalled for this bike: after a stall, stop trusting the stored keys */
+  attempt?: number;
+  /** several display writes failed in a row: the link is dead even if Bluetooth says connected */
+  onLinkLost?: (why: string) => void;
 }
 
 export class BccuSession {
@@ -43,6 +47,8 @@ export class BccuSession {
   private keys: Uint8Array[] | null = null;
   private active: Uint8Array | null = null;
   private recoveries = 0;
+  private m1: string | null = null;
+  private writeFails = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private queue: { ch: string; data: Uint8Array; svc: string; key: string }[] = [];
   private sid = 0;
@@ -57,6 +63,7 @@ export class BccuSession {
 
   async start() {
     this.reset();
+    this.recoveries = this.o.attempt ?? 0;
     this.set('handshaking');
     const { backend, deviceId } = this.o;
     await backend.subscribe(deviceId, P.SVC_MAIN, P.CH.AUTH_REQUEST, (v) => { void this.onAuth(v).catch((e) => this.log(`auth error: ${e?.message ?? e}`)); });
@@ -85,7 +92,14 @@ export class BccuSession {
   private reset() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null; this.tempIv = this.tempSecret = this.keys = this.active = null;
-    this.queue = []; this.last.clear();
+    this.queue = []; this.last.clear(); this.m1 = null; this.writeFails = 0;
+  }
+
+  /** Rewrite every display slot on the next send (heals a dropped/blanked dash screen). */
+  refresh() {
+    if (this.state !== 'ready') return;
+    this.last.clear();
+    this.write(P.CH.NAVIGATION_STATE, P.navigationStatePayload(true, true));
   }
 
   private async replyControl(cmd: number) {
@@ -96,9 +110,16 @@ export class BccuSession {
 
   /** Public for tests: feed one message received on AUTH_REQUEST. */
   async onAuth(value: Uint8Array) {
+    // The dash sometimes sends its opening nonce again ("round 1 repeat", seen by other Gen-3 apps on real bikes).
+    // Treating it as an encrypted control block stalls the handshake until timeout: restart the exchange instead.
+    if (this.tempIv && this.m1 && value.length >= 16 && C.toHex(value.slice(0, 16)) === this.m1) {
+      this.log('Dashboard repeated its opening nonce: restarting the key exchange');
+      this.tempIv = this.tempSecret = null;
+    }
     if (!this.tempIv || !this.tempSecret) {
       if (value.length < 16) return;
       const m1 = value.slice(0, 16);
+      this.m1 = C.toHex(m1);
       const m2 = this.rnd(16);
       const { iv, secret } = C.computeTempIvAndSecret(m1, m2);
       this.tempIv = iv; this.tempSecret = secret;
@@ -192,8 +213,13 @@ export class BccuSession {
     try {
       while (this.queue.length) {
         const q = this.queue.shift()!;
-        try { await this.o.backend.write(this.o.deviceId, q.svc, q.ch, q.data); }
-        catch (e: any) { this.log(`write failed: ${e?.message ?? e}`); }
+        try { await this.o.backend.write(this.o.deviceId, q.svc, q.ch, q.data); this.writeFails = 0; }
+        catch (e: any) {
+          this.log(`write failed: ${e?.message ?? e}`);
+          // forget what we think the dash shows, so this slot is written again next time instead of left stale
+          this.last.delete(q.ch);
+          if (++this.writeFails >= 3 && this.state === 'ready') { this.queue = []; this.o.onLinkLost?.(`${this.writeFails} writes failed`); }
+        }
       }
     } finally { this.pumping = false; }
   }

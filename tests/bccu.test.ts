@@ -146,3 +146,77 @@ describe('bccu session handshake against a self-made fake bike', () => {
     expect(bike.writes.length).toBe(0);
   });
 });
+
+/** run a fake bike to "ready" and return helpers */
+async function readySession(opts: { failWrites?: () => boolean; onLinkLost?: (w: string) => void } = {}) {
+  const bike = fakeBike();
+  if (opts.failWrites) { const w = bike.b.write; bike.b.write = async (...a) => { if (opts.failWrites!() && a[2] !== P.CH.AUTH_REPLY) throw new Error('GATT write failed'); return w(...a); }; }
+  const s = new BccuSession({ backend: bike.b, deviceId: 'devR', rnd: seq(11), onLinkLost: opts.onLinkLost });
+  await s.start();
+  const m1 = seq(200)(16); bike.push(m1); await tick();
+  const { iv, secret } = C.computeTempIvAndSecret(m1, bike.last(P.CH.AUTH_REPLY)!.v);
+  const gk = Uint8Array.from({ length: 16 }, (_, i) => (i * 13 + 5) & 0xff); gk[2] = P.CMD_GENERATE_KEYS;
+  bike.push(C.encryptControl(gk, secret, iv)); await tick();
+  const keys = C.deriveSessionKeys(gk, C.buildMirrored(gk), iv, secret);
+  const sel = new Uint8Array(16).fill(7); sel[2] = 16 | 3; bike.push(C.encryptControl(sel, secret, iv)); await tick(); await tick();
+  return { s, bike, m1, iv, key: keys[3] };
+}
+const turn: DashPayload = { kind: 'turn', maneuver: 'TURN_RIGHT', distanceToTurnM: 300, roadName: 'Main St', etaMs: Date.now() + 60000, remainingDistanceM: 900, remainingDurationS: 120, speedKmh: 20 };
+
+describe('dashboard link stability (techniques from field-tested Gen-3 apps)', () => {
+  it('the dash repeating its opening nonce restarts the key exchange instead of stalling', async () => {
+    const bike = fakeBike();
+    const s = new BccuSession({ backend: bike.b, deviceId: 'devM', rnd: seq(11) });
+    await s.start();
+    const m1 = seq(200)(16);
+    bike.push(m1); await tick();
+    const first = bike.last(P.CH.AUTH_REPLY)!.v;
+    bike.push(m1); await tick();                      // "round 1 repeat"
+    const second = bike.last(P.CH.AUTH_REPLY)!.v;
+    expect(Array.from(second)).not.toEqual(Array.from(first)); // a fresh m2 was sent
+    // and the handshake completes with the NEW nonce pair
+    const { iv, secret } = C.computeTempIvAndSecret(m1, second);
+    const gk = Uint8Array.from({ length: 16 }, (_, i) => (i * 11 + 3) & 0xff); gk[2] = P.CMD_GENERATE_KEYS;
+    bike.push(C.encryptControl(gk, secret, iv)); await tick();
+    const sel = new Uint8Array(16).fill(1); sel[2] = 16 | 2; bike.push(C.encryptControl(sel, secret, iv)); await tick();
+    expect(s.state).toBe('ready');
+  });
+
+  it('a failed write is retried on the next update instead of leaving a stale arrow', async () => {
+    let fail = false;
+    const { s, bike, iv, key } = await readySession({ failWrites: () => fail });
+    fail = true; s.send(turn); await tick(); await tick(); await tick();
+    fail = false; const before = bike.writes.length;
+    s.send(turn); await tick(); await tick(); await tick(); // same payload: before the fix this sent nothing
+    expect(bike.writes.length).toBeGreaterThan(before);
+    expect(Array.from(C.decryptData(bike.last(P.CH.TURN_ICON)!.v, key, iv))[0]).toBe(3);
+  });
+
+  it('refresh() rewrites every slot (heals a blanked dash screen)', async () => {
+    const { s, bike } = await readySession();
+    s.send(turn); await tick(); await tick(); await tick();
+    const n = bike.writes.length;
+    s.refresh(); s.send(turn); await tick(); await tick(); await tick(); await tick();
+    expect(bike.writes.length - n).toBeGreaterThanOrEqual(6); // nav state + 5 display slots
+  });
+
+  it('three failed writes in a row report the link as lost (app then drops and relinks)', async () => {
+    let lost = '';
+    let fail = false;
+    const { s } = await readySession({ failWrites: () => fail, onLinkLost: (w) => (lost = w) });
+    fail = true; s.send(turn); for (let i = 0; i < 8; i++) await tick();
+    expect(lost).toMatch(/writes failed/);
+  });
+
+  it('after a stalled handshake, the next attempt does not trust the stored keys (lets the dash re-pair)', async () => {
+    mem.set('rl.bccu.pool.devS', Array.from({ length: 16 }, () => '00'.repeat(16)).join(','));
+    const bike = fakeBike();
+    const s = new BccuSession({ backend: bike.b, deviceId: 'devS', rnd: seq(11), attempt: 1 });
+    await s.start();
+    const m1 = seq(200)(16); bike.push(m1); await tick();
+    const { iv, secret } = C.computeTempIvAndSecret(m1, bike.last(P.CH.AUTH_REPLY)!.v);
+    const hello = new Uint8Array(16).fill(9); hello[2] = P.CMD_HELLO;
+    bike.push(C.encryptControl(hello, secret, iv)); await tick();
+    expect(C.decryptControl(bike.last(P.CH.AUTH_REPLY)!.v, secret, iv)[4]).toBe(P.CMD_HELLO); // echo, not GENERATE_KEYS
+  });
+});

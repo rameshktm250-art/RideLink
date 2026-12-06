@@ -47,6 +47,9 @@ export class Gen3Adapter implements DashAdapter {
   onState?: (s: SessionState, msg?: string) => void;
   private session: BccuSession | null = null;
   private deviceId: string | null = null;
+  /** handshakes in a row that stalled for this bike (reset when one succeeds) */
+  stalls = 0;
+  onLinkLost?: (why: string) => void;
 
   get note() {
     switch (this.state) {
@@ -64,8 +67,9 @@ export class Gen3Adapter implements DashAdapter {
     this.stop();
     this.deviceId = ble.deviceId;
     this.session = new BccuSession({
-      backend: bleBackend, deviceId: ble.deviceId,
-      onState: (s, m) => { this.state = s; this.message = m ?? ''; useDashLink.setState({ state: s, message: m ?? '' }); this.onState?.(s, m); },
+      backend: bleBackend, deviceId: ble.deviceId, attempt: this.stalls,
+      onLinkLost: (why) => this.onLinkLost?.(why),
+      onState: (s, m) => { if (s === 'ready') this.stalls = 0; if (s === 'failed') this.stalls++; this.state = s; this.message = m ?? ''; useDashLink.setState({ state: s, message: m ?? '' }); this.onState?.(s, m); },
       log: (m) => useBle.setState((st) => ({ log: [`${new Date().toLocaleTimeString()}  ${m}`, ...st.log].slice(0, 80) })),
     });
     await this.session.start();
@@ -74,6 +78,8 @@ export class Gen3Adapter implements DashAdapter {
   /** Forget the stored key pool, e.g. after the dashboard's paired-phone list was cleared. */
   forget() { if (this.deviceId) forgetPool(this.deviceId); }
   send(p: DashPayload) { this.session?.send(p); }
+  /** rewrite every slot on the next send */
+  refresh() { this.session?.refresh(); }
   close() { this.stop(); }
 }
 export const ktmGen3 = new Gen3Adapter();

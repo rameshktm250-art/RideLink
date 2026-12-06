@@ -29,10 +29,10 @@ export const nativeBackend: BleBackend = {
     });
     return { id: d.deviceId, name: d.name ?? 'Unnamed device' };
   },
-  async connect(id, onDrop) {
+  async connect(id, onDrop, timeoutMs = 15000) {
     await init();
     try { await BleClient.getDevices([id]); } catch { /* peripheral already known */ }
-    await BleClient.connect(id, () => onDrop(), { timeout: 15000 });
+    await BleClient.connect(id, () => onDrop(), { timeout: timeoutMs });
   },
   async reconnect(id, onDrop) {
     if (!id) return null;
