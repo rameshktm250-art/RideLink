@@ -1,3 +1,4 @@
+import { rememberBike } from './ktmFilter';
 import { create } from 'zustand';
 import { bleBackend as backend } from './index';
 import { buildDiagnostics, type BleRef, type Diagnostics } from './backend';
@@ -37,6 +38,7 @@ export const useBle = create<BleState>((set, get) => {
     current = ref;
     retries = 0;
     set({ state: 'connected', deviceName: ref.name, deviceId: ref.id, error: null });
+    rememberBike({ id: ref.id, name: ref.name });
     log(`Connected to ${ref.name} via ${backend.label}`);
     stopRssi?.();
     stopRssi = await backend.watchRssi(ref.id, (r) => set({ rssi: r }));
@@ -61,7 +63,7 @@ export const useBle = create<BleState>((set, get) => {
   return {
     state: 'idle', deviceName: null, deviceId: null, rssi: null, error: null, diagnostics: null, log: [],
     extraServices: JSON.parse(localStorage.getItem('rl.extraServices') ?? '[]'),
-    showAll: localStorage.getItem('rl.showAll') !== '0',
+    showAll: localStorage.getItem('rl.showAll') === '1', // KTM-only search unless the rider ticks "show all"
     namePrefixes: localStorage.getItem('rl.namePrefixes') ?? '',
     setShowAll: (v) => { localStorage.setItem('rl.showAll', v ? '1' : '0'); set({ showAll: v }); },
     setNamePrefixes: (v) => { localStorage.setItem('rl.namePrefixes', v); set({ namePrefixes: v }); },
@@ -130,8 +132,9 @@ export const useBle = create<BleState>((set, get) => {
 
 function friendly(e: any): string {
   const n = e?.name, m = String(e?.message ?? e);
+  if (n === 'NoKtmFound') return m;
   if (n === 'SecurityError') return 'Bluetooth permission was blocked. Allow Bluetooth/Nearby devices and serve the app over HTTPS.';
-  if (n === 'NetworkError' || /GATT|timed out|timeout|connection/i.test(m)) return 'Could not open a connection. The dashboard may only accept a bonded, authorised phone, or it is out of range / already connected to another phone.';
+  if (n === 'NetworkError' || /GATT|timed out|timeout|connection/i.test(m)) return 'Could not open a connection. The dashboard talks to one app at a time: close the official KTM app (or turn its Bluetooth off in iPhone Settings), switch the ignition off and on, then try again.';
   if (n === 'NotSupportedError') return 'This device cannot be used with this Bluetooth stack.';
   return m;
 }

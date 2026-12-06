@@ -1,6 +1,8 @@
 import { BleClient } from '@capacitor-community/bluetooth-le';
 import type { BleBackend, BleRef } from './backend';
 import { STANDARD_UUIDS, normUuid, viewToBytes } from './backend';
+import { SVC_MAIN } from './bccu/protocol';
+import { pickKtm, knownBikes, type Seen } from './ktmFilter';
 
 let ready: Promise<void> | null = null;
 const init = () => (ready ??= BleClient.initialize({ androidNeverForLocation: true }));
@@ -20,6 +22,7 @@ export const nativeBackend: BleBackend = {
 
   async request({ showAll, prefixes }) {
     await init();
+    if (!showAll && !prefixes.length) return findKtm();
     const d = await BleClient.requestDevice({
       optionalServices: STANDARD_UUIDS,
       ...(!showAll && prefixes[0] ? { namePrefix: prefixes[0] } : {}),
@@ -54,3 +57,36 @@ export const nativeBackend: BleBackend = {
     return () => { stop = true; };
   },
 };
+
+/**
+ * KTM-only search: no list of headphones and TVs. Looks at bikes the phone is already linked to (a linked
+ * dashboard stops advertising), then scans for up to 8 s and keeps only KTM-group dashboards: your own bike,
+ * anything advertising the KTM dashboard service, or a KTM/Husqvarna/GASGAS name. Picks your bike, else the nearest.
+ */
+async function findKtm(): Promise<BleRef> {
+  const known = knownBikes();
+  const seen = new Map<string, Seen>();
+  try {
+    for (const d of await BleClient.getConnectedDevices([SVC_MAIN])) seen.set(d.deviceId, { id: d.deviceId, name: d.name, uuids: [SVC_MAIN], connected: true });
+  } catch { /* not supported */ }
+  let found = pickKtm([...seen.values()], known);
+  if (!found || !known.length) {
+    await new Promise<void>((resolve) => {
+      let done = false;
+      const finish = () => { if (done) return; done = true; clearTimeout(t); void BleClient.stopLEScan().catch(() => {}); resolve(); };
+      const t = setTimeout(finish, 8000);
+      BleClient.requestLEScan({ allowDuplicates: false }, (r) => {
+        seen.set(r.device.deviceId, { id: r.device.deviceId, name: r.localName ?? r.device.name, uuids: r.uuids ?? [], rssi: r.rssi });
+        const best = pickKtm([...seen.values()], known);
+        if (best && known.some((k) => k.id === best.id)) finish(); // your own bike: no need to keep looking
+      }).catch(() => finish());
+    });
+    found = pickKtm([...seen.values()], known);
+  }
+  if (!found) {
+    const err = new Error('No KTM dashboard found nearby. Turn the ignition on, close the official KTM app (it may be holding the bike), or tick "Show all nearby Bluetooth devices".');
+    (err as any).name = 'NoKtmFound';
+    throw err;
+  }
+  return { id: found.id, name: found.name || 'KTM dashboard' };
+}

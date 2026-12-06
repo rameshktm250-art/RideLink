@@ -73,6 +73,7 @@ export default function Connect() {
             <button className="btn flex-1" disabled={!support.supported || !bike?.bleDeviceId} onClick={() => ble.reconnect(bike?.bleDeviceId)}>Reconnect</button>
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={ble.showAll} onChange={(e) => ble.setShowAll(e.target.checked)} /> Show all nearby Bluetooth devices</label>
+          <div className="text-xs text-muted">{ble.showAll ? 'Lists every Bluetooth device so you can pick by hand.' : 'KTM bikes only: finds your dashboard and connects to it by itself.'}</div>
           {!ble.showAll && <input className="input" placeholder="Name prefixes, comma-separated (e.g. the first letters your bike advertises)" value={ble.namePrefixes} onChange={(e) => ble.setNamePrefixes(e.target.value)} />}
           <p className="text-xs text-muted">No VIN, chassis number or manufacturer account is needed to try a connection. If the bike’s own security refuses the link, this app does not and cannot bypass that.</p>
         </section>
