@@ -74,9 +74,15 @@ export function KtmConnectCard() {
         <div className={`text-lg font-extrabold ${tone}`}>{words[phase][0]}</div>
         <div className="text-sm text-muted">{words[phase][1]}</div>
       </div>
-      {ble.state === 'connected' && dash.state === 'ready' && !navigating && (
+      {ble.state === 'connected' && dash.state === 'ready'
+        ? <button className="btn press w-full" onClick={ble.disconnect}>Disconnect</button>
+        : <button className="btn btn-primary press w-full !min-h-14 text-lg" disabled={busy} onClick={connect}>{busy ? <><span className="spinner" /> {words[phase][0]}</> : <><Icon name="bluetooth" size={20} /> Connect my KTM</>}</button>}
+      {(() => {
+        const why = ble.state !== 'connected' ? 'Connect the bike first' : dash.state !== 'ready' ? 'Wait for Ready ✓ (approve “add device” on the TFT)' : navigating ? 'End the current navigation first' : '';
+        return (
         <div className="space-y-2 rounded-2xl bg-panel2 p-3">
-          <button className="btn btn-primary press w-full" disabled={testing} onClick={runTest}>{testing ? 'Look at the TFT now…' : 'Test TFT (show a sample arrow)'}</button>
+          <button className="btn btn-primary press w-full" disabled={testing || !!why} onClick={runTest}>{testing ? 'Look at the TFT now…' : 'Test TFT (show a sample arrow)'}</button>
+          {why && <div className="text-xs font-semibold text-amber-300">{why}</div>}
           <div className="text-xs text-muted">On the TFT for 10 s: a right-turn arrow with 150 m and “RideLink test”.</div>
           <details className="text-xs text-muted"><summary className="cursor-pointer font-semibold">What did you see?</summary>
             <ul className="mt-1 list-disc space-y-1 pl-4">
@@ -94,10 +100,8 @@ export function KtmConnectCard() {
           <button className="btn press w-full !border-accent text-accent" onClick={repair}>No arrow? Re-pair (new keys)</button>
           <div className="text-xs text-muted">Using the official KTM app gives the TFT new keys for your phone, so RideLink’s saved ones stop working. Re-pair fixes that: tap it, approve “add device” on the TFT if it asks, wait for Ready ✓, then Test again. </div>
         </div>
-      )}
-      {ble.state === 'connected' && dash.state === 'ready'
-        ? <button className="btn press w-full" onClick={ble.disconnect}>Disconnect</button>
-        : <button className="btn btn-primary press w-full !min-h-14 text-lg" disabled={busy} onClick={connect}>{busy ? <><span className="spinner" /> {words[phase][0]}</> : <><Icon name="bluetooth" size={20} /> Connect my KTM</>}</button>}
+        );
+      })()}
       <div className="flex items-center justify-between gap-3">
         <button className="qa press !py-1.5 text-xs" onClick={() => setGuide(true)}><Icon name="info" size={14} /> How to connect</button>
         <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); setAutoDash(e.target.checked); }} /> Auto-connect</label>
