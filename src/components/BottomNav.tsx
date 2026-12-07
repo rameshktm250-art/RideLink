@@ -4,7 +4,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 const tabs = [
   // one matching set (24 px grid, rounded 2 px strokes, Gen 3 route-to-arrow for Navigate)
   { to: '/', label: 'Navigate', d: 'M6 21c0-5.5 6-5 6-10.5M12 3l5.2 7.4L12 8.6l-5.2 1.8z' },
-  { to: '/garage', label: 'Garage', d: 'M5.5 19a3 3 0 100-6 3 3 0 000 6zm13 0a3 3 0 100-6 3 3 0 000 6zM5.5 16l3.2-4.5h3.3l1.5 3h2.2l2.8-6.5M9.5 11.5l1.3-2.3h4.4l1.6 2.3M17 8h2.5' },
+  { to: '/garage', label: 'Garage', d: 'M5.5 19.5a3 3 0 100-6 3 3 0 000 6zm13 0a3 3 0 100-6 3 3 0 000 6zM3.5 11.5l5.5 1c.9-2.2 2.2-3 4.3-3h2l1.4 2.2-2.6 3.8h-3.6L9 12.5M5.5 16.5l5-1.5M18.5 16.5l-2.4-7.3M14.8 8.4h2.8' },
   { to: '/connect', label: 'Connect', d: 'M3.5 7.5a3 3 0 013-3h11a3 3 0 013 3v7a3 3 0 01-3 3h-11a3 3 0 01-3-3zM8 14.5a4 4 0 018 0M12 14.5l2.6-2.6M9 21h6' },
   { to: '/places', label: 'Places', d: 'M12 21.5s7-6.3 7-11.5A7 7 0 005 10c0 5.2 7 11.5 7 11.5zM12 6.6l1 2 2.2.3-1.6 1.6.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.6 2.2-.3z' },
   { to: '/rides', label: 'Timeline', d: 'M3.6 12a8.4 8.4 0 102.5-6M3 3.8V8h4.2M12 7.6V12l3.2 2' },

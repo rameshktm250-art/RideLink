@@ -201,7 +201,7 @@ export default function Navigate() {
   const then = route?.steps[s.stepIndex + 2];
   const next = route?.steps[s.stepIndex + 1];
   const thenGap = then && next ? Math.max(0, then.startAlongM - next.startAlongM) : undefined;
-  const sheetPeek = navigating ? 92 : preview ? 168 : 72;
+  const sheetPeek = navigating ? 92 : preview ? (route ? 142 : 84) : 72;
   // a new route opens the sheet like the mockup: route source, routes and Start all visible
   useEffect(() => { if (preview && nav.routes.length) setSnap('half'); }, [preview, nav.routes.length]); // eslint-disable-line
   const btState: 'off' | 'bike' | 'dash' = dashLinked ? 'dash' : ble.state === 'connected' ? 'bike' : 'off';
@@ -224,12 +224,26 @@ export default function Navigate() {
   );
 
   // mockup: the destination is in the search bar; the sheet shows route source, routes and a big Start
+  // route sheet header: always shows the essentials, so the sheet is never blank when slid down
+  const rt = route ? (route.trafficDurationS ?? route.durationS) : 0;
   const previewHeader = route || nav.loading || nav.error ? (
-    <div className="flex items-center gap-2 px-4 pb-1">
-      <div className="min-w-0 flex-1 truncate text-[13px] text-muted">{route ? `Arrive ${formatClock(new Date(Date.now() + (route.trafficDurationS ?? route.durationS) * 1000))}` : nav.loading ? 'Finding routes…' : 'No route'}</div>
-      <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onClick={toggleFav} aria-label={isFav ? 'Remove favourite' : 'Save favourite'}><Icon name="star" size={19} className={isFav ? 'fill-accent text-accent' : ''} /></button>
-      <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onClick={() => share()} aria-label="Share"><Icon name="share" size={19} /></button>
-      <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onClick={nav.clear} aria-label="Close"><Icon name="close" size={19} /></button>
+    <div className="px-4 pb-2">
+      <div className="flex items-center gap-1">
+        <div className="min-w-0 flex-1">
+          {route ? (
+            <>
+              <div className="rcard-time !text-[22px] leading-none">{formatDuration(rt)}</div>
+              <div className="mt-1 truncate text-[12.5px] text-muted">{formatDistance(route.distanceM, st.units)} · Arrive {formatClock(new Date(Date.now() + rt * 1000))}</div>
+            </>
+          ) : <div className="py-2 text-[14px] text-muted">{nav.loading ? 'Finding routes…' : 'No route found'}</div>}
+        </div>
+        <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onPointerDown={(e) => e.stopPropagation()} onClick={toggleFav} aria-label={isFav ? 'Remove favourite' : 'Save favourite'}><Icon name="star" size={19} className={isFav ? 'fill-accent text-accent' : ''} /></button>
+        <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onPointerDown={(e) => e.stopPropagation()} onClick={() => share()} aria-label="Share"><Icon name="share" size={19} /></button>
+        <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onPointerDown={(e) => e.stopPropagation()} onClick={nav.clear} aria-label="Close"><Icon name="close" size={19} /></button>
+      </div>
+      {route && snap === 'peek' && (
+        <button className="start-big press mt-2.5 !min-h-[46px] !text-[16px]" onClick={(e) => { e.stopPropagation(); void askCompass(); nav.start(); }} onPointerDown={(e) => e.stopPropagation()}><Icon name="play" size={18} /> Start</button>
+      )}
     </div>
   ) : null;
 

@@ -142,8 +142,8 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
       if (following && !sel) return [];
       // while riding, only the road ahead is drawn (ridden part disappears, like Google Maps)
       if (following && sel && progressM > 0 && r.cum?.length === r.path.length) r = { ...r, path: aheadOf(r.path, r.cum, progressM), traffic: undefined };
-      const casing = new google.maps.Polyline({ path: r.path, map: map.current!, zIndex: sel ? 9 : 0, strokeColor: sel ? '#000' : '#3f3f46', strokeOpacity: sel ? 0.55 : 0.5, strokeWeight: sel ? 12 : 9 });
-      const line = new google.maps.Polyline({ path: r.path, map: map.current!, zIndex: sel ? 10 : 1, strokeColor: sel ? acc : '#9aa0aa', strokeOpacity: sel ? 1 : 0.85, strokeWeight: sel ? 8 : 6 });
+      const casing = new google.maps.Polyline({ path: r.path, map: map.current!, zIndex: sel ? 9 : 0, strokeColor: '#000', strokeOpacity: sel ? 0.55 : 0, strokeWeight: sel ? 12 : 9 });
+      const line = new google.maps.Polyline({ path: r.path, map: map.current!, zIndex: sel ? 10 : 1, strokeColor: acc, strokeOpacity: sel ? 1 : 0.38, strokeWeight: sel ? 8 : 5 });
       line.addListener('click', () => onSelectRoute?.(i));
       casing.addListener('click', () => onSelectRoute?.(i));
       const out = [casing, line];
