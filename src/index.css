@@ -263,8 +263,8 @@ button[role="tab"]:active { transform: scale(.95); }
 @media (prefers-reduced-motion: reduce) { .shift-leds.strobe > span { animation: none; background: #ff2a2a; } }
 
 /* ───── GPS / data / Wi-Fi / offline-map status strip ───── */
-.status-strip { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; height: 26px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 70%, transparent); border: 1px solid var(--line); }
-.status-item { display: inline-flex; align-items: center; gap: 2px; height: 16px; transition: color .3s, opacity .3s; }
+.status-strip { position: relative; display: inline-flex; align-items: center; gap: 9px; padding: 3px 9px; height: 22px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 70%, transparent); border: 1px solid var(--line); }
+.status-item { display: inline-flex; align-items: center; gap: 2px; height: 13px; transition: color .3s, opacity .3s; }
 .status-item.is-off { opacity: .45; }
 .status-tag { font: 800 9.5px/1 var(--font); letter-spacing: -.01em; }
 .status-item.weak svg, .status-item.searching svg { animation: statusBlink 1.6s ease-in-out infinite; }
@@ -400,3 +400,27 @@ button[role="tab"]:active { transform: scale(.95); }
 .lo-bar span { display: block; height: 100%; background: var(--accent, #ff6a00); transform-origin: left; animation: loLoad 2.1s .1s cubic-bezier(.4,0,.2,1) both; }
 @keyframes loLoad { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .lo-intro *, .lo-intro { animation-duration: .01s !important; animation-delay: 0s !important; } }
+
+/* ── "Route" intro ── */
+.rt-intro { position: fixed; inset: 0; z-index: 100; overflow: hidden; background: radial-gradient(140% 90% at 50% 38%, #17191e 0%, #0b0b0d 55%, #060607 100%); color: #fff; font-family: var(--font);
+  display: flex; align-items: center; justify-content: center; transition: opacity .45s ease, transform .45s cubic-bezier(.4,0,.2,1); }
+.rt-intro.leave { opacity: 0; transform: scale(1.06); pointer-events: none; }
+.rt-route { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rt-route { animation: rtDim .5s 1.3s ease forwards; }
+@keyframes rtDim { to { opacity: .45; } }
+.rt-route path { fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: rtDraw .95s .1s cubic-bezier(.55,.05,.25,1) forwards; }
+.rt-line { stroke: #ff7a10; stroke-width: 7; }
+.rt-glow { stroke: rgba(255,106,0,.28); stroke-width: 22; }
+@keyframes rtDraw { to { stroke-dashoffset: 0; } }
+.rt-start { fill: #fff; stroke: #ff6a00; stroke-width: 5; opacity: 0; animation: rtFade .25s .05s ease forwards; }
+@keyframes rtFade { to { opacity: 1; } }
+.rt-core { position: relative; display: flex; flex-direction: column; align-items: center; margin-top: -40px; padding: 0 20px; }
+.rt-icon { border-radius: 26px; box-shadow: 0 18px 50px rgba(255,106,0,.28), 0 10px 30px rgba(0,0,0,.6); opacity: 0; transform: scale(.4); animation: rtLand .55s .95s cubic-bezier(.2,1.45,.35,1) forwards; }
+@keyframes rtLand { to { opacity: 1; transform: none; } }
+.rt-name { margin-top: 22px; font-size: 32px; font-weight: 800; letter-spacing: -.01em; opacity: 0; transform: translateY(14px); animation: rtUp .5s 1.2s cubic-bezier(.2,.9,.25,1) forwards; }
+.rt-name span { color: var(--accent, #ff6a00); }
+.rt-tag { margin-top: 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .34em; color: #9b9ba3; opacity: 0; transform: translateY(10px); animation: rtUp .5s 1.35s cubic-bezier(.2,.9,.25,1) forwards; }
+@keyframes rtUp { to { opacity: 1; transform: none; } }
+.rt-by { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 30px); text-align: center; font-size: 10.5px; font-weight: 600; letter-spacing: .3em; color: #77777f; opacity: 0; animation: rtFade .5s 1.45s ease forwards; }
+.rt-by b { color: var(--accent, #ff6a00); font-weight: 800; letter-spacing: .12em; }
+@media (prefers-reduced-motion: reduce) { .rt-intro *, .rt-intro { animation-duration: .01s !important; animation-delay: 0s !important; } }

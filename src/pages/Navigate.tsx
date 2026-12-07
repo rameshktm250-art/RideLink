@@ -430,7 +430,6 @@ export default function Navigate() {
             {route && (
               <div className="space-y-2 pt-1">
                 <button className="start-big press" onClick={() => { void askCompass(); nav.start(); }}><Icon name="play" size={20} /> Start</button>
-                <button className="start-small press" onClick={() => nav.start({ simulate: true })}><Icon name="play" size={15} /> Test ride</button>
               </div>
             )}
             {!nav.loading && nav.routes.length > 0 && <RideWeatherCard route={nav.routes[Math.max(0, nav.selected)]} />}

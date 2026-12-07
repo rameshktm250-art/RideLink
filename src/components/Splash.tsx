@@ -34,32 +34,35 @@ const TAGLINE = 'RIDE · LINK · RACE';
 const POWERED_BY = 'RoMi';
 
 /**
- * Opening intro, "lights out" (plays on every open, ~2.6 s, tap to skip):
- * orange / white / graphite stripes sweep in (like the original intro), five start lights come on one by one,
- * the Gen 3 icon spins in, GEN3 CONNECT slams in with a light glint, the tagline and "POWERED BY RoMi" follow,
- * then the lights go out and the whole panel launches upward. Only transform/opacity animations: smooth on iPhone.
+ * Opening intro, "Route" (plays on every open, ~2.4 s, tap to skip). Built from the app's own look:
+ * a glowing orange route draws itself up the screen like a ride on the map, the Gen 3 icon lands where the route ends,
+ * "Gen3 Connect" and the tagline rise in, then everything gently zooms and fades into the app.
+ * Only opacity / transform / stroke animations, no skews or masks, so it looks the same on every iPhone.
  */
 export function Splash({ onDone }: { onDone: () => void }) {
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const t1 = setTimeout(() => setLeaving(true), reduce ? 900 : 2250);
-    const t2 = setTimeout(onDone, reduce ? 1000 : 2850);
+    const t1 = setTimeout(() => setLeaving(true), reduce ? 700 : 2000);
+    const t2 = setTimeout(onDone, reduce ? 900 : 2450);
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [onDone]);
-  const skip = () => { if (leaving) return; setLeaving(true); setTimeout(onDone, 560); };
+  const skip = () => { if (leaving) return; setLeaving(true); setTimeout(onDone, 420); };
 
   return (
-    <div className={`lo-intro ${leaving ? 'leave' : ''}`} onClick={skip} role="dialog" aria-label="Gen3 Connect intro">
-      <span className="lo-slash a" /><span className="lo-slash b" /><span className="lo-slash c" />
-      <div className="lo-core">
-        <div className="lo-lights" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ animationDelay: `${0.42 + i * 0.12}s` }} />)}</div>
-        <div className="lo-icon"><GenIcon size={92} /></div>
-        <div className="lo-word"><span>GEN3</span> <span className="o">CONNECT</span><i className="lo-glint" /></div>
-        <div className="lo-tag">{TAGLINE}</div>
-        <div className="lo-by">POWERED BY <b>{POWERED_BY}</b></div>
+    <div className={`rt-intro ${leaving ? 'leave' : ''}`} onClick={skip} role="dialog" aria-label="Gen3 Connect intro">
+      {/* the route: from the bottom-left corner, sweeping up to where the icon lands */}
+      <svg className="rt-route" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path className="rt-glow" pathLength={1} d="M40 900 C 34 700, 28 470, 52 382 S 104 341, 142 341" />
+        <path className="rt-line" pathLength={1} d="M40 900 C 34 700, 28 470, 52 382 S 104 341, 142 341" />
+        <circle className="rt-start" cx="37" cy="790" r="9" />
+      </svg>
+      <div className="rt-core">
+        <div className="rt-icon"><GenIcon size={108} /></div>
+        <div className="rt-name">Gen3 <span>Connect</span></div>
+        <div className="rt-tag">{TAGLINE}</div>
       </div>
-      <div className="lo-bar"><span /></div>
+      <div className="rt-by">POWERED BY <b>{POWERED_BY}</b></div>
     </div>
   );
 }

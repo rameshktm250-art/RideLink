@@ -19,7 +19,7 @@ function Item({ label, level, words, children, tag }: { label: string; level: Le
   const off = level === 'off' || level === 'denied';
   return (
     <span className={`status-item ${level} ${off ? 'is-off' : ''}`} style={{ color: COLOR[level] }} role="img" aria-label={`${label}: ${words}`} title={`${label}: ${words}`}>
-      <svg width="14" height="14" viewBox="0 0 24 24">{children}</svg>
+      <svg width="13" height="13" viewBox="0 0 24 24">{children}</svg>
       {tag && <b className="status-tag">{tag}</b>}
     </span>
   );
@@ -50,14 +50,15 @@ export function StatusStrip({ className = '', up = false }: { className?: string
   return (
     <button ref={btn} className={`status-strip press pointer-events-auto ${className}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Connection status">
       <Item label="GPS" level={g} words={gpsWords}><Gps /></Item>
-      <Item label="Mobile data" level={cell} words={lw(cell, 'mobile data')} tag="Data"><Bars bars={cell === 'active' ? 4 : cell === 'weak' ? 2 : cell === 'off' ? 0 : 3} /></Item>
-      <Item label="Wi-Fi" level={wifi} words={lw(wifi, 'Wi-Fi')}><Wifi arcs={wifi === 'weak' ? 1 : 3} /></Item>
+      {/* one Data icon: shows Wi-Fi or mobile, whichever the phone is using right now */}
+      {conn.link === 'wifi' || (conn.link !== 'cellular' && wifi === 'active')
+        ? <Item label="Data (Wi-Fi)" level={wifi} words={lw(wifi, 'Wi-Fi')}><Wifi arcs={wifi === 'weak' ? 1 : 3} /></Item>
+        : <Item label="Data (mobile)" level={cell} words={lw(cell, 'mobile data')} tag="Data"><Bars bars={cell === 'active' ? 4 : cell === 'weak' ? 2 : cell === 'off' ? 0 : 3} /></Item>}
       <Item label="Offline map" level={off} words={offWords}><OffMap /></Item>
       {open && r && createPortal(
         <span className="status-pop pop" role="status" style={up ? { bottom: window.innerHeight - r.top + 8, left: Math.max(10, Math.min(r.left, window.innerWidth - 270)) } : { top: r.bottom + 8, left: Math.max(10, Math.min(r.left, window.innerWidth - 270)) }}>
           <span><b>GPS</b> {gpsWords}</span>
-          <span><b>Mobile data</b> {lw(cell, 'mobile data')}</span>
-          <span><b>Wi-Fi</b> {lw(wifi, 'Wi-Fi')}</span>
+          <span><b>Data</b> {conn.link === 'wifi' ? `Wi-Fi · ${lw(wifi, 'Wi-Fi')}` : conn.link === 'cellular' ? `Mobile · ${lw(cell, 'mobile data')}` : conn.online ? 'connected' : 'no connection'}</span>
           <span><b>Offline map</b> {offWords}</span>
           <span className="opacity-60">GPS works without internet. iOS picks Wi-Fi or mobile data; Gen3 Connect uses whichever is live and falls back to saved maps.</span>
         </span>, document.body)}
