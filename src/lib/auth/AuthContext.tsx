@@ -1,3 +1,5 @@
+import { moveLocalToCloud, pullSettings, pushSettings } from '../data/db';
+import { useSettings } from '../../state/settings';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { auth, firebaseConfigured, initFirebase } from './firebase';
 
@@ -35,12 +37,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (dead) return;
       off = m.onAuthStateChanged(auth!, (u) => {
         setUser(u ? { uid: u.uid, name: u.displayName ?? u.email?.split('@')[0] ?? 'Rider', email: u.email } : null);
+        if (u) void syncOnSignIn(u.uid);
         setMode('firebase');
         setLoading(false);
       });
     }).catch(() => setLoading(false));
     return () => { dead = true; off(); };
   }, []);
+
+  // settings changes upload a few seconds later (only when signed in to a cloud account)
+  useEffect(() => {
+    if (mode !== 'firebase' || !user) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const off = useSettings.subscribe(() => { clearTimeout(t); t = setTimeout(() => void pushSettings(user.uid).catch(() => {}), 3000); });
+    return () => { clearTimeout(t); off(); };
+  }, [mode, user]);
 
   const value = useMemo<Ctx>(() => ({
     user, mode, loading, cloudAvailable: firebaseConfigured,
@@ -63,4 +74,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }), [user, mode, loading]);
 
   return <C.Provider value={value}>{children}</C.Provider>;
+}
+
+/** after sign-in: bring this phone's data into the account once, and take saved settings from the account */
+async function syncOnSignIn(uid: string) {
+  try {
+    const fresh = !localStorage.getItem(`rl.movedToCloud.${uid}`);
+    await moveLocalToCloud(uid);
+    if (!fresh && (await pullSettings(uid))) location.reload();
+  } catch { /* offline: tries again next start */ }
 }

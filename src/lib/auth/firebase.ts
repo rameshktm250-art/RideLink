@@ -22,12 +22,14 @@ let ready: Promise<void> | null = null;
 export function initFirebase(): Promise<void> {
   if (!firebaseConfigured) return Promise.resolve();
   ready ??= (async () => {
-    const [{ initializeApp }, { getAuth }, { getFirestore }] = await Promise.all([
+    const [{ initializeApp }, fauth, fstore] = await Promise.all([
       import('firebase/app'), import('firebase/auth'), import('firebase/firestore'),
     ]);
     const app = initializeApp(cfg as Record<string, string>);
-    auth = getAuth(app);
-    firestore = getFirestore(app);
+    // inside the iPhone app, getAuth() can hang waiting for a web pop-up helper: use plain on-device persistence instead
+    auth = fauth.initializeAuth(app, { persistence: [fauth.indexedDBLocalPersistence, fauth.browserLocalPersistence] });
+    // keep a copy on the phone so everything still works with no signal; changes upload when you're back online
+    try { firestore = fstore.initializeFirestore(app, { localCache: fstore.persistentLocalCache() }); } catch { firestore = fstore.getFirestore(app); }
   })();
   return ready;
 }

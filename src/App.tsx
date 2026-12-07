@@ -33,6 +33,17 @@ export default function App() {
   const pending = useNav((n) => n.pendingTrip);
   const navigating = useNav((n) => n.mode === 'navigating');
   const [intro, setIntro] = useState(!recoveredLaunch); // the intro plays on every launch (not when iOS merely reloaded the view)
+  // also replay when you come back to the app after 3+ minutes away (iPhone keeps apps alive in the background)
+  useEffect(() => {
+    let hiddenAt = 0;
+    const on = () => {
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt > 180000 && useNav.getState().mode !== 'navigating') setIntro(true);
+      hiddenAt = 0;
+    };
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
   // slide pages left/right in tab order, like turning pages
   const isDark = useIsDark();
   useEffect(() => { document.documentElement.classList.toggle('dark', isDark); }, [isDark]);

@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { useState } from 'react';
 import { useAuth } from '../lib/auth/AuthContext';
 import { GenIcon } from '../components/Splash';
@@ -46,7 +47,9 @@ export default function Login() {
             {tab !== 'reset' && <input className="input" type="password" required minLength={6} placeholder="Password (6+ characters)" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={tab === 'up' ? 'new-password' : 'current-password'} />}
             <button className="btn btn-primary w-full" disabled={busy}>{tab === 'in' ? 'Sign in' : tab === 'up' ? 'Create free account' : 'Send reset link'}</button>
           </form>
-          {tab !== 'reset' && <button className="btn w-full" disabled={busy} onClick={() => run(a.signInGoogle)}>Continue with Google</button>}
+          {/* Google blocks its sign-in pop-up inside apps, so on iPhone you sign in with your Gmail address + a password */}
+          {tab !== 'reset' && !Capacitor.isNativePlatform() && <button className="btn w-full" disabled={busy} onClick={() => run(a.signInGoogle)}>Continue with Google</button>}
+          {tab === 'up' && <p className="text-xs text-muted">Use your Gmail address. Your data is saved to your own account and follows you to any phone.</p>}
           {msg && <div className={`rounded-xl p-3 text-sm ${msg.ok ? 'bg-green-950/60 text-green-300' : 'bg-red-950/60 text-red-300'}`}>{msg.t}</div>}
         </div>
       ) : (

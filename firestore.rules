@@ -1,7 +1,7 @@
 rules_version = '2';
+// Gen3 Connect: each rider can only read and write their own data (users/{their uid}/...).
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Each user can only read/write their own data. No VIN or any bike identifier is required.
     match /users/{uid}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
