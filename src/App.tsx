@@ -11,6 +11,7 @@ import Rides from './pages/Rides';
 import Maintenance from './pages/Maintenance';
 import Settings from './pages/Settings';
 import Offline from './pages/Offline';
+import { EdgeBack } from './components/EdgeBack';
 import Updates from './pages/Updates';
 import DataBackup from './pages/DataBackup';
 import { startUpdates } from './lib/native/updates';
@@ -114,6 +115,7 @@ export default function App() {
       </Routes>
       </div>
       {!navigating && <BottomNav />}
+      <EdgeBack />
     </>
   );
 }
