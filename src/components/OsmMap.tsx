@@ -9,10 +9,12 @@ import type { Place, Route } from '../lib/nav/types';
 import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
 import { installOfmProtocol, loadOfmStyle, diag } from '../lib/maps/tileProtocol';
 import { applyMapLook, type MapLook } from '../lib/maps/mapLook';
+import { navZoom } from '../lib/maps/navCam';
 import { useSettings } from '../state/settings';
 
 /** Google-style riding camera: zoomed in, tilted, heading-up, bike low on screen so you see the road ahead. */
-export const NAV_CAM = { zoom: 17.6, pitch: 55 };
+export const NAV_CAM = { zoom: 17, pitch: 55 };
+export { navZoom };
 /** big top padding pushes the bike down to about two-thirds of the screen, leaving the road ahead in view */
 const navPad = () => ({ top: Math.round(window.innerHeight * 0.45), bottom: 130, left: 0, right: 0 });
 
@@ -32,6 +34,8 @@ export interface OsmMapProps {
   routes: Route[]; selected: number; onSelectRoute?: (i: number) => void;
   position: LatLng | null; accuracy?: number | null; heading: number | null;
   destination: Place | null; via: Place[]; pins?: Place[];
+  /** the destination is a long-press dropped pin: draw a big orange pin */
+  droppedPin?: boolean;
   following: boolean; onMapClick?: (p: LatLng) => void; onPinClick?: (p: Place) => void;
   recenterSignal?: number; dark: boolean; bottomInset?: number;
   /** called when this phone can't draw the vector map, so the caller can switch renderer */
@@ -40,6 +44,9 @@ export interface OsmMapProps {
   onFreeCamera?: (free: boolean) => void;
   /** metres already ridden along the selected route (navigation only) */
   progressM?: number;
+  /** current speed, used for the Google-style zoom while riding */
+  speedKmh?: number;
+  overviewSignal?: number;
 }
 
 /** OpenFreeMap vector styles: free, no key, no limits. Map data © OpenStreetMap contributors. */
@@ -172,7 +179,7 @@ export default function OsmMap(p: OsmMapProps) {
       const sel = i === p.selected || p.selected < 0;
       if (sel && p.following && (p.progressM ?? 0) > 0 && r.cum?.length === r.path.length) {
         const { done, ahead } = splitAt(r.path, r.cum, p.progressM!);
-        if (done.length > 1) feats.push({ type: 'Feature', properties: { i, sel: 2 }, geometry: { type: 'LineString', coordinates: done.map(ll) } });
+        void done; // ridden part is not drawn: only the road ahead stays orange (like Google Maps)
         if (ahead.length > 1) feats.push({ type: 'Feature', properties: { i, sel: 1 }, geometry: { type: 'LineString', coordinates: ahead.map(ll) } });
       } else if (!p.following || sel) {
         feats.push({ type: 'Feature', properties: { i, sel: sel ? 1 : 0 }, geometry: { type: 'LineString', coordinates: r.path.map(ll) } });
@@ -193,9 +200,11 @@ export default function OsmMap(p: OsmMapProps) {
     const m = map.current; if (!m || !ready) return;
     markers.current.forEach((x) => x.remove());
     markers.current = [];
-    if (p.destination) markers.current.push(new maplibregl.Marker({ element: dot('#22c55e', 24) }).setLngLat(ll(p.destination.location)).addTo(m));
+    if (p.destination) markers.current.push(p.droppedPin
+      ? new maplibregl.Marker({ element: dropPin(), anchor: 'bottom' }).setLngLat(ll(p.destination.location)).addTo(m)
+      : new maplibregl.Marker({ element: dot('#22c55e', 24) }).setLngLat(ll(p.destination.location)).addTo(m));
     p.via.forEach((v, i) => markers.current.push(new maplibregl.Marker({ element: dot('#3b82f6', 22, String(i + 1)) }).setLngLat(ll(v.location)).addTo(m)));
-  }, [p.destination, p.via, ready]);
+  }, [p.destination, p.via, p.droppedPin, ready]);
 
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
@@ -234,7 +243,7 @@ export default function OsmMap(p: OsmMapProps) {
     const acc = m.getSource('acc') as GeoJSONSource | undefined;
     acc?.setData(p.accuracy && p.accuracy > 8 && !p.following ? { type: 'FeatureCollection', features: [circle(p.position, p.accuracy)] } : EMPTY);
     if (p.following && !freeCam.current) {
-      m.easeTo({ center: ll(p.position), zoom: NAV_CAM.zoom, bearing: p.heading ?? m.getBearing(), pitch: NAV_CAM.pitch, duration: 900, padding: navPad() });
+      m.easeTo({ center: ll(p.position), zoom: navZoom(p.speedKmh), bearing: p.heading ?? m.getBearing(), pitch: NAV_CAM.pitch, duration: 900, padding: navPad() });
     }
   }, [p.position, p.heading, p.following, p.accuracy, ready, rev]); // eslint-disable-line
 
@@ -243,15 +252,25 @@ export default function OsmMap(p: OsmMapProps) {
     if (freeCam.current) { freeCam.current = false; cb.current.onFreeCamera?.(false); }
     if (m && !p.following) m.easeTo({ pitch: 0, bearing: 0, duration: 500, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     // navigation starts: always fly down to the bike and follow it
-    if (m && p.following && p.position) m.easeTo({ center: ll(p.position), zoom: NAV_CAM.zoom, bearing: p.heading ?? 0, pitch: NAV_CAM.pitch, duration: 1400, padding: navPad() });
+    if (m && p.following && p.position) m.easeTo({ center: ll(p.position), zoom: navZoom(p.speedKmh), bearing: p.heading ?? 0, pitch: NAV_CAM.pitch, duration: 1400, padding: navPad() });
   }, [p.following]); // eslint-disable-line
 
   useEffect(() => {
     const m = map.current; if (!p.recenterSignal || !m || !p.position) return;
     if (freeCam.current) { freeCam.current = false; cb.current.onFreeCamera?.(false); }
-    if (p.following) m.easeTo({ center: ll(p.position), zoom: NAV_CAM.zoom, bearing: p.heading ?? m.getBearing(), pitch: NAV_CAM.pitch, duration: 700, padding: navPad() });
+    if (p.following) m.easeTo({ center: ll(p.position), zoom: navZoom(p.speedKmh), bearing: p.heading ?? m.getBearing(), pitch: NAV_CAM.pitch, duration: 700, padding: navPad() });
     else m.easeTo({ center: ll(p.position), zoom: 16, duration: 600 });
   }, [p.recenterSignal]); // eslint-disable-line
+
+  // Overview: whole route in view, flat; camera stays free until Re-center
+  useEffect(() => {
+    const m = map.current; const r = p.routes[Math.max(0, p.selected)];
+    if (!p.overviewSignal || !m || !r) return;
+    if (!freeCam.current) { freeCam.current = true; cb.current.onFreeCamera?.(true); }
+    const b = new maplibregl.LngLatBounds();
+    r.path.forEach((x) => b.extend(ll(x)));
+    m.fitBounds(b, { padding: { top: 160, bottom: 150, left: 40, right: 40 }, pitch: 0, bearing: 0, duration: 900 });
+  }, [p.overviewSignal]); // eslint-disable-line
 
   if (err) return <div className="grid h-full place-items-center bg-bg p-6 text-center text-sm text-muted">Map could not start: {err}</div>;
   return (
@@ -260,4 +279,11 @@ export default function OsmMap(p: OsmMapProps) {
       {tilesDown && !ready && <div className="pointer-events-none absolute inset-x-0 top-1/3 mx-auto w-fit rounded-2xl bg-black/80 px-4 py-2 text-center text-xs text-white/80">Map tiles need internet.<br />Routing, voice and the dashboard still work once a route is loaded.</div>}
     </div>
   );
+}
+
+/** big orange drop pin (mockup 7) with a little drop-in bounce */
+function dropPin() {
+  const el = document.createElement('div');
+  el.innerHTML = '<div class="drop-pin"><svg width="40" height="52" viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="#ff6a00"/><circle cx="12" cy="12" r="4.5" fill="#111"/></svg></div>';
+  return el;
 }

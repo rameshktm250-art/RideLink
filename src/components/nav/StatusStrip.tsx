@@ -1,23 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNav } from '../../state/nav';
+import { useRadio } from '../../lib/native/radio';
 import { useConnectivity, linkLevel, offlineLevel, gpsLevel, netQuality, type Level } from '../../lib/native/connectivity';
 
 const COLOR: Record<string, string> = { active: '#22c55e', weak: '#f59e0b', standby: 'color-mix(in srgb, var(--fg) 45%, transparent)', off: '#ef4444', searching: '#f59e0b', denied: '#ef4444' };
 
-const Gps = () => <path d="M12 2v3M12 19v3M2 12h3M19 12h3M12 7a5 5 0 100 10 5 5 0 000-10zm0 3.2a1.8 1.8 0 100 3.6 1.8 1.8 0 000-3.6z" />;
-const Cell = ({ bars }: { bars: number }) => <>{[0, 1, 2, 3].map((i) => <rect key={i} x={3 + i * 5} y={17 - i * 4} width="3" height={4 + i * 4} rx="1" fill={i < bars ? 'currentColor' : 'none'} />)}</>;
-const Wifi = ({ arcs }: { arcs: number }) => <>{[0, 1, 2].map((i) => <path key={i} d={['M8.5 15.5a5 5 0 017 0', 'M5.5 12.3a9.5 9.5 0 0113 0', 'M2.5 9a14 14 0 0119 0'][i]} opacity={i < arcs ? 1 : 0.3} />)}<circle cx="12" cy="19" r="1.4" fill="currentColor" /></>;
-const OffMap = () => <><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z" /><path d="M9 4v13.5M15 6.5V20" opacity=".5" /><path d="M12 9v5m-2.2-2.2L12 14l2.2-2.2" /></>;
+// compact iOS-style glyphs (filled, 14 px)
+const Gps = () => <path d="M20.5 3.5L3.6 10.6c-.8.3-.7 1.4.1 1.6l6.6 1.5 1.5 6.6c.2.8 1.3.9 1.6.1z" fill="currentColor" />;
+const Bars = ({ bars }: { bars: number }) => <>{[0, 1, 2, 3].map((i) => <rect key={i} x={1 + i * 5.6} y={16 - i * 4} width="3.8" height={5 + i * 4} rx="1.2" fill="currentColor" opacity={i < bars ? 1 : 0.28} />)}</>;
+const Wifi = ({ arcs }: { arcs: number }) => <>
+  <path d="M12 19.5l2.6-3.2a4.2 4.2 0 00-5.2 0z" fill="currentColor" />
+  <path d="M5.3 11.4a10.4 10.4 0 0113.4 0l-1.9 2.4a7.4 7.4 0 00-9.6 0z" fill="currentColor" opacity={arcs >= 2 ? 1 : 0.28} />
+  <path d="M1.8 7.1a16 16 0 0120.4 0l-1.9 2.4a13 13 0 00-16.6 0z" fill="currentColor" opacity={arcs >= 3 ? 1 : 0.28} />
+</>;
+const OffMap = () => <><path d="M3 6.5l5.5-2.2 7 2.4L21 4.5v13l-5.5 2.2-7-2.4L3 19.5z" fill="currentColor" opacity=".3" /><path d="M12 7.5v7m-3-3l3 3 3-3" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" /></>;
 
-function Item({ label, level, words, children }: { label: string; level: Level | 'searching' | 'denied'; words: string; children: React.ReactNode }) {
+function Item({ label, level, words, children, tag }: { label: string; level: Level | 'searching' | 'denied'; words: string; children: React.ReactNode; tag?: string }) {
   const off = level === 'off' || level === 'denied';
   return (
-    <span className={`status-item ${level}`} style={{ color: COLOR[level] }} role="img" aria-label={`${label}: ${words}`} title={`${label}: ${words}`}>
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        {children}
-        {off && <path d="M4 4l16 16" stroke="currentColor" strokeWidth="2.2" />}
-      </svg>
+    <span className={`status-item ${level} ${off ? 'is-off' : ''}`} style={{ color: COLOR[level] }} role="img" aria-label={`${label}: ${words}`} title={`${label}: ${words}`}>
+      <svg width="14" height="14" viewBox="0 0 24 24">{children}</svg>
+      {tag && <b className="status-tag">{tag}</b>}
     </span>
   );
 }
@@ -31,6 +35,7 @@ export function StatusStrip({ className = '', up = false }: { className?: string
   const position = useNav((n) => n.position), accuracy = useNav((n) => n.accuracy), gpsError = useNav((n) => n.gpsError), lastFixAt = useNav((n) => n.lastFixAt);
   const nav = { position, accuracy, gpsError, lastFixAt };
   const conn = useConnectivity();
+  const gen = useRadio((r) => r.gen);
   const [, tick] = useState(0);
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
@@ -47,16 +52,16 @@ export function StatusStrip({ className = '', up = false }: { className?: string
   return (
     <button ref={btn} className={`status-strip press pointer-events-auto ${className}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Connection status">
       <Item label="GPS" level={g} words={gpsWords}><Gps /></Item>
-      <Item label="Mobile data" level={cell} words={lw(cell, 'mobile data')}><Cell bars={cell === 'active' ? 4 : cell === 'weak' ? 2 : 4} /></Item>
+      <Item label="Mobile data" level={cell} words={`${gen ? gen + ' · ' : ''}${lw(cell, 'mobile data')}`} tag={gen || undefined}><Bars bars={cell === 'active' ? 4 : cell === 'weak' ? 2 : cell === 'off' ? 0 : 3} /></Item>
       <Item label="Wi-Fi" level={wifi} words={lw(wifi, 'Wi-Fi')}><Wifi arcs={wifi === 'weak' ? 1 : 3} /></Item>
       <Item label="Offline map" level={off} words={offWords}><OffMap /></Item>
       {open && r && createPortal(
         <span className="status-pop pop" role="status" style={up ? { bottom: window.innerHeight - r.top + 8, left: Math.max(10, Math.min(r.left, window.innerWidth - 270)) } : { top: r.bottom + 8, left: Math.max(10, Math.min(r.left, window.innerWidth - 270)) }}>
           <span><b>GPS</b> {gpsWords}</span>
-          <span><b>Mobile data</b> {lw(cell, 'mobile data')}</span>
+          <span><b>Mobile data</b> {gen ? `${gen} · ` : ''}{lw(cell, 'mobile data')}</span>
           <span><b>Wi-Fi</b> {lw(wifi, 'Wi-Fi')}</span>
           <span><b>Offline map</b> {offWords}</span>
-          <span className="opacity-60">GPS works without internet. iOS picks Wi-Fi or mobile data; RideLink uses whichever is live and falls back to saved maps.</span>
+          <span className="opacity-60">GPS works without internet. iOS picks Wi-Fi or mobile data; Gen3 Connect uses whichever is live and falls back to saved maps.</span>
         </span>, document.body)}
     </button>
   );

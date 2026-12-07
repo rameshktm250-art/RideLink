@@ -21,6 +21,8 @@ const P: Record<string, string> = {
   plus: 'M12 5v14M5 12h14',
   chevronUp: 'M6 15l6-6 6 6',
   chevronDown: 'M6 9l6 6 6-6',
+  cloud: 'M7 18h10.5a4 4 0 00.6-7.96A6 6 0 006.4 9.2 4.5 4.5 0 007 18z',
+  refresh: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7',
   user: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1.5-4 5-6 8-6s6.5 2 8 6',
   timeline: 'M4 19h16M6 15l4-5 3 3 5-7',
   map: 'M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20',

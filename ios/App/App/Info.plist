@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>RideLink</string>
+        <string>Gen3 Connect</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -25,15 +25,15 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>RideLink uses the camera only when you take a profile or bike photo.</string>
+	<string>Gen3 Connect uses the camera only when you take a profile or bike photo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>RideLink lets you pick a profile or bike photo from your library.</string>
+	<string>Gen3 Connect lets you pick a profile or bike photo from your library.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>RideLink uses Bluetooth to find and connect to your motorcycle.</string>
+	<string>Gen3 Connect uses Bluetooth to find and connect to your motorcycle.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>RideLink uses your location to show your position and give turn-by-turn directions.</string>
+	<string>Gen3 Connect uses your location to show your position and give turn-by-turn directions.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>RideLink keeps navigating while your phone is locked or in your pocket.</string>
+	<string>Gen3 Connect keeps navigating while your phone is locked or in your pocket.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

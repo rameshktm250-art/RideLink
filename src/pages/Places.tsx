@@ -55,7 +55,7 @@ export default function Places() {
   const shareNow = async (viaContact?: Contact) => {
     const link = myLink();
     if (!link) { setShareMsg('No GPS fix yet. Open Navigate and allow location first.'); return; }
-    const text = `My current location (shared from RideLink): ${link}`;
+    const text = `My current location (shared from Gen3 Connect): ${link}`;
     if (viaContact) { window.open(`sms:${viaContact.phone}?body=${encodeURIComponent(text)}`, '_blank'); return; }
     if (navigator.share) { try { await navigator.share({ text }); } catch { /* cancelled */ } }
     else { await navigator.clipboard?.writeText(text); setShareMsg('Link copied.'); }

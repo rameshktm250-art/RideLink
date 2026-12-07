@@ -7,6 +7,7 @@ import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
 import { DemoMap } from './DemoMap';
 import { useSettings } from '../state/settings';
 import { engine } from '../lib/maps/engine';
+import { navZoom } from '../lib/maps/navCam';
 
 const OsmMap = lazy(() => import('./OsmMap'));
 const SimpleMap = lazy(() => import('./SimpleMap'));
@@ -33,6 +34,10 @@ interface Props {
   onFreeCamera?: (free: boolean) => void;
   /** metres ridden along the selected route */
   progressM?: number;
+  speedKmh?: number;
+  droppedPin?: boolean;
+  /** bump to show the whole route (Overview) */
+  overviewSignal?: number;
 }
 
 const dot = (color: string, size = 18) => {
@@ -74,7 +79,7 @@ export function MapView(p: Props) {
   return <GoogleMapView {...p} dark={isDark} />;
 }
 
-function GoogleMapView({ routes, selected, onSelectRoute, position, heading, destination, via, pins = [], following, onMapClick, onPinClick, recenterSignal, dark, accuracy, traffic, mapType = 'roadmap', bottomInset = 360 }: Props & { dark: boolean }) {
+function GoogleMapView({ routes, selected, onSelectRoute, position, heading, destination, via, pins = [], following, onMapClick, onPinClick, recenterSignal, dark, accuracy, traffic, mapType = 'roadmap', bottomInset = 360, onFreeCamera, progressM = 0, speedKmh = 0, droppedPin, overviewSignal }: Props & { dark: boolean }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<google.maps.Map | null>(null);
   const lines = useRef<google.maps.Polyline[]>([]);
@@ -87,6 +92,11 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
   const [ready, setReady] = useState(false);
   const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff6a00';
   const [err, setErr] = useState<string | null>(null);
+  // free camera: once you drag or pinch, the map stops following until you tap Re-center (same as the free map)
+  const free = useRef(false);
+  const ours = useRef(0);
+  const freeCb = useRef(onFreeCamera); freeCb.current = onFreeCamera;
+  const goFree = () => { if (!free.current) { free.current = true; freeCb.current?.(true); } };
   const clickRef = useRef(onMapClick);
   clickRef.current = onMapClick;
 
@@ -104,6 +114,9 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
           colorScheme: dark ? google.maps.ColorScheme.DARK : google.maps.ColorScheme.LIGHT,
         });
         map.current.addListener('click', (e: google.maps.MapMouseEvent) => e.latLng && clickRef.current?.({ lat: e.latLng.lat(), lng: e.latLng.lng() }));
+        map.current.addListener('dragstart', goFree);
+        // pinch / zoom buttons: a zoom change we didn't make ourselves means the rider took over
+        map.current.addListener('zoom_changed', () => { if (Date.now() - ours.current > 700) goFree(); });
         setReady(true);
       } catch (e: any) { setErr(e.message); }
     })();
@@ -126,6 +139,9 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
     const acc = accent();
     lines.current = routes.flatMap((r, i) => {
       const sel = i === selected;
+      if (following && !sel) return [];
+      // while riding, only the road ahead is drawn (ridden part disappears, like Google Maps)
+      if (following && sel && progressM > 0 && r.cum?.length === r.path.length) r = { ...r, path: aheadOf(r.path, r.cum, progressM), traffic: undefined };
       const casing = new google.maps.Polyline({ path: r.path, map: map.current!, zIndex: sel ? 9 : 0, strokeColor: sel ? '#000' : '#3f3f46', strokeOpacity: sel ? 0.55 : 0.5, strokeWeight: sel ? 12 : 9 });
       const line = new google.maps.Polyline({ path: r.path, map: map.current!, zIndex: sel ? 10 : 1, strokeColor: sel ? acc : '#9aa0aa', strokeOpacity: sel ? 1 : 0.85, strokeWeight: sel ? 8 : 6 });
       line.addListener('click', () => onSelectRoute?.(i));
@@ -144,7 +160,7 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
       routes[selected].path.forEach((pt) => b.extend(pt));
       map.current.fitBounds(b, { top: 140, bottom: Math.round(bottomInset) + 20, left: 40, right: 70 });
     }
-  }, [routes, selected, ready, following, onSelectRoute]); // eslint-disable-line
+  }, [routes, selected, ready, following, onSelectRoute, following ? Math.round(progressM / 5) : 0]); // eslint-disable-line
 
   // destination + via markers
   useEffect(() => {
@@ -154,9 +170,9 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
     const set = (id: string, pos: LatLng, content: HTMLElement) => {
       markers.current[id] = new google.maps.marker.AdvancedMarkerElement({ map: map.current!, position: pos, content });
     };
-    if (destination) set('dest', destination.location, dot('#22c55e', 22));
+    if (destination) set('dest', destination.location, droppedPin ? dropPinEl() : dot('#22c55e', 22));
     via.forEach((v, i) => set(`via${i}`, v.location, dot('#3b82f6', 16)));
-  }, [destination, via, ready]);
+  }, [destination, via, ready, droppedPin]);
 
   // nearby pins
   useEffect(() => {
@@ -188,15 +204,54 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
       accCircle.current.setCenter(position); accCircle.current.setRadius(accuracy); accCircle.current.setMap(map.current);
     } else accCircle.current?.setMap(null);
     if (riderArrow.current && heading != null) riderArrow.current.style.transform = `rotate(${heading}deg)`;
-    if (following) map.current.moveCamera({ center: position, zoom: 17, heading: heading ?? 0, tilt: 45 });
+    if (following && !free.current) follow();
   }, [position, heading, following, ready, accuracy]); // eslint-disable-line
+
+  // Google-style riding camera: tilted, heading-up, zoom eases out with speed, bike low on screen
+  function follow() {
+    if (!map.current || !position) return;
+    const zoom = navZoom(speedKmh), h = heading ?? 0;
+    const ahead = 70 * Math.pow(2, 17 - zoom); // metres: centre the camera ahead so the bike sits low
+    const rad = (h * Math.PI) / 180;
+    const center = { lat: position.lat + (ahead * Math.cos(rad)) / 111320, lng: position.lng + (ahead * Math.sin(rad)) / (111320 * Math.cos((position.lat * Math.PI) / 180)) };
+    ours.current = Date.now();
+    map.current.moveCamera({ center, zoom, heading: h, tilt: 55 });
+  }
+  useEffect(() => { if (!following && free.current) { free.current = false; freeCb.current?.(false); } }, [following]);
 
   useEffect(() => {
     if (!recenterSignal || !map.current || !position) return;
-    map.current.panTo(position);
-    map.current.setZoom(16);
+    free.current = false; freeCb.current?.(false);
+    if (following) { follow(); return; }
+    ours.current = Date.now();
+    map.current.moveCamera({ center: position, zoom: 16, tilt: 0, heading: 0 });
   }, [recenterSignal]); // eslint-disable-line
+
+  // Overview: whole remaining route in view (camera goes free until Re-center)
+  useEffect(() => {
+    if (!overviewSignal || !map.current || !routes[selected]) return;
+    goFree();
+    const b = new google.maps.LatLngBounds();
+    routes[selected].path.forEach((pt) => b.extend(pt));
+    map.current.moveCamera({ tilt: 0, heading: 0 });
+    map.current.fitBounds(b, { top: 150, bottom: 140, left: 40, right: 40 });
+  }, [overviewSignal]); // eslint-disable-line
 
   if (err) return <div className="grid h-full place-items-center bg-bg p-6 text-center text-sm text-muted">Map failed to load: {err}<br />Check the API key, billing and referrer restrictions.</div>;
   return <div ref={el} className="h-full w-full" />;
+}
+
+/** the part of the route still ahead of the rider */
+function aheadOf(path: LatLng[], cum: number[], alongM: number): LatLng[] {
+  if (alongM <= 0) return path;
+  let i = 0;
+  while (i < cum.length - 2 && cum[i + 1] <= alongM) i++;
+  const seg = cum[i + 1] - cum[i] || 1, t = Math.min(1, Math.max(0, (alongM - cum[i]) / seg));
+  const cut = { lat: path[i].lat + (path[i + 1].lat - path[i].lat) * t, lng: path[i].lng + (path[i + 1].lng - path[i].lng) * t };
+  return [cut, ...path.slice(i + 1)];
+}
+function dropPinEl() {
+  const el = document.createElement('div');
+  el.innerHTML = '<div class="drop-pin"><svg width="40" height="52" viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="#ff6a00"/><circle cx="12" cy="12" r="4.5" fill="#111"/></svg></div>';
+  return el;
 }

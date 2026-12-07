@@ -46,7 +46,7 @@ export default function Connect() {
             {isIOSBrowser() && (
               <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
                 <li><b>Free, 2 minutes:</b> open this same page in the free <b>Bluefy</b> browser from the App Store — it adds Web Bluetooth on iPhone.</li>
-                <li><b>Free, full features (screen-off navigation, all Bluetooth services):</b> install the RideLink iOS app with a free Apple ID. See docs/IOS.md.</li>
+                <li><b>Free, full features (screen-off navigation, all Bluetooth services):</b> install the Gen3 Connect iOS app with a free Apple ID. See docs/IOS.md.</li>
               </ul>
             )}
             <p className="mt-2 text-muted">You can still plan routes, navigate on the phone screen and try the simulated dashboard below.</p>

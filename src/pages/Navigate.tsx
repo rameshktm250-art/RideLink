@@ -63,6 +63,7 @@ export default function Navigate() {
   const [pasteHelp, setPasteHelp] = useState(false);
   const [account, setAccount] = useState(false);
   const [mapTypeOpen, setMapTypeOpen] = useState(false);
+  const [overview, setOverview] = useState(0);
   const [freeCam, setFreeCam] = useState(false);
   const [favFor, setFavFor] = useState<Place | null>(null);
   const [favEdit, setFavEdit] = useState<SavedPlace | undefined>(undefined);
@@ -132,7 +133,9 @@ export default function Navigate() {
   const onMapClick = useCallback(async (ll: { lat: number; lng: number }) => {
     if (navigating || preview) return;
     setDropped({ id: 'pin', name: 'Dropped pin', address: `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`, location: ll });
-    setDropped(await reverseGeocode(ll));
+    // keep the pin exactly where you tapped; the lookup only fills in the name/address
+    const g = await reverseGeocode(ll);
+    setDropped({ ...g, name: g.name || 'Dropped pin', location: ll });
   }, [navigating, preview]);
 
   const showNearby = async (k: NearbyKind, label: string) => {
@@ -156,7 +159,7 @@ export default function Navigate() {
     await nav.locateNow();
     const p = useNav.getState().position;
     if (p) setRecenter((n) => n + 1); // fly to the fix we just got (the first tap may have had none yet)
-    else setToast('Finding you… make sure Location is on for RideLink');
+    else setToast('Finding you… make sure Location is on for Gen3 Connect');
     if (p) { setMeAddr('Finding address…'); reverseGeocode(p).then((pl) => setMeAddr(pl.address && pl.address !== `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}` ? `${pl.name}, ${pl.address}` : pl.name)).catch(() => setMeAddr('')); }
   };
   const saveAs = (kind: 'home' | 'work', p: Place) => {
@@ -245,9 +248,9 @@ export default function Navigate() {
     <div className="fixed inset-x-0 top-0" style={{ bottom: 0 }} onPointerDownCapture={() => { void askCompass(); }}>
       <MapView
         routes={nav.routes} selected={nav.selected} onSelectRoute={(i) => { nav.select(i); setOpenRoute(null); }}
-        position={nav.position} accuracy={nav.accuracy} heading={heading} destination={nav.destination ?? dropped} via={nav.via}
+        position={nav.position} accuracy={nav.accuracy} heading={heading} destination={nav.destination ?? dropped} droppedPin={!nav.destination && !!dropped} via={nav.via}
         pins={pins} following={navigating} onMapClick={onMapClick} onPinClick={choose} recenterSignal={recenter}
-        onFreeCamera={setFreeCam} progressM={navigating ? Math.max(0, (nav.routes[Math.max(0, nav.selected)]?.distanceM ?? 0) - s.remainingDistanceM) : 0} traffic={st.trafficLayer} mapType={st.mapType} bottomInset={(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + (navigating ? 0 : 80)}
+        onFreeCamera={setFreeCam} speedKmh={nav.liveSpeedKmh} overviewSignal={overview} progressM={navigating ? Math.max(0, (nav.routes[Math.max(0, nav.selected)]?.distanceM ?? 0) - s.remainingDistanceM) : 0} traffic={st.trafficLayer} mapType={st.mapType} bottomInset={(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + (navigating ? 0 : 80)}
       />
 
       {/* ───────── top: search / turn banner ───────── */}
@@ -281,7 +284,7 @@ export default function Navigate() {
 
       {/* ───────── floating buttons ───────── */}
       <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: navigating ? 'calc(env(safe-area-inset-top) + 130px)' : 'calc(env(safe-area-inset-top) + 130px)' }}>
-        {!navigating && <button className={`fab press me-fab ${me ? 'on' : ''}`} onClick={() => (navigating ? setRecenter((n) => n + 1) : showMe())} aria-label="Me: show my current location"><Icon name="locate" size={18} /><span>ME</span></button>}
+        {!navigating && <button className={`fab press me-fab ${me ? 'on' : ''}`} onClick={() => (navigating ? setRecenter((n) => n + 1) : showMe())} aria-label="Me: show my current location"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg></button>}
         {eng === 'google' && <button className={`fab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>}
         {eng === 'google' && !navigating && <button className={`fab press ${st.mapType === 'hybrid' ? 'on' : ''}`} onClick={() => st.set('mapType', st.mapType === 'hybrid' ? 'roadmap' : 'hybrid')} aria-label="Satellite view"><Icon name="layers" /></button>}
         {eng === 'osm' && !navigating && <button className="fab press" onClick={() => setMapTypeOpen(true)} aria-label="Map type"><Icon name="layers" /></button>}
@@ -289,8 +292,12 @@ export default function Navigate() {
       </div>
 
       {/* re-center: only shows after you move/zoom the map yourself; sits just above the speed card's home spot */}
+      {navigating && freeCam && eng === 'google' && (
+        <button className="recenter-pill pop press absolute left-3 z-20 !bg-panel !text-fg" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 22}px + env(safe-area-inset-bottom))` }}
+          onClick={() => setOverview((n) => n + 1)} aria-label="Show the whole route">⤢ Overview</button>
+      )}
       {navigating && freeCam && (
-        <button className="recenter-pill pop press absolute left-3 z-20" style={{ bottom: (snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 16 }}
+        <button className="recenter-pill pop press absolute right-3 z-20" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 22}px + env(safe-area-inset-bottom))` }}
           onClick={() => setRecenter((n) => n + 1)} aria-label="Re-center on my bike">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="text-accent"><path d="M12 2l7 19-7-4-7 4z" /></svg>
           Re-center
@@ -299,26 +306,29 @@ export default function Navigate() {
 
       {/* compact speed card: orange above your speed alert; tap to cascade open RPM / gear / stats */}
       {showSpeed && (
-        <Draggable storageKey="rl.speedPos" resetEvent="rl:speed-reset"
-          defaultStyle={{ right: 12, bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10}px + ${navigating ? '0px' : 'var(--dock-space)'})` }}>
+        <Draggable key={navigating ? 'nav' : 'idle'} storageKey={navigating ? 'rl.speedPosNav' : 'rl.speedPos'} resetEvent="rl:speed-reset"
+          defaultStyle={navigating ? { left: 0, top: 'calc(env(safe-area-inset-top) + 196px)' } : { right: 12, bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10}px + var(--dock-space))` }}>
           <SpeedCard speedKmh={navigating ? s.speedKmh : nav.liveSpeedKmh} maxKmh={navigating ? nav.maxSpeed : undefined} plate={bike?.plate} simple />
         </Draggable>
       )}
 
-      {/* dropped pin card */}
+      {/* dropped pin card (mockup 7): sits above the sheet AND the dock, never behind them */}
       {dropped && !preview && !navigating && (
-        <div className="rise absolute inset-x-3 z-20 mx-auto max-w-xl" style={{ bottom: (snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10 }}>
-          <div className="card flex items-center gap-3 p-3 shadow-2xl">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-accent/15 text-accent"><Icon name="pin" /></span>
-            <div className="min-w-0 flex-1"><div className="truncate font-bold">{dropped.name}</div><div className="truncate text-xs text-muted">{dropped.address}</div></div>
-            <button className="btn btn-primary press !min-h-11" onClick={() => choose(dropped)}>Go</button>
-            <button className="fab press !h-11 !w-11" onClick={() => setDropped(null)} aria-label="Dismiss"><Icon name="close" /></button>
+        <div className="pin-card rise absolute inset-x-3 z-30 mx-auto max-w-xl" style={{ bottom: `calc(${sheetPeek + 12}px + var(--dock-space))` }}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0"><div className="text-[16px] font-bold">{dropped.name}</div><div className="truncate text-xs text-muted">{dropped.address}{nav.position ? ` · ${formatDistance(haversine(nav.position, dropped.location), st.units)}` : ''}</div></div>
+            <button className="press grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted" onClick={() => setDropped(null)} aria-label="Dismiss">✕</button>
+          </div>
+          <div className="mt-3 flex gap-2">
+            <button className="press flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 font-bold text-black" onClick={() => choose(dropped)}><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg>Directions</button>
+            <button className="press rounded-xl bg-panel2 px-4 py-2.5 font-semibold" onClick={() => setFavFor(dropped)}>☆ Save</button>
+            <button className="press rounded-xl bg-panel2 px-4 py-2.5" onClick={() => void share(`${dropped.name}\nhttps://maps.google.com/?q=${dropped.location.lat},${dropped.location.lng}`)} aria-label="Share">↗</button>
           </div>
         </div>
       )}
 
       {me && !navigating && !preview && nav.position && (
-        <div className="rise absolute inset-x-3 z-20 mx-auto max-w-xl" style={{ bottom: (snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10 }}>
+        <div className="rise absolute inset-x-3 z-30 mx-auto max-w-xl" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 12}px + var(--dock-space))` }}>
           <div className="mecard ktm-cut p-3">
             <div className="flex items-center gap-3">
               <span className="me-badge">ME</span>
@@ -420,7 +430,7 @@ export default function Navigate() {
             {route && (
               <div className="space-y-2 pt-1">
                 <button className="start-big press" onClick={() => { void askCompass(); nav.start(); }}><Icon name="play" size={20} /> Start</button>
-                <button className="press w-full py-1.5 text-center text-[13px] font-semibold text-muted" onClick={() => nav.start({ simulate: true })}>Test ride (no riding needed)</button>
+                <button className="start-small press" onClick={() => nav.start({ simulate: true })}><Icon name="play" size={15} /> Test ride</button>
               </div>
             )}
             {!nav.loading && nav.routes.length > 0 && <RideWeatherCard route={nav.routes[Math.max(0, nav.selected)]} />}

@@ -187,7 +187,7 @@ function PhotoViewer({ id, isCover, onClose, onCover, onDelete }: { id: string; 
 }
 
 function AddBike({ onCancel, onSave }: { onCancel: () => void; onSave: (b: Bike) => void }) {
-  const [f, setF] = useState({ nickname: '', modelId: MODELS[0].id, year: 2026, odometerKm: 0, plate: '', colour: '#ff6a00' });
+  const [f, setF] = useState({ nickname: '', modelId: 'duke250-gen3', year: 2026, odometerKm: 0, plate: '', colour: '#ff6a00' });
   const [photos, setPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);

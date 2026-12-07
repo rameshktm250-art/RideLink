@@ -49,8 +49,44 @@ export function SpeedCard({ speedKmh, maxKmh, plate, simple }: { speedKmh: numbe
   const nearShift = st.shiftLight && rpm != null && rpm >= st.shiftRpm - 1500;
   const src = tel.source === 'sim' ? 'SIM' : bikeSpeed != null ? 'BIKE' : 'GPS';
 
+  // ride average (only while moving) for the compact drop-down
+  const avg = useRef({ sum: 0, n: 0 });
+  useEffect(() => { if (raw > 3) { avg.current.sum += raw; avg.current.n++; } }, [raw]);
+  const avgKmh = avg.current.n ? avg.current.sum / avg.current.n : null;
+
+  if (simple) {
+    // mockup 5: compact card, compact two-column drop-down
+    const seg = 5, lit = Math.round(rpmFrac * seg);
+    return (
+      <div className={`speedcard simple pointer-events-auto ${over ? 'over' : ''} ${open ? 'open' : ''}`} role="group" aria-label={`Speed ${Math.round(raw)} kilometres per hour`}>
+        <button className="block w-full text-left" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Collapse speed details' : 'Expand speed details'}>
+          <div className="flex items-baseline gap-1.5 px-2.5 py-1.5">
+            <span className="speed-num tabular-nums">{Math.round(shown)}</span>
+            <span className="text-[10px] font-semibold opacity-70">KM/H</span>
+            {open && <span className={`ml-auto text-[9.5px] font-bold ${src === 'BIKE' ? 'text-green-400' : src === 'SIM' ? 'text-amber-400' : 'opacity-60'}`}>{over ? 'SLOW' : src}</span>}
+          </div>
+          {!open && nearShift && <div className="flex justify-center px-2 pb-1.5"><ShiftLeds /></div>}
+        </button>
+        <Expand open={open}>
+          <div className="px-2.5 pb-2">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10.5px] opacity-80">
+              <div>Max <b className="text-white">{maxKmh != null ? Math.round(maxKmh) : '—'}</b></div>
+              <div>Avg <b className="text-white">{avgKmh != null ? Math.round(avgKmh) : '—'}</b></div>
+              <div>Gear <b className="text-white">{gear == null ? '—' : gear === 0 ? 'N' : gear}</b></div>
+              <div>RPM <b className={red ? 'text-red-400' : 'text-white'}>{rpm != null ? `${(rpmShown / 1000).toFixed(1)}k` : '—'}</b></div>
+            </div>
+            <div className="mt-1.5 flex gap-[3px]">{Array.from({ length: seg }, (_, i) => (
+              <i key={i} className="h-[5px] flex-1 rounded-full" style={{ background: i < lit ? (i >= seg - 1 ? '#ef4444' : i >= seg - 2 ? '#facc15' : '#22c55e') : 'rgba(255,255,255,.12)' }} />))}
+            </div>
+            {rpm == null && <div className="mt-1 text-[9.5px] opacity-50">RPM/gear when the dashboard link is on</div>}
+          </div>
+        </Expand>
+      </div>
+    );
+  }
+
   return (
-    <div className={`speedcard pointer-events-auto ${simple ? 'simple' : 'ktm-cut'} ${over ? 'over' : ''}`} role="group" aria-label={`Speed ${Math.round(raw)} kilometres per hour`}>
+    <div className={`speedcard pointer-events-auto ${'ktm-cut'} ${over ? 'over' : ''}`} role="group" aria-label={`Speed ${Math.round(raw)} kilometres per hour`}>
       <button className="block w-full text-left" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Collapse speed details' : 'Expand speed details'}>
         <div className="flex items-end gap-2 px-3 pt-2">
           <span className={simple ? 'speed-num tabular-nums' : 'ktm-num text-[40px] leading-[.85] tabular-nums'}>{Math.round(shown)}</span>

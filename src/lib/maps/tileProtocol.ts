@@ -1,3 +1,4 @@
+import { useSettings } from '../../state/settings';
 import * as maplibregl from 'maplibre-gl';
 import { getCached, putCached, isTileUrl, offlineMaxZoom } from './offline';
 import { reportNet, reportOfflineHit, useConnectivity, rideTileBudget } from '../native/connectivity';
@@ -29,18 +30,20 @@ export function installOfmProtocol() {
     const tile = isTileUrl(url);
     const decode = (buf: ArrayBuffer) => (params.type === 'json' ? { data: JSON.parse(toOfm(new TextDecoder().decode(buf))) } : { data: buf });
     // tiles: saved offline copy first (works with no data); everything else: network first, saved copy as fallback
-    if (tile) { const c = await getCached(url); if (c) { diag.tilesOk++; diag.offlineHits++; if (!useConnectivity.getState().online) reportOfflineHit(); return decode(c); } }
+    // rider can switch offline maps off (Offline maps → Use offline maps): then the map always loads online
+    const offlineOn = useSettings.getState().useOffline !== false;
+    if (tile && offlineOn) { const c = await getCached(url); if (c) { diag.tilesOk++; diag.offlineHits++; if (!useConnectivity.getState().online) reportOfflineHit(); return decode(c); } }
     const t0 = performance.now();
     try {
       const res = await fetch(url, { signal: abort.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status} for ${url.replace(OFM, '')}`);
       const buf = await res.arrayBuffer();
       reportNet(true, performance.now() - t0);
-      if (tile) { diag.tilesOk++; if (rideTileBudget.left > 0) { rideTileBudget.left--; void putCached(url, buf.slice(0)); } } else void putCached(url, buf.slice(0));
+      if (tile) { diag.tilesOk++; if (offlineOn && rideTileBudget.left > 0) { rideTileBudget.left--; void putCached(url, buf.slice(0)); } } else void putCached(url, buf.slice(0));
       return decode(buf);
     } catch (e: any) {
       if (e?.name !== 'AbortError') reportNet(false, performance.now() - t0);
-      if (!tile) {
+      if (!tile && offlineOn) {
         const c = await getCached(url);
         if (c) {
           reportOfflineHit();

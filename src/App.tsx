@@ -1,4 +1,4 @@
-import { Navigate as Redirect, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate as Redirect, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useRef } from 'react';
 import { useAuth } from './lib/auth/AuthContext';
 import { BottomNav } from './components/BottomNav';
@@ -10,6 +10,13 @@ import Places from './pages/Places';
 import Rides from './pages/Rides';
 import Maintenance from './pages/Maintenance';
 import Settings from './pages/Settings';
+import Offline from './pages/Offline';
+import Updates from './pages/Updates';
+import DataBackup from './pages/DataBackup';
+import { startUpdates, useUpdates } from './lib/native/updates';
+import { startRadio } from './lib/native/radio';
+startRadio();
+void startUpdates();
 import { useEffect, useState } from 'react';
 import { Splash } from './components/Splash';
 import { useIsDark } from './lib/theme';
@@ -79,7 +86,7 @@ export default function App() {
       {splash}
       <OdometerSync />
       {liteNote && <div className="pop fixed inset-x-4 z-[80] mx-auto max-w-md rounded-2xl bg-black/90 px-4 py-3 text-center text-sm text-white" style={{ top: 'calc(env(safe-area-inset-top) + 70px)' }} onClick={() => setLiteNote(false)}>
-        The phone closed the 3D map to save memory, so RideLink switched to the light map to keep running. Your route is back. (Settings → Map style to change.)</div>}
+        The phone closed the 3D map to save memory, so Gen3 Connect switched to the light map to keep running. Your route is back. (Settings → Map style to change.)</div>}
       <div key={loc.pathname} className={`page-anim ${dir.current}`}>
       <Routes location={loc}>
         <Route path="/" element={<NavigatePage />} />
@@ -89,10 +96,29 @@ export default function App() {
         <Route path="/rides" element={<Rides />} />
         <Route path="/maintenance" element={<Maintenance />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/offline" element={<Offline />} />
+        <Route path="/updates" element={<Updates />} />
+        <Route path="/data" element={<DataBackup />} />
         <Route path="*" element={<Redirect to="/" replace />} />
       </Routes>
       </div>
       {!navigating && <BottomNav />}
+      <UpdateNudge hidden={navigating || loc.pathname === '/updates'} />
     </>
+  );
+}
+
+/** small pill when a new version is found at startup: one tap opens App updates */
+function UpdateNudge({ hidden }: { hidden: boolean }) {
+  const st = useUpdates((u) => u.status);
+  const go = useNavigate();
+  const [gone, setGone] = useState(false);
+  if (hidden || gone || st !== 'available') return null;
+  return (
+    <div className="upd-nudge pop" role="status">
+      New Gen3 Connect version
+      <button className="press" onClick={() => { setGone(true); go('/updates'); }}>Update</button>
+      <button className="press !bg-transparent !px-1 !text-muted" onClick={() => setGone(true)} aria-label="Later">✕</button>
+    </div>
   );
 }

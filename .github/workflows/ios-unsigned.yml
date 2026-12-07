@@ -37,7 +37,18 @@ jobs:
           VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          # in-app updates: the app knows which build it is
+          VITE_BUILD: ${{ github.run_number }}
         run: npm run build
+
+      - name: In-app update package (web-bundle.zip + version.json)
+        run: |
+          NATIVE_LEVEL=$(grep -oE 'NATIVE_LEVEL = [0-9]+' src/lib/native/updates.ts | grep -oE '[0-9]+$')
+          echo "NATIVE_LEVEL=$NATIVE_LEVEL" >> "$GITHUB_ENV"
+          (cd dist && zip -qry ../web-bundle.zip .)
+          MSG=$(git log -1 --pretty=%s | head -c 300 | sed 's/"/\\"/g')
+          printf '{"build":%s,"nativeLevel":%s,"notes":"%s"}\n' "${{ github.run_number }}" "$NATIVE_LEVEL" "$MSG" > version.json
+          cat version.json; ls -lh web-bundle.zip
 
       - name: Sync web bundle into the iOS project
         run: npx cap sync ios
@@ -55,6 +66,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="1.${NATIVE_LEVEL}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             build
 
       - name: Package .ipa
@@ -76,6 +88,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "ios-build-${{ github.run_number }}" RideLink-unsigned.ipa \
-            --title "RideLink iOS build ${{ github.run_number }} (unsigned)" \
-            --notes "Unsigned .ipa. Sign and install with Sideloadly/AltStore using a free Apple ID. See docs/IOS.md. Not affiliated with KTM."
+          gh release create "ios-build-${{ github.run_number }}" RideLink-unsigned.ipa web-bundle.zip version.json \
+            --title "Gen3 Connect iOS build ${{ github.run_number }} (unsigned)" \
+            --notes "Unsigned .ipa: install with Sideloadly using a free Apple ID. Already on Gen3 Connect? Open the app → profile → App updates. Not affiliated with KTM."

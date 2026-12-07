@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../lib/auth/AuthContext';
+import { GenIcon } from '../components/Splash';
 
 type Tab = 'in' | 'up' | 'reset';
 
@@ -22,8 +23,8 @@ export default function Login() {
   return (
     <div className="safe-t mx-auto flex min-h-full max-w-md flex-col justify-center gap-6 px-5 py-10">
       <div>
-        <div className="mb-3 inline-grid h-14 w-14 place-items-center rounded-2xl bg-accent text-3xl text-black">▲</div>
-        <h1 className="display text-5xl leading-none">RideLink</h1>
+        <div className="mb-4"><GenIcon size={72} /></div>
+        <h1 className="text-[40px] font-extrabold leading-none">Gen3 <span className="text-accent">Connect</span></h1>
         <p className="mt-2 text-muted">Free navigation and motorcycle toolkit. No subscription, no ads, and no VIN or chassis number needed.</p>
       </div>
 

@@ -108,7 +108,7 @@ export function SearchOverlay({ open, onClose, onPick, bias, saved, title = 'Whe
             <ol className="list-decimal space-y-1 pl-5 text-muted">
               <li>Tap <b>Find in Google Maps</b>.</li>
               <li>Open the place, tap <b>Share → Copy link</b> (or long-press the pin and copy the coordinates).</li>
-              <li>Come back and tap <b>Paste</b>. RideLink routes you there on motorcycle roads.</li>
+              <li>Come back and tap <b>Paste</b>. Gen3 Connect routes you there on motorcycle roads.</li>
             </ol>
             <div className="flex gap-2">
               <a className="btn btn-primary press flex-1" href={gmaps} target="_blank" rel="noreferrer">Find in Google Maps</a>

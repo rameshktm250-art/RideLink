@@ -1,0 +1,10 @@
+{
+  "name": "capacitor-radio-info",
+  "version": "1.0.0",
+  "description": "Tiny local Capacitor plugin: reports the phone's mobile data generation (5G / 4G / 3G) on iOS.",
+  "main": "index.js",
+  "license": "MIT",
+  "files": ["ios/Sources/", "Package.swift", "index.js"],
+  "capacitor": { "ios": { "src": "ios" } },
+  "peerDependencies": { "@capacitor/core": "^8.0.0" }
+}

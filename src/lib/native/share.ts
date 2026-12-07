@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core';
  * Share text: native iOS share sheet in the app, Web Share in browsers, clipboard as last resort.
  * Returns what happened so the UI can tell the rider.
  */
-export async function shareText(text: string, title = 'RideLink'): Promise<'shared' | 'copied' | 'cancelled' | 'failed'> {
+export async function shareText(text: string, title = 'Gen3 Connect'): Promise<'shared' | 'copied' | 'cancelled' | 'failed'> {
   try {
     if (Capacitor.isNativePlatform()) {
       const { Share } = await import('@capacitor/share');

@@ -42,7 +42,7 @@ export function Sheet({ snap, onSnap, peek, half = 0.5, full = 0.88, children, h
         <div className="mx-auto mb-2 h-1.5 w-11 rounded-full bg-muted/40" />
         {header}
       </div>
-      <div className={`sheet-body no-scrollbar min-h-0 ${snap === 'peek' && drag == null ? 'overflow-hidden' : 'overflow-y-auto'}`}>{children}</div>
+      <div className={`sheet-body no-scrollbar min-h-0 ${snap === 'peek' && drag == null ? 'invisible overflow-hidden' : 'overflow-y-auto'}`}>{children}</div>
     </section>
   );
 }

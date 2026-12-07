@@ -50,7 +50,7 @@ export function KtmConnectCard() {
     searching: ['Looking for your KTM…', 'Keep the ignition on and the bike close.'],
     linking: ['Linking the dashboard…', 'First time? Approve “add device” on the TFT.'],
     ready: ['Ready ✓', 'Directions will show on your TFT when you navigate.'],
-    problem: ['Not linked yet', dash.state === 'failed' ? 'RideLink will retry by itself. If it keeps failing, see the guide.' : (ble.error ?? 'See the guide below.')],
+    problem: ['Not linked yet', dash.state === 'failed' ? 'Gen3 Connect will retry by itself. If it keeps failing, see the guide.' : (ble.error ?? 'See the guide below.')],
   };
   const tone = phase === 'ready' ? 'text-green-400' : phase === 'problem' ? 'text-amber-300' : phase === 'off' ? 'text-muted' : 'text-accent';
   const busy = phase === 'searching' || phase === 'linking';
@@ -83,7 +83,7 @@ export function KtmConnectCard() {
         <div className="space-y-2 rounded-2xl bg-panel2 p-3">
           <button className="btn btn-primary press w-full" disabled={testing || !!why} onClick={runTest}>{testing ? 'Look at the TFT now…' : 'Test TFT (show a sample arrow)'}</button>
           {why && <div className="text-xs font-semibold text-amber-300">{why}</div>}
-          <div className="text-xs text-muted">On the TFT for 10 s: a right-turn arrow with 150 m and “RideLink test”.</div>
+          <div className="text-xs text-muted">On the TFT for 10 s: a right-turn arrow with 150 m and “Gen3 Connect test”.</div>
           <details className="text-xs text-muted"><summary className="cursor-pointer font-semibold">What did you see?</summary>
             <ul className="mt-1 list-disc space-y-1 pl-4">
               <li><b>Arrow shows:</b> all good, navigation will show when you ride.</li>
@@ -98,7 +98,7 @@ export function KtmConnectCard() {
             </div>
           )}
           <button className="btn press w-full !border-accent text-accent" onClick={repair}>No arrow? Re-pair (new keys)</button>
-          <div className="text-xs text-muted">Using the official KTM app gives the TFT new keys for your phone, so RideLink’s saved ones stop working. Re-pair fixes that: tap it, approve “add device” on the TFT if it asks, wait for Ready ✓, then Test again. </div>
+          <div className="text-xs text-muted">Using the official KTM app gives the TFT new keys for your phone, so Gen3 Connect’s saved ones stop working. Re-pair fixes that: tap it, approve “add device” on the TFT if it asks, wait for Ready ✓, then Test again. </div>
         </div>
         );
       })()}
@@ -132,13 +132,13 @@ export function ConnectGuide({ open, onClose, onConnect }: { open: boolean; onCl
         <div className="space-y-2">
           <div className="label">Every ride</div>
           <ol className="space-y-2.5">
-            <Step n={1}>Ignition on, open RideLink. It connects by itself (or tap <b>Connect my KTM</b>).</Step>
+            <Step n={1}>Ignition on, open Gen3 Connect. It connects by itself (or tap <b>Connect my KTM</b>).</Step>
             <Step n={2}>Wait for <b>Ready ✓</b>. The first time, approve <b>add device</b> on the TFT if it asks.</Step>
             <Step n={3}>Start navigation. Arrows, distance and street appear on the TFT until you arrive.</Step>
           </ol>
         </div>
         <div className="rounded-xl bg-panel2 p-3 text-xs text-muted">
-          Not working? Switch the ignition off and on, keep the phone near the bike, and don't press <b>Delete pairing</b> on the TFT. RideLink keeps retrying by itself.
+          Not working? Switch the ignition off and on, keep the phone near the bike, and don't press <b>Delete pairing</b> on the TFT. Gen3 Connect keeps retrying by itself.
           No chassis/VIN number is needed.
         </div>
         <div className="flex gap-2">

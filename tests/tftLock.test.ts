@@ -29,3 +29,10 @@ describe('ridden part of the route', () => {
   });
   it('finished', () => expect(splitAt(path, cum, 999).done).toEqual(path));
 });
+
+import { streetOf } from '../src/components/nav/FloatCards';
+describe('turn banner shows just the street', () => {
+  it('cuts landmark text', () => expect(streetOf('ROYAL TASTE CAFETERIA onto Wakwella Rd', '')).toBe('Wakwella Rd'));
+  it('plain road unchanged', () => expect(streetOf('Pedlar St', 'Turn right onto Pedlar St.')).toBe('Pedlar St'));
+  it('from instruction', () => expect(streetOf('', 'Turn left onto Galle Rd.')).toBe('Galle Rd'));
+});

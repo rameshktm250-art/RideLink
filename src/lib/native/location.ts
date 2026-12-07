@@ -25,9 +25,9 @@ export async function startBackgroundFixes(onFix: (f: Fix) => void, onError: (ms
   try {
     watcherFilter = filter;
     watcherId = await BG.addWatcher(
-      { backgroundTitle: 'RideLink', backgroundMessage: opts.message ?? 'Navigating', requestPermissions: true, stale: false, distanceFilter: filter },
+      { backgroundTitle: 'Gen3 Connect', backgroundMessage: opts.message ?? 'Navigating', requestPermissions: true, stale: false, distanceFilter: filter },
       (loc: Location | undefined, err) => {
-        if (err) { onError(err.code === 'NOT_AUTHORIZED' ? 'Location permission is off. Set Location to “Always” for RideLink in iOS Settings.' : err.message); return; }
+        if (err) { onError(err.code === 'NOT_AUTHORIZED' ? 'Location permission is off. Set Location to “Always” for Gen3 Connect in iOS Settings.' : err.message); return; }
         if (!loc) return;
         onFix({ pos: { lat: loc.latitude, lng: loc.longitude }, speed: loc.speed, heading: loc.bearing, accuracy: loc.accuracy, t: loc.time ?? Date.now() });
       },

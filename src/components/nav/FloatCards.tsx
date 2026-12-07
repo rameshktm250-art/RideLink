@@ -62,7 +62,7 @@ export function TurnBanner({ maneuver, distanceM, instruction, road, rerouting, 
 }) {
   const showThen = !!then && thenGapM != null && thenGapM < 400 && !rerouting;
   // Google-style: big distance, then just the road name (full sentence only when there's no road name)
-  const line = rerouting ? 'Finding a motorcycle route' : road?.trim() || instruction;
+  const line = rerouting ? 'Finding a motorcycle route' : streetOf(road, instruction);
   return (
     <div className="pointer-events-auto">
       <div className={`gbanner slide-down ${rerouting ? 'rerouting' : ''} ${showThen ? 'has-then' : ''}`} key={instruction}>
@@ -78,4 +78,12 @@ export function TurnBanner({ maneuver, distanceM, instruction, road, rerouting, 
       )}
     </div>
   );
+}
+
+/** Banner shows just the street, like Google ("Wakwella Rd"), not "ROYAL TASTE CAFETERIA onto Wakwella Rd". Display only. */
+export function streetOf(road: string | undefined, instruction: string): string {
+  const pick = (t: string) => { const m = t.match(/\b(?:onto|on to|on|toward|towards|into)\s+(.+)$/i); return (m ? m[1] : t).replace(/[.。]\s*$/, '').trim(); };
+  const r = road?.trim();
+  if (r) return / onto | toward /i.test(r) ? pick(r) : r;
+  return pick(instruction);
 }

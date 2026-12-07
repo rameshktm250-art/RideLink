@@ -4,6 +4,7 @@ import { bboxAround, countTiles, deletePack, downloadPack, estimateMB, listPacks
 import { getRenderer, setRenderer } from '../lib/maps/tileProtocol';
 import { engine } from '../lib/maps/engine';
 import { Icon } from './Icon';
+import { useSettings } from '../state/settings';
 
 const RADII = [5, 10, 25, 50];
 
@@ -42,49 +43,71 @@ export function OfflineMaps() {
     } finally { setProg(null); refresh(); }
   };
 
+  const st = useSettings();
+  const [chooser, setChooser] = useState(false);
+  const usedMB = packs.reduce((a, p) => a + p.bytes, 0) / 1048576;
+  const ago = (t: number) => { const d = Math.floor((Date.now() - t) / 86400000); return d <= 0 ? 'updated today' : d === 1 ? 'updated yesterday' : `updated ${d} days ago`; };
+  const go = () => {
+    const c = (navigator as any).connection;
+    if (st.offlineWifiOnly && c && c.type && c.type !== 'wifi') { setMsg('Connect to Wi-Fi to download, or turn off "Only download on Wi-Fi".'); return; }
+    setChooser(false); void start();
+  };
+
   return (
-    <section className="card space-y-3 p-4">
-      <div className="flex items-center gap-2"><Icon name="layers" size={18} className="text-accent" /><div className="label">Offline maps</div></div>
-      <p className="text-xs text-muted">Download an area so the map shows with no mobile data. Routes and search still need data: plan your route before you lose signal, and turn-by-turn keeps working on the saved map.</p>
-      {engine() !== 'osm' && <p className="text-xs text-amber-400">Offline maps work with the OpenStreetMap engine.</p>}
-      <div className="grid grid-cols-3 gap-2">
-        <button className={`qa press justify-center ${country ? '!bg-accent !text-black' : ''}`} onClick={() => setWhere('country')}>All Sri Lanka</button>
-        <button className={`qa press justify-center ${where === 'me' ? '!bg-accent !text-black' : ''}`} onClick={() => setWhere('me')}>Around me</button>
-        <button className={`qa press justify-center ${where === 'dest' ? '!bg-accent !text-black' : ''}`} disabled={!dest} onClick={() => setWhere('dest')}>Destination</button>
+    <div className="space-y-2.5">
+      <div className="om-card">
+        <div className="min-w-0 flex-1"><div className="text-[14.5px] font-semibold">Use offline maps</div><div className="text-[11.5px] text-muted">Map works with no signal. Off = always load online.</div></div>
+        <button className={`tog press ${st.useOffline !== false ? 'on' : ''}`} role="switch" aria-checked={st.useOffline !== false} aria-label="Use offline maps" onClick={() => st.set('useOffline', st.useOffline === false)} />
       </div>
-      {country ? (
-        <div className="grid grid-cols-3 gap-2">
-          {COUNTRY_LEVELS.map((l) => (
-            <button key={l.maxZoom} className={`rounded-lg border p-2 text-left ${level === l.maxZoom ? 'border-accent bg-accent/10' : 'border-line'}`} onClick={() => setLevel(l.maxZoom)}>
-              <div className="text-xs font-extrabold uppercase">{l.label}</div>
-              <div className="text-[10px] text-muted">{l.hint}</div>
-              <div className="mt-1 text-xs font-bold text-accent">≈ {estimateMB(countryTiles(l.maxZoom))} MB</div>
-            </button>
+      <div className="om-card">
+        <div className="min-w-0 flex-1 text-[14.5px] font-semibold">Only download on Wi-Fi</div>
+        <button className={`tog press ${st.offlineWifiOnly !== false ? 'on' : ''}`} role="switch" aria-checked={st.offlineWifiOnly !== false} aria-label="Only download on Wi-Fi" onClick={() => st.set('offlineWifiOnly', st.offlineWifiOnly === false)} />
+      </div>
+      {engine() !== 'osm' && <p className="px-1 text-xs text-amber-400">Offline maps work on the Free (OpenStreetMap) map.</p>}
+      {packs.length > 0 && <div className="bp-sec !px-1.5 !pb-1">DOWNLOADED</div>}
+      {packs.length > 0 && (
+        <div className="pm-group !mt-0">
+          {packs.map((p) => (
+            <div key={p.id} className="pm-row !cursor-default">
+              <Icon name="map" size={19} className="text-muted" />
+              <div className="min-w-0 flex-1"><div className="truncate text-[13.5px] font-semibold">{p.name}</div><div className="text-[11px] text-muted">{(p.bytes / 1048576).toFixed(0)} MB · {ago(p.createdAt)}{p.complete ? '' : ' · some gaps'}</div></div>
+              <button className="press text-xs font-semibold text-red-500" onClick={async () => { if (confirm(`Delete offline map “${p.name}”?`)) { await deletePack(p.id); refresh(); } }} aria-label={`Delete ${p.name}`}>Delete</button>
+            </div>
           ))}
         </div>
-      ) : (
-        <div className="grid grid-cols-4 gap-2">
-          {RADII.map((r) => <button key={r} className={`qa press justify-center ${radius === r ? '!bg-accent !text-black' : ''}`} onClick={() => setRadius(r)}>{r} km</button>)}
-        </div>
       )}
-      <div className="text-xs text-muted">{center ? `${tiles.toLocaleString()} map tiles, about ${mb} MB (real size shows while downloading). ${country || radius >= 25 ? 'Use Wi-Fi and keep RideLink open on screen; if it stops, tap Download again and it carries on where it left off.' : ''}` : 'Waiting for your location…'}</div>
       {prog ? (
-        <div className="space-y-2">
+        <div className="om-card !block space-y-2">
           <div className="speedbar"><span className="fill" style={{ transform: `scaleX(${prog.total ? prog.done / prog.total : 0})` }} /></div>
           <div className="flex items-center justify-between text-xs"><span>{Math.floor((prog.done / Math.max(1, prog.total)) * 100)}% · {(prog.bytes / 1048576).toFixed(1)} MB{eta(prog, t0.current)}{prog.failed ? ` · ${prog.failed} retry later` : ''}</span>
             <button className="qa press !py-1" onClick={() => abort.current?.abort()}>Stop</button></div>
         </div>
       ) : (
-        <button className="btn btn-primary press w-full" disabled={!center || engine() !== 'osm'} onClick={start}><Icon name="layers" size={18} /> {country ? 'Download Sri Lanka' : 'Download this area'}</button>
+        <button className="start-big press !mt-3 !min-h-[50px] !text-[15px]" disabled={engine() !== 'osm'} onClick={() => setChooser(true)}><Icon name="download" size={18} /> Download this area</button>
       )}
-      {msg && <div className="text-xs text-accent">{msg}</div>}
-      {packs.map((p) => (
-        <div key={p.id} className="flex items-center gap-2 rounded-lg bg-panel2 p-2 text-sm">
-          <div className="min-w-0 flex-1"><div className="truncate font-bold">{p.name}</div><div className="text-[11px] text-muted">{(p.bytes / 1048576).toFixed(1)} MB · {new Date(p.createdAt).toLocaleDateString()}{p.complete ? '' : ' · incomplete'}</div></div>
-          <button className="fab press !h-9 !w-9" onClick={async () => { if (confirm(`Delete offline map “${p.name}”?`)) { await deletePack(p.id); refresh(); } }} aria-label={`Delete ${p.name}`}><Icon name="trash" size={16} /></button>
+      {msg && <div className="px-1 text-xs text-accent">{msg}</div>}
+      <div className="pt-1 text-center text-[11px] text-muted">Using {usedMB.toFixed(0)} MB on this phone</div>
+
+      {chooser && (
+        <div className="bp-wrap" onClick={() => setChooser(false)}>
+          <div className="bp-sheet sheet-up px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Choose area">
+            <div className="grab-bar" />
+            <div className="pb-3 pt-1 text-[16px] font-bold">Download which area?</div>
+            <div className="seg">
+              <button className={`press ${country ? 'on' : ''}`} onClick={() => setWhere('country')}>All Sri Lanka</button>
+              <button className={`press ${where === 'me' ? 'on' : ''}`} onClick={() => setWhere('me')}>Around me</button>
+              <button className={`press ${where === 'dest' ? 'on' : ''}`} disabled={!dest} onClick={() => setWhere('dest')}>Destination</button>
+            </div>
+            <div className="mt-2 seg">
+              {country ? COUNTRY_LEVELS.map((l) => <button key={l.maxZoom} className={`press ${level === l.maxZoom ? 'on' : ''}`} onClick={() => setLevel(l.maxZoom)}>{l.label}</button>)
+                : RADII.map((r) => <button key={r} className={`press ${radius === r ? 'on' : ''}`} onClick={() => setRadius(r)}>{r} km</button>)}
+            </div>
+            <div className="py-3 text-xs text-muted">{center ? `About ${mb} MB. Keep Gen3 Connect open; if it stops, tap Download again and it carries on.` : 'Waiting for your location…'}</div>
+            <button className="start-big press !min-h-[50px] !text-[15px]" disabled={!center} onClick={go}><Icon name="download" size={18} /> Download · {mb} MB</button>
+          </div>
         </div>
-      ))}
-    </section>
+      )}
+    </div>
   );
 }
 

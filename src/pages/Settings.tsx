@@ -2,6 +2,7 @@ import { ShiftLeds } from '../components/ShiftLight';
 import { crashLog } from '../lib/native/crashGuard';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Icon } from '../components/Icon';
 import { useSettings, type WidgetId } from '../state/settings';
 import { useAuth } from '../lib/auth/AuthContext';
 import { Page, PageHeader } from '../components/Header';
@@ -9,7 +10,6 @@ import { hasMapsKey, mapsKeySource, MAPS_KEY, MAP_ID, setRuntimeMapsKey } from '
 import { firebaseConfigured } from '../lib/auth/firebase';
 import { engine, ENGINE_LABEL } from '../lib/maps/engine';
 import { getRenderer, setRenderer, diag } from '../lib/maps/tileProtocol';
-import { OfflineMaps } from '../components/OfflineMaps';
 
 const Row = ({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) => (
   <div className="flex items-center justify-between gap-3 py-3"><div><div className="font-semibold">{label}</div>{hint && <div className="text-xs text-muted">{hint}</div>}</div>{children}</div>
@@ -94,7 +94,7 @@ export default function Settings() {
           <p className="text-[11px] text-muted">OpenStreetMap mode uses free community services: OpenFreeMap tiles, Valhalla routing (FOSSGIS), Photon search and Overpass. Map data © OpenStreetMap contributors.</p>
         </section>
 
-        <div id="offline" className="scroll-mt-4"><OfflineMaps /></div>
+        <Link to="/offline" className="om-card press !flex"><Icon name="download" size={19} className="text-accent" /><span className="flex-1 text-[14.5px] font-semibold">Offline maps</span><span className="text-xs font-semibold text-muted">{s.useOffline === false ? 'Off' : 'On'} ›</span></Link>
         {crashLog().length > 0 && (
           <details className="card p-4 text-xs">
             <summary className="label cursor-pointer">Restart report ({crashLog().length}) · screenshot this for support</summary>
@@ -178,7 +178,7 @@ export default function Settings() {
           <Link to="/maintenance" className="text-accent underline">Open service & fuel log</Link>
         </section>
 
-        <p className="px-2 text-center text-xs text-muted">RideLink is a free, independent project. It is not affiliated with, endorsed by or connected to KTM AG or any motorcycle maker. Do not operate the phone while riding; set up the route and pair Bluetooth while parked.</p>
+        <p className="px-2 text-center text-xs text-muted">Gen3 Connect is a free, independent project. It is not affiliated with, endorsed by or connected to KTM AG or any motorcycle maker. Do not operate the phone while riding; set up the route and pair Bluetooth while parked.</p>
       </Page>
     </>
   );

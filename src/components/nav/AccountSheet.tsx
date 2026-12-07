@@ -3,7 +3,13 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../Icon';
 import { Avatar, PhotoAvatar, useActiveRider } from '../Riders';
-import { BikeColourPicker, ColourDot, colourName } from '../BikeColour';
+import { ColourDot } from '../BikeColour';
+import { BikePicker } from '../BikePicker';
+import { modelById, paintName } from '../../lib/data/models';
+import { useConnectivity } from '../../lib/native/connectivity';
+import { useNav } from '../../state/nav';
+import { useUpdates } from '../../lib/native/updates';
+import { lastBackupAt } from '../../lib/backup';
 import { useCollection } from '../../state/data';
 import type { Bike } from '../../lib/data/types';
 import { useSettings } from '../../state/settings';
@@ -30,11 +36,28 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
   const { user, mode, signOut } = useAuth();
   const dash = useDashLink((d) => d.state);
   const bikesCol = useCollection<Bike>('bikes');
+  const upd = useUpdates((u) => u.status);
+  const [picker, setPicker] = useState(false);
+  const bikeModel = bike ? modelById(bike.modelId) : undefined;
+  const conn = useConnectivity();
+  const fix = useNav((n) => n.fixQuality);
+  const statusWords = [fix === 'precise' ? 'GPS good' : fix === 'coarse' ? 'GPS weak' : 'GPS searching', conn.link === 'wifi' ? 'Wi-Fi' : conn.link === 'cellular' ? 'Mobile data' : conn.online ? 'Online' : 'No signal', st.useOffline === false ? 'Offline map off' : 'Offline map on'].join(' · ');
   const bt = useBle((b) => b.state);
   const go = useNavigate();
   const [name, setName] = useState('');
   const [saved, setSaved] = useState(false);
   const [editing, setEditing] = useState(false);
+  // the menu grows out of the avatar and shrinks back into it (mockup 9)
+  const [closing, setClosing] = useState(false);
+  const [origin, setOrigin] = useState('90% 0%');
+  useEffect(() => {
+    if (!open) return;
+    setClosing(false);
+    const r = document.querySelector('[aria-label="Account"]:not([role="dialog"])')?.getBoundingClientRect();
+    const top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0) + 8;
+    if (r) setOrigin(`${r.left + r.width / 2}px ${r.top + r.height / 2 - top}px`);
+  }, [open]);
+  const close = () => { setClosing(true); setTimeout(() => { setClosing(false); onClose(); }, 230); };
   useEffect(() => { if (open) { setName(rider?.name ?? ''); setSaved(false); setEditing(false); } }, [open, rider?.id]); // eslint-disable-line
   if (!open) return null;
   const save = () => { if (!rider || !name.trim()) return; upsert({ ...rider, name: name.trim() }); st.set('riderName', name.trim()); setSaved(true); setTimeout(() => setEditing(false), 450); };
@@ -50,20 +73,30 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
   );
 
   return createPortal(
-    <div className="pm-wrap" onClick={onClose}>
-      <div className="pm-panel pop" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Account">
+    <div className={`pm-wrap ${closing ? 'closing' : ''}`} onClick={close}>
+      <div className={`pm-panel pm-grow ${closing ? 'shrink' : ''}`} style={{ transformOrigin: origin }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Account">
         <div className="flex items-center justify-end px-1 pb-2">
-          <button className="press px-2 py-1 text-[15px] font-bold text-accent" onClick={onClose}>Done</button>
+          <button className="press px-2 py-1 text-[15px] font-bold text-accent" onClick={close}>Done</button>
         </div>
 
         <div className="pm-group !p-3">
           <div className="flex items-center gap-3">
-            <PhotoAvatar r={rider ? { ...rider, name: name || rider.name } : undefined} size={54} onPhoto={(photo) => rider && upsert({ ...rider, photo })} />
+            <PhotoAvatar r={rider ? { ...rider, name: name || rider.name } : undefined} size={64} onPhoto={(photo) => rider && upsert({ ...rider, photo })} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[17px] font-extrabold">{rider?.name || 'Rider'}</div>
-              <div className="flex items-center gap-1.5 truncate text-xs text-muted">{bike ? <><ColourDot hex={bike.colour} size={10} /><span className="truncate">{bike.nickname}{bike.colour ? ` · ${colourName(bike.colour)}` : ''}{bike.plate ? ' · ' + formatPlate(bike.plate) : ''}</span></> : 'No bike added yet'}</div>
+              <div className="truncate text-[19px] font-bold leading-tight">{rider?.name || 'Rider'}</div>
+              {bike ? (
+                <button className="bike-chip press mt-1.5" onClick={() => setPicker(true)} aria-label="Change bike model and colour">
+                  <ColourDot hex={bike.colour} size={15} />
+                  <span className="truncate">{bikeModel?.short ?? bike.nickname}{bike.colour ? ` · ${paintName(bike.modelId, bike.colour)}` : ''}</span>
+                  <Icon name="chevronDown" size={14} className="shrink-0 text-muted" />
+                </button>
+              ) : <button className="bike-chip press mt-1.5" onClick={() => to('/garage')}>+ Add your bike</button>}
             </div>
-            <button className="press grid h-9 w-9 place-items-center text-muted" onClick={() => setEditing((v) => !v)} aria-expanded={editing} aria-label="Edit profile"><Icon name={editing ? 'chevronUp' : 'chevronDown'} size={22} className={`transition-transform`} /></button>
+            <button className="press grid h-9 w-9 shrink-0 place-items-center self-start text-muted" onClick={() => setEditing((v) => !v)} aria-expanded={editing} aria-label="Edit profile"><Icon name={editing ? 'chevronUp' : 'chevronDown'} size={22} /></button>
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <StatusStrip />
+            <span className="truncate text-[11px] text-muted">{statusWords}</span>
           </div>
           {editing && (
             <div className="mt-3 space-y-3 border-t border-line pt-3">
@@ -84,7 +117,6 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
                 <span className="text-muted">Tap your photo to {rider?.photo ? 'change it' : 'add one'}.</span>
                 {rider?.photo && <button className="font-bold text-accent" onClick={() => upsert({ ...rider, photo: undefined })}>Remove photo</button>}
               </div>
-              {bike && <div className="space-y-1"><span className="label">{bike.nickname} colour</span><BikeColourPicker value={bike.colour} onChange={(c) => bikesCol.upsert({ ...bike, colour: c })} /></div>}
               <div className="text-xs text-muted">{mode === 'local' ? 'Saved on this phone' : user?.email}</div>
             </div>
           )}
@@ -94,24 +126,26 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
           <Row icon="user" label="Your profile & riders" accent onClick={() => to('/settings')} />
           <button className="pm-row press" onClick={() => to('/garage')}>
             <Icon name="bike" size={22} className="text-accent" /><span className="flex-1 text-left">My bike (Garage)</span>
-            {bike?.colour && <span className="flex items-center gap-1.5 text-xs font-semibold text-muted"><ColourDot hex={bike.colour} size={11} />{colourName(bike.colour)}</span>}
+            {bike && <span className="text-xs font-semibold text-muted">{bikeModel?.short ?? ''}</span>}
           </button>
           <Row icon="bluetooth" label="Dashboard (TFT)" accent right={dashLabel[0]} rightCls={dashLabel[1]} onClick={() => to('/connect')} />
         </div>
-
-        <div className="flex justify-center pt-3"><StatusStrip /></div>
 
         <div className="pm-group">
           <Row icon="timeline" label="Your timeline" onClick={() => to('/rides')} />
           <Row icon="pin" label="Saved places" onClick={() => to('/places')} />
           <Row icon="map" label="Map type" right={styleName} onClick={() => { onClose(); onMapType?.(); }} />
-          <Row icon="download" label="Offline maps" onClick={() => to('/settings#offline')} />
+          <Row icon="download" label="Offline maps" right={st.useOffline === false ? 'Off' : 'On'} onClick={() => to('/offline')} />
           <Row icon="sun" label="Theme" right={st.theme === 'auto' ? 'Auto' : st.theme === 'light' ? 'Light' : 'Dark'}
             onClick={() => st.set('theme', st.theme === 'auto' ? 'light' : st.theme === 'light' ? 'dark' : 'auto')} />
+          <Row icon="cloud" label="Data & backup" right={lastBackupAt() ? '' : 'No backup'} onClick={() => to('/data')} />
+          <Row icon="refresh" label="App updates" right={upd === 'available' ? 'New' : upd === 'needs-reinstall' ? 'Reinstall' : ''} rightCls={upd === 'available' || upd === 'needs-reinstall' ? 'text-accent' : 'text-muted'} onClick={() => to('/updates')} />
           <Row icon="cog" label="Settings" onClick={() => to('/settings')} />
           <Row icon="help" label="Help & how to connect" onClick={() => to('/connect')} />
           {mode !== 'local' && <Row icon="close" label="Sign out" onClick={() => { onClose(); void signOut(); }} />}
         </div>
+        <BikePicker open={picker} modelId={bike?.modelId ?? 'duke250-gen3'} colour={bike?.colour} onClose={() => setPicker(false)}
+          onPick={(v) => { if (bike) bikesCol.upsert({ ...bike, modelId: v.modelId, colour: v.colour }); }} />
       </div>
     </div>, document.body);
 }
@@ -161,7 +195,7 @@ export function MapTypeSheet({ open, onClose }: { open: boolean; onClose: () => 
     </div>, document.body);
 }
 
-/** Step-by-step: getting a place from Google Maps into RideLink. */
+/** Step-by-step: getting a place from Google Maps into Gen3 Connect. */
 export function PasteHelp({ open, onClose, onPaste }: { open: boolean; onClose: () => void; onPaste: () => void }) {
   if (!open) return null;
   const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
@@ -176,7 +210,7 @@ export function PasteHelp({ open, onClose, onPaste }: { open: boolean; onClose: 
           <ol className="space-y-2.5">
             <Step n={1}>Open <b>Google Maps</b> and search the place (e.g. EFI Bike House).</Step>
             <Step n={2}>Tap the place, then <b>Share</b> → <b>Copy</b> (or Copy link).</Step>
-            <Step n={3}>Come back to RideLink and tap <b>Paste & go</b>. The route opens by itself.</Step>
+            <Step n={3}>Come back to Gen3 Connect and tap <b>Paste & go</b>. The route opens by itself.</Step>
           </ol>
         </div>
         <div className="space-y-2">
@@ -187,7 +221,7 @@ export function PasteHelp({ open, onClose, onPaste }: { open: boolean; onClose: 
             <Step n={3}>Tap <b>Paste & go</b> here.</Step>
           </ol>
         </div>
-        <div className="rounded-xl bg-panel2 p-3 text-xs text-muted">iPhone may ask “Allow Paste?”. Tap <b>Allow</b>. To stop it asking: iPhone Settings → RideLink → Paste from Other Apps → Allow.</div>
+        <div className="rounded-xl bg-panel2 p-3 text-xs text-muted">iPhone may ask “Allow Paste?”. Tap <b>Allow</b>. To stop it asking: iPhone Settings → Gen3 Connect → Paste from Other Apps → Allow.</div>
         <div className="flex gap-2">
           <button className="btn btn-primary press flex-1" onClick={() => { onClose(); onPaste(); }}><Icon name="pin" size={18} /> Paste & go</button>
           <button className="btn press" onClick={onClose}>Close</button>
