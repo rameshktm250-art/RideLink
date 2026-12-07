@@ -31,7 +31,7 @@ import type { Bike, SavedPlace } from '../lib/data/types';
 import { modelById } from '../lib/data/models';
 import { useCompass, askCompass } from '../lib/native/compass';
 import { useIsDark } from '../lib/theme';
-import { AccountButton, AccountSheet, PasteHelp } from '../components/nav/AccountSheet';
+import { AccountButton, AccountSheet, MapTypeSheet, PasteHelp } from '../components/nav/AccountSheet';
 import { RideWeatherCard } from '../components/nav/RideWeather';
 import { StatusStrip } from '../components/nav/StatusStrip';
 
@@ -60,6 +60,7 @@ export default function Navigate() {
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteHelp, setPasteHelp] = useState(false);
   const [account, setAccount] = useState(false);
+  const [mapTypeOpen, setMapTypeOpen] = useState(false);
   const [freeCam, setFreeCam] = useState(false);
   const [favFor, setFavFor] = useState<Place | null>(null);
   const [favEdit, setFavEdit] = useState<SavedPlace | undefined>(undefined);
@@ -243,7 +244,7 @@ export default function Navigate() {
         routes={nav.routes} selected={nav.selected} onSelectRoute={(i) => { nav.select(i); setOpenRoute(null); }}
         position={nav.position} accuracy={nav.accuracy} heading={heading} destination={nav.destination ?? dropped} via={nav.via}
         pins={pins} following={navigating} onMapClick={onMapClick} onPinClick={choose} recenterSignal={recenter}
-        onFreeCamera={setFreeCam} traffic={st.trafficLayer} mapType={st.mapType} bottomInset={(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + (navigating ? 0 : 80)}
+        onFreeCamera={setFreeCam} progressM={navigating ? Math.max(0, (nav.routes[Math.max(0, nav.selected)]?.distanceM ?? 0) - s.remainingDistanceM) : 0} traffic={st.trafficLayer} mapType={st.mapType} bottomInset={(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + (navigating ? 0 : 80)}
       />
 
       {/* ───────── top: search / turn banner ───────── */}
@@ -285,15 +286,16 @@ export default function Navigate() {
         <button className={`fab press me-fab ${me || (navigating && freeCam) ? 'on' : ''}`} onClick={() => (navigating ? setRecenter((n) => n + 1) : showMe())} aria-label="Me: show my current location"><Icon name="locate" size={18} /><span>ME</span></button>
         {eng === 'google' && <button className={`fab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>}
         {eng === 'google' && !navigating && <button className={`fab press ${st.mapType === 'hybrid' ? 'on' : ''}`} onClick={() => st.set('mapType', st.mapType === 'hybrid' ? 'roadmap' : 'hybrid')} aria-label="Satellite view"><Icon name="layers" /></button>}
-        {eng === 'osm' && <button className="fab press" onClick={() => st.set('theme', isDark ? 'light' : 'dark')} aria-label="Day / night map"><Icon name="layers" /></button>}
+        {eng === 'osm' && !navigating && <button className="fab press" onClick={() => setMapTypeOpen(true)} aria-label="Map type"><Icon name="layers" /></button>}
         <button className="fab press !bg-red-600 !text-white" onClick={() => setSos(true)} aria-label="Emergency"><Icon name="sos" /></button>
       </div>
 
       {/* re-center: only shows after you move/zoom the map yourself; sits just above the speed card's home spot */}
       {navigating && freeCam && (
-        <button className="recenter-fab pop press absolute right-3 z-20" style={{ bottom: (snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 96 }}
+        <button className="recenter-pill pop press absolute left-3 z-20" style={{ bottom: (snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 16 }}
           onClick={() => setRecenter((n) => n + 1)} aria-label="Re-center on my bike">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="text-accent"><path d="M12 2l7 19-7-4-7 4z" /></svg>
+          Re-center
         </button>
       )}
 
@@ -493,7 +495,8 @@ export default function Navigate() {
       <FavouriteDialog place={favFor} existing={favEdit} onClose={() => { setFavFor(null); setFavEdit(undefined); }}
         onSave={(p) => { places.upsert(p); setToast(`Saved “${favName(p)}”`); }} onDelete={() => favEdit && places.remove(favEdit.id)} />
       <PasteHelp open={pasteHelp} onClose={() => setPasteHelp(false)} onPaste={() => setPasteOpen(true)} />
-      <AccountSheet open={account} onClose={() => setAccount(false)} />
+      <AccountSheet open={account} onClose={() => setAccount(false)} onMapType={() => setMapTypeOpen(true)} />
+      <MapTypeSheet open={mapTypeOpen} onClose={() => setMapTypeOpen(false)} />
       <SearchOverlay open={pasteOpen} autoPaste title="Paste Google Maps link" onClose={() => setPasteOpen(false)} onPick={choose} bias={nav.position} saved={places.items} onSaveFav={(p) => { setFavEdit(undefined); setFavFor(p); }} />
       <SearchOverlay open={!!setKind} title={setKind === 'home' ? 'Set home' : 'Set work'} onClose={() => setSetKind(null)} onPick={(p) => setKind && saveAs(setKind, p)} bias={nav.position} saved={places.items.filter((x) => x.kind !== 'home' && x.kind !== 'work')} />
       <SearchOverlay open={stopSearch} title="Add a stop" onClose={() => setStopSearch(false)} onPick={(p) => nav.addVia(p)} bias={nav.position} saved={places.items} />

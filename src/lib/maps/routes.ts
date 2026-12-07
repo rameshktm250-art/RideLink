@@ -1,7 +1,8 @@
 import type { LatLng } from '../geo';
 import { cumulativeDistances, decodePolyline } from '../geo';
 import type { Maneuver, Route, RouteStep, TrafficSpan } from '../nav/types';
-import { MAPS_KEY } from './loader';
+import { MAPS_KEY, hasMapsKey } from './loader';
+import { useSettings } from '../../state/settings';
 import { bikeIssue, mainRoads } from './bikeRules';
 import { engine } from './engine';
 import { valhallaRoutes } from './osm';
@@ -125,7 +126,21 @@ async function call(req: RouteRequest, mode: 'TWO_WHEELER' | 'DRIVE'): Promise<R
   return routes;
 }
 
+/** On the free map, routes can still come from Google when the rider chose that and added a key. */
+export const googleRoutesOn = () => engine() === 'osm' && hasMapsKey && useSettings.getState().routeSource === 'google';
+
+async function googleRaw(req: RouteRequest): Promise<Route[]> {
+  if (req.preferTwoWheeler) {
+    try { return await call(req, 'TWO_WHEELER'); } catch { /* not available here → car routing */ }
+  }
+  return call(req, 'DRIVE');
+}
+
 async function raw(req: RouteRequest): Promise<Route[]> {
+  if (googleRoutesOn()) {
+    // Google failed (no signal, quota, bad key): fall back to the free router so the ride never stops
+    try { return await googleRaw(req); } catch { return valhallaRoutes(req); }
+  }
   if (engine() === 'osm') return valhallaRoutes(req);
   if (req.preferTwoWheeler) {
     try { return await call(req, 'TWO_WHEELER'); } catch { /* not available here → car routing */ }

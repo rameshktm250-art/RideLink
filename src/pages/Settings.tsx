@@ -26,6 +26,7 @@ export default function Settings() {
   useEffect(() => { const h = (e: Event) => { e.preventDefault(); setPrompt(e); }; window.addEventListener('beforeinstallprompt', h); return () => window.removeEventListener('beforeinstallprompt', h); }, []);
   const [key, setKey] = useState(mapsKeySource === 'phone' ? MAPS_KEY : '');
   const [mapId, setMapId] = useState(MAP_ID === 'DEMO_MAP_ID' ? '' : MAP_ID);
+  useEffect(() => { if (/offline/.test(window.location.hash)) setTimeout(() => document.getElementById('offline')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250); }, []);
   const ACCENTS = ['#ff6a00', '#f43f5e', '#22c55e', '#3b82f6', '#eab308', '#a855f7', '#14b8a6'];
   const widgets: [WidgetId, string][] = [['tft', 'Dashboard preview'], ['eta', 'ETA'], ['remaining', 'Distance & time left'], ['speed', 'Speed']];
 
@@ -62,6 +63,18 @@ export default function Settings() {
                   </button>
                 ))}
               </div>
+              <div className="label pt-3">Routes from Google (optional)</div>
+              <p className="text-[11px] text-muted">Keep the free map but ask Google for the route (traffic-aware times). Needs your own Google API key with the Routes API on. If Google fails or you're offline, the free router takes over by itself. The dashboard gets the same turns either way.</p>
+              <div className="seg">
+                {([['osm', 'Free · OSM'], ['google', 'Google']] as const).map(([id, name]) => (
+                  <button key={id} className={`press ${s.routeSource === id ? 'on' : ''}`} onClick={() => s.set('routeSource', id)} aria-pressed={s.routeSource === id} disabled={id === 'google' && !hasMapsKey}>{name}</button>))}
+              </div>
+              {!hasMapsKey && <div className="text-[11px] text-amber-400">Add a key below to turn on Google routes.</div>}
+              <input className="input font-mono text-sm" type="password" autoComplete="off" placeholder="Paste Google API key (AIza…)" value={key} onChange={(e) => setKey(e.target.value)} />
+              <div className="flex gap-2">
+                <button className="btn btn-primary press flex-1" disabled={!key.trim()} onClick={() => { setRuntimeMapsKey(key, mapId); s.set('routeSource', 'google'); setTimeout(() => location.reload(), 150); }}>Save key</button>
+                {mapsKeySource === 'phone' && <button className="btn press" onClick={() => { setRuntimeMapsKey('', ''); s.set('routeSource', 'osm'); setTimeout(() => location.reload(), 150); }}>Remove</button>}
+              </div>
               <p className="text-[11px] text-muted">If the 3D map stays black, the app switches to the simple map by itself. Last map check: {diag.tilesOk} tiles loaded{diag.lastError ? `, last error: ${diag.lastError}` : ''}.</p>
             </div>
           )}
@@ -81,7 +94,7 @@ export default function Settings() {
           <p className="text-[11px] text-muted">OpenStreetMap mode uses free community services: OpenFreeMap tiles, Valhalla routing (FOSSGIS), Photon search and Overpass. Map data © OpenStreetMap contributors.</p>
         </section>
 
-        <OfflineMaps />
+        <div id="offline" className="scroll-mt-4"><OfflineMaps /></div>
         {crashLog().length > 0 && (
           <details className="card p-4 text-xs">
             <summary className="label cursor-pointer">Restart report ({crashLog().length}) · screenshot this for support</summary>

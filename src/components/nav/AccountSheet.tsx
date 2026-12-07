@@ -6,6 +6,8 @@ import { Avatar, useActiveRider } from '../Riders';
 import { useSettings } from '../../state/settings';
 import { useAuth } from '../../lib/auth/AuthContext';
 import { formatPlate } from '../BikeBits';
+import { useDashLink } from '../../lib/ble/dashLink';
+import { useBle } from '../../lib/ble/store';
 
 /** Account button on the map: your name (editable), who is riding, theme, and shortcuts. */
 export function AccountButton({ onOpen }: { onOpen: () => void }) {
@@ -17,57 +19,138 @@ export function AccountButton({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-export function AccountSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** Google-Maps-style menu behind the avatar: profile, bike, dashboard, maps and settings in one place. */
+export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onClose: () => void; onMapType?: () => void }) {
   const { rider, riders, bike, activate, upsert } = useActiveRider();
   const st = useSettings();
   const { user, mode, signOut } = useAuth();
+  const dash = useDashLink((d) => d.state);
+  const bt = useBle((b) => b.state);
   const go = useNavigate();
   const [name, setName] = useState('');
   const [saved, setSaved] = useState(false);
-  useEffect(() => { if (open) { setName(rider?.name ?? ''); setSaved(false); } }, [open, rider?.id]); // eslint-disable-line
+  const [editing, setEditing] = useState(false);
+  useEffect(() => { if (open) { setName(rider?.name ?? ''); setSaved(false); setEditing(false); } }, [open, rider?.id]); // eslint-disable-line
   if (!open) return null;
-  const save = () => { if (!rider || !name.trim()) return; upsert({ ...rider, name: name.trim() }); st.set('riderName', name.trim()); setSaved(true); setTimeout(onClose, 450); };
+  const save = () => { if (!rider || !name.trim()) return; upsert({ ...rider, name: name.trim() }); st.set('riderName', name.trim()); setSaved(true); setTimeout(() => setEditing(false), 450); };
   const to = (path: string) => { onClose(); go(path); };
+  const dashLabel = dash === 'ready' ? ['Ready ✓', 'text-green-500'] : dash === 'handshaking' ? ['Linking…', 'text-amber-400'] : bt === 'connected' ? ['Bike connected', 'text-amber-400'] : ['Not connected', 'text-muted'];
+  const styleName = { default: 'Default', satellite: 'Satellite', terrain: 'Terrain' }[st.mapStyle ?? 'default'];
+  const Row = ({ icon, label, right, rightCls = 'text-muted', onClick, accent }: { icon: string; label: string; right?: string; rightCls?: string; onClick: () => void; accent?: boolean }) => (
+    <button className="pm-row press" onClick={onClick}>
+      <Icon name={icon as any} size={21} className={accent ? 'text-accent' : ''} />
+      <span className="flex-1 text-left">{label}</span>
+      {right && <span className={`text-xs font-semibold ${rightCls}`}>{right}</span>}
+    </button>
+  );
 
   return createPortal(
-    <div className="backdrop grid place-items-end p-3 sm:place-items-center" onClick={onClose}>
-      <div className="card modal ktm-cut w-full max-w-md space-y-4 p-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Account">
-        <div className="flex items-center gap-3">
-          <Avatar r={rider ? { ...rider, name: name || rider.name } : undefined} size={56} />
-          <div className="min-w-0 flex-1">
-            <div className="display truncate text-2xl">{name || 'Rider'}</div>
-            <div className="truncate text-xs text-muted">{bike ? `${bike.nickname}${bike.plate ? ' · ' + formatPlate(bike.plate) : ''}` : 'No bike added yet'} · {mode === 'local' ? 'Saved on this phone' : user?.email}</div>
-          </div>
-          <button className="fab press !h-10 !w-10" onClick={onClose} aria-label="Close"><Icon name="close" size={18} /></button>
+    <div className="pm-wrap" onClick={onClose}>
+      <div className="pm-panel pop" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Account">
+        <div className="flex items-center justify-between px-1 pb-2">
+          <span className="display text-lg">RideLink</span>
+          <button className="press px-2 py-1 text-[15px] font-bold text-accent" onClick={onClose}>Done</button>
         </div>
 
-        <label className="block space-y-1"><span className="label">Your name</span>
-          <div className="flex gap-2">
-            <input className="input flex-1" value={name} maxLength={28} placeholder="Name shown on the map" onChange={(e) => { setName(e.target.value); setSaved(false); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
-            <button className="btn btn-primary press" onClick={save} disabled={!name.trim()}>{saved ? <Icon name="check" size={18} /> : 'Save'}</button>
-          </div>
-        </label>
-
-        {riders.length > 1 && (
-          <div className="space-y-1.5"><span className="label">Who's riding</span>
-            <div className="no-scrollbar flex gap-2 overflow-x-auto">{riders.map((r) => (
-              <button key={r.id} className={`chip press shrink-0 ${r.id === rider?.id ? '!border-accent text-accent' : ''}`} onClick={() => activate(r)}>{r.name || 'Rider'}</button>))}
+        <div className="pm-group !p-3">
+          <div className="flex items-center gap-3">
+            <Avatar r={rider ? { ...rider, name: name || rider.name } : undefined} size={54} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[17px] font-extrabold">{rider?.name || 'Rider'}</div>
+              <div className="truncate text-xs text-muted">{bike ? `${bike.nickname}${bike.plate ? ' · ' + formatPlate(bike.plate) : ''}` : 'No bike added yet'}</div>
             </div>
+            <button className="chip press !py-1.5 text-xs" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>{editing ? 'Close' : 'Edit'}</button>
           </div>
-        )}
+          {editing && (
+            <div className="mt-3 space-y-3 border-t border-line pt-3">
+              <label className="block space-y-1"><span className="label">Your name</span>
+                <div className="flex gap-2">
+                  <input className="input flex-1" value={name} maxLength={28} placeholder="Name shown on the map" onChange={(e) => { setName(e.target.value); setSaved(false); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
+                  <button className="btn btn-primary press" onClick={save} disabled={!name.trim()}>{saved ? <Icon name="check" size={18} /> : 'Save'}</button>
+                </div>
+              </label>
+              {riders.length > 1 && (
+                <div className="space-y-1.5"><span className="label">Who's riding</span>
+                  <div className="no-scrollbar flex gap-2 overflow-x-auto">{riders.map((r) => (
+                    <button key={r.id} className={`chip press shrink-0 ${r.id === rider?.id ? '!border-accent text-accent' : ''}`} onClick={() => activate(r)}>{r.name || 'Rider'}</button>))}
+                  </div>
+                </div>
+              )}
+              <div className="text-xs text-muted">{mode === 'local' ? 'Saved on this phone' : user?.email}</div>
+            </div>
+          )}
+        </div>
 
-        <div className="space-y-1.5"><span className="label">Theme</span>
+        <div className="pm-group">
+          <Row icon="edit" label="Your profile & riders" accent onClick={() => to('/settings')} />
+          <Row icon="bike" label="My bike (Garage)" accent onClick={() => to('/garage')} />
+          <Row icon="bluetooth" label="Dashboard (TFT)" accent right={dashLabel[0]} rightCls={dashLabel[1]} onClick={() => to('/connect')} />
+        </div>
+
+        <div className="pm-group">
+          <Row icon="route" label="Your timeline" onClick={() => to('/rides')} />
+          <Row icon="star" label="Saved places" onClick={() => to('/places')} />
+          <Row icon="layers" label="Map type" right={styleName} onClick={() => { onClose(); onMapType?.(); }} />
+          <Row icon="pin" label="Offline maps" onClick={() => to('/settings#offline')} />
+        </div>
+
+        <div className="pm-group !px-4 !py-3">
+          <div className="mb-2 flex items-center gap-3 text-[15px]"><Icon name="sat" size={21} /><span className="flex-1">Theme</span></div>
           <div className="seg">{(['auto', 'light', 'dark'] as const).map((t) => (
             <button key={t} className={`press ${st.theme === t ? 'on' : ''}`} onClick={() => st.set('theme', t)} aria-pressed={st.theme === t}>{t === 'auto' ? 'Auto' : t === 'light' ? 'Light' : 'Dark'}</button>))}
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          <button className="qa press flex-col !py-3" onClick={() => to('/garage')}><Icon name="bike" />My bikes</button>
-          <button className="qa press flex-col !py-3" onClick={() => to('/settings')}><Icon name="edit" />Riders</button>
-          <button className="qa press flex-col !py-3" onClick={() => to('/settings')}><Icon name="gauge" />Settings</button>
+        <div className="pm-group">
+          <Row icon="gauge" label="Settings" onClick={() => to('/settings')} />
+          <Row icon="info" label="Help & how to connect" onClick={() => to('/connect')} />
+          {mode !== 'local' && <Row icon="close" label="Sign out" onClick={() => { onClose(); void signOut(); }} />}
         </div>
-        {mode !== 'local' && <button className="btn press w-full" onClick={() => { onClose(); void signOut(); }}>Sign out</button>}
+      </div>
+    </div>, document.body);
+}
+
+/** Google-style "Map type" sheet: base look + map details. All free; live traffic needs a Google key. */
+export function MapTypeSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const st = useSettings();
+  if (!open) return null;
+  const types = [
+    { id: 'default', label: 'Default', bg: 'linear-gradient(135deg,#1e2128 40%,#3a3f4b 41%,#3a3f4b 47%,#1e2128 48%)' },
+    { id: 'satellite', label: 'Satellite', bg: 'radial-gradient(circle at 30% 30%,#5a7d45,#2d4524 45%,#4a4836 75%)' },
+    { id: 'terrain', label: 'Terrain', bg: 'repeating-radial-gradient(circle at 60% 60%,#3d4330 0 6px,#556040 6px 8px)' },
+  ] as const;
+  const details = [
+    { k: 'buildings3d', label: '3D buildings', icon: 'home', color: '#ff6a00' },
+    { k: 'noBikeRoads', label: 'No-bike roads', icon: 'shield', color: '#ef4444' },
+    { k: 'showPois', label: 'Fuel & places', icon: 'fuel', color: '#38bdf8' },
+  ] as const;
+  return createPortal(
+    <div className="backdrop grid place-items-end" onClick={onClose}>
+      <div className="mt-sheet pop w-full max-w-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Map type">
+        <div className="flex items-center justify-between px-5 pb-1 pt-4">
+          <span className="text-[16px] font-extrabold">Map type</span>
+          <button className="fab press !h-9 !w-9" onClick={onClose} aria-label="Close map type"><Icon name="close" size={16} /></button>
+        </div>
+        <div className="grid grid-cols-3 gap-3 px-5 pt-2">
+          {types.map((t) => (
+            <button key={t.id} className={`mt-tile press ${st.mapStyle === t.id ? 'on' : ''}`} onClick={() => st.set('mapStyle', t.id)} aria-pressed={st.mapStyle === t.id}>
+              <i style={{ background: t.bg }} />{t.label}
+            </button>))}
+        </div>
+        <div className="px-5 pb-1 pt-4 text-[15px] font-extrabold">Map details</div>
+        <div className="grid grid-cols-4 gap-2 px-5">
+          {details.map((d) => {
+            const on = !!(st as any)[d.k];
+            return (
+              <button key={d.k} className={`mt-detail press ${on ? 'on' : ''}`} onClick={() => st.set(d.k as any, !on)} aria-pressed={on}>
+                <i style={{ color: d.color }}><Icon name={d.icon as any} size={24} /></i>{d.label}
+              </button>);
+          })}
+          <button className="mt-detail press opacity-40" disabled aria-disabled title="Needs a Google API key"><i><Icon name="traffic" size={24} /></i>Traffic*</button>
+        </div>
+        <div className="px-5 pb-5 pt-3 text-[11px] leading-snug text-muted">
+          *Live traffic has no free source in Sri Lanka. Satellite photos: Esri · Terrain: open elevation data. Satellite uses more data, so switch back to Default on mobile data if you like.
+        </div>
       </div>
     </div>, document.body);
 }

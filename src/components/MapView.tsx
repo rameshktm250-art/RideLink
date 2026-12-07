@@ -31,6 +31,8 @@ interface Props {
   /** px hidden by the bottom sheet, so fitted routes stay visible */
   bottomInset?: number;
   onFreeCamera?: (free: boolean) => void;
+  /** metres ridden along the selected route */
+  progressM?: number;
 }
 
 const dot = (color: string, size = 18) => {

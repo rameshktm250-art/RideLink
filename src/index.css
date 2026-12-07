@@ -206,6 +206,26 @@ button[role="tab"]:active { transform: scale(.95); }
 .recenter-fab { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 999px; color: var(--accent);
   background: color-mix(in srgb, var(--panel) 96%, transparent); border: 1px solid var(--line); box-shadow: 0 8px 22px rgba(0,0,0,.4); }
 .recenter-fab:active { transform: scale(.9); }
+/* Google-style "Re-center" pill */
+.recenter-pill { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 999px; background: #fff; color: #111;
+  font-weight: 800; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+.recenter-pill:active { transform: scale(.94); }
+/* profile menu (Google-Maps style) */
+.pm-wrap { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+.pm-panel { width: 100%; max-width: 560px; max-height: calc(100dvh - env(safe-area-inset-top) - 12px); overflow-y: auto; background: var(--bg);
+  border-radius: 26px 26px 0 0; padding: 14px 14px calc(env(safe-area-inset-bottom) + 18px); border-top: 1px solid var(--line); }
+.pm-group { background: var(--panel); border-radius: 20px; margin-top: 10px; overflow: hidden; border: 1px solid var(--line); }
+.pm-row { display: flex; width: 100%; align-items: center; gap: 14px; padding: 13px 16px; font-size: 15px; border-bottom: 1px solid var(--line); }
+.pm-row:last-child { border-bottom: 0; }
+.pm-row:active { background: var(--panel2); }
+/* map type sheet */
+.mt-sheet { background: var(--panel); border-radius: 26px 26px 0 0; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.mt-tile { display: block; text-align: center; font-size: 13px; font-weight: 700; color: var(--fg); }
+.mt-tile i { display: block; height: 78px; border-radius: 14px; margin-bottom: 6px; border: 2.5px solid transparent; }
+.mt-tile.on { color: var(--accent); } .mt-tile.on i { border-color: var(--accent); }
+.mt-detail { display: block; text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+.mt-detail i { display: grid; place-items: center; height: 58px; border-radius: 12px; margin-bottom: 5px; background: var(--panel2); border: 2px solid transparent; opacity: .5; }
+.mt-detail.on { color: var(--fg); } .mt-detail.on i { border-color: var(--accent); opacity: 1; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); }
 .seg > button { min-height: 40px; border-radius: 10px; font-weight: 700; font-size: 13px; color: var(--muted); transition: background-color .25s, color .25s; }
 .seg > button.on { background: var(--accent); color: var(--accent-fg); }

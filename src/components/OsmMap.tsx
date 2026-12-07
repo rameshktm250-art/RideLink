@@ -8,6 +8,25 @@ import { destination as dest } from '../lib/geo';
 import type { Place, Route } from '../lib/nav/types';
 import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
 import { installOfmProtocol, loadOfmStyle, diag } from '../lib/maps/tileProtocol';
+import { applyMapLook, type MapLook } from '../lib/maps/mapLook';
+import { useSettings } from '../state/settings';
+
+/** Google-style riding camera: zoomed in, tilted, heading-up, bike low on screen so you see the road ahead. */
+export const NAV_CAM = { zoom: 17.6, pitch: 55 };
+/** big top padding pushes the bike down to about two-thirds of the screen, leaving the road ahead in view */
+const navPad = () => ({ top: Math.round(window.innerHeight * 0.45), bottom: 130, left: 0, right: 0 });
+
+/** Split a route at the rider's progress: the ridden part goes grey, the road ahead stays orange (like Google). */
+export function splitAt(path: LatLng[], cum: number[], alongM: number): { done: LatLng[]; ahead: LatLng[] } {
+  if (!path.length || alongM <= 0) return { done: [], ahead: path };
+  const total = cum[cum.length - 1] ?? 0;
+  if (alongM >= total) return { done: path, ahead: path.slice(-1) };
+  let i = 0;
+  while (i < cum.length - 2 && cum[i + 1] <= alongM) i++;
+  const seg = cum[i + 1] - cum[i] || 1, t = Math.min(1, Math.max(0, (alongM - cum[i]) / seg));
+  const cut = { lat: path[i].lat + (path[i + 1].lat - path[i].lat) * t, lng: path[i].lng + (path[i + 1].lng - path[i].lng) * t };
+  return { done: [...path.slice(0, i + 1), cut], ahead: [cut, ...path.slice(i + 1)] };
+}
 
 export interface OsmMapProps {
   routes: Route[]; selected: number; onSelectRoute?: (i: number) => void;
@@ -19,6 +38,8 @@ export interface OsmMapProps {
   onFail?: (reason: string) => void;
   /** the rider moved/zoomed the map by hand: following pauses until ME (recenter) */
   onFreeCamera?: (free: boolean) => void;
+  /** metres already ridden along the selected route (navigation only) */
+  progressM?: number;
 }
 
 /** OpenFreeMap vector styles: free, no key, no limits. Map data © OpenStreetMap contributors. */
@@ -64,6 +85,9 @@ export default function OsmMap(p: OsmMapProps) {
     if (arrow.current) { arrow.current.style.opacity = show ? '1' : '0'; if (show) arrow.current.style.transform = `rotate(${h! - m.getBearing()}deg)`; }
   };
   const applyStyleRef = useRef<((dark: boolean) => Promise<void>) | null>(null);
+  const mapStyle = useSettings((s) => s.mapStyle), buildings3d = useSettings((s) => s.buildings3d), showPois = useSettings((s) => s.showPois), noBikeRoads = useSettings((s) => s.noBikeRoads);
+  const look = useRef<MapLook>({ style: 'default', buildings3d: true, pois: true, noBikeRoads: true, dark: p.dark });
+  look.current = { style: mapStyle ?? 'default', buildings3d: buildings3d ?? true, pois: showPois ?? true, noBikeRoads: noBikeRoads ?? true, dark: p.dark };
 
   // map + sources/layers (re-added after a style switch)
   useEffect(() => {
@@ -77,7 +101,7 @@ export default function OsmMap(p: OsmMapProps) {
         center: ll(p.position ?? DEFAULT_CENTRE), zoom: 14, attributionControl: { compact: true, customAttribution: '© OpenStreetMap contributors · OpenFreeMap' },
         pitchWithRotate: true, dragRotate: true, fadeDuration: 150,
         // memory: a 3x iPhone canvas is ~2.3x the pixels of 2x and was enough for iOS to close the web view
-        pixelRatio: Math.min(window.devicePixelRatio || 1, 2), maxTileCacheSize: 40, maxPitch: 45, renderWorldCopies: false, refreshExpiredTiles: false, canvasContextAttributes: { antialias: false, powerPreference: 'low-power' } as any,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 2), maxTileCacheSize: 40, maxPitch: 60, renderWorldCopies: false, refreshExpiredTiles: false, canvasContextAttributes: { antialias: false, powerPreference: 'low-power' } as any,
       });
     } catch (e: any) { setErr(e?.message ?? 'WebGL is not available'); cb.current.onFail?.(`WebGL: ${e?.message ?? e}`); return; }
     map.current = m;
@@ -103,15 +127,17 @@ export default function OsmMap(p: OsmMapProps) {
         m.addLayer({ id: 'acc-fill', type: 'fill', source: 'acc', paint: { 'fill-color': accent(), 'fill-opacity': 0.12 } });
         m.addLayer({ id: 'acc-line', type: 'line', source: 'acc', paint: { 'line-color': accent(), 'line-opacity': 0.4, 'line-width': 1 } });
         m.addSource('routes', { type: 'geojson', data: EMPTY });
-        const sel = ['==', ['get', 'sel'], 1] as any;
-        m.addLayer({ id: 'route-case', type: 'line', source: 'routes', layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'sel'] },
+        const sel = ['>=', ['get', 'sel'], 1] as any;
+        const sortKey = ['match', ['get', 'sel'], 1, 3, 2, 2, 0] as any;
+        m.addLayer({ id: 'route-case', type: 'line', source: 'routes', layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': sortKey },
           paint: { 'line-color': ['case', sel, '#000000', '#3f3f46'], 'line-opacity': ['case', sel, 0.55, 0.6], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['case', sel, 7, 5], 16, ['case', sel, 14, 10]] } });
-        m.addLayer({ id: 'route-line', type: 'line', source: 'routes', layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'sel'] },
+        m.addLayer({ id: 'route-line', type: 'line', source: 'routes', layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': sortKey },
           paint: { 'line-color': ['case', sel, accent(), '#9aa0aa'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['case', sel, 4.5, 3], 16, ['case', sel, 9, 6]] } });
         m.on('click', 'route-line', (e) => { const i = e.features?.[0]?.properties?.i; if (i != null) cb.current.onSelectRoute?.(Number(i)); });
         m.on('mouseenter', 'route-line', () => (m.getCanvas().style.cursor = 'pointer'));
         m.on('mouseleave', 'route-line', () => (m.getCanvas().style.cursor = ''));
       }
+      try { applyMapLook(m, look.current); } catch (e) { diag.lastError = String((e as any)?.message ?? e); }
       setReady(true);
       setRev((n) => n + 1);
     };
@@ -132,19 +158,35 @@ export default function OsmMap(p: OsmMapProps) {
     void applyStyleRef.current?.(p.dark);
   }, [p.dark, ready]);
 
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    try { applyMapLook(m, look.current); } catch { /* style still loading: re-applied on style.load */ }
+  }, [mapStyle, buildings3d, showPois, noBikeRoads, ready]); // eslint-disable-line
+
   // routes
   useEffect(() => {
     const m = map.current; if (!m || !ready) return;
     const src = m.getSource('routes') as GeoJSONSource | undefined; if (!src) return;
-    src.setData({ type: 'FeatureCollection', features: p.routes.map((r, i) => ({ type: 'Feature', properties: { i, sel: i === p.selected || p.selected < 0 ? 1 : 0 }, geometry: { type: 'LineString', coordinates: r.path.map(ll) } })) });
-    m.setPaintProperty('route-line', 'line-color', ['case', ['==', ['get', 'sel'], 1], accent(), '#9aa0aa']);
+    const feats: GeoJSON.Feature[] = [];
+    p.routes.forEach((r, i) => {
+      const sel = i === p.selected || p.selected < 0;
+      if (sel && p.following && (p.progressM ?? 0) > 0 && r.cum?.length === r.path.length) {
+        const { done, ahead } = splitAt(r.path, r.cum, p.progressM!);
+        if (done.length > 1) feats.push({ type: 'Feature', properties: { i, sel: 2 }, geometry: { type: 'LineString', coordinates: done.map(ll) } });
+        if (ahead.length > 1) feats.push({ type: 'Feature', properties: { i, sel: 1 }, geometry: { type: 'LineString', coordinates: ahead.map(ll) } });
+      } else if (!p.following || sel) {
+        feats.push({ type: 'Feature', properties: { i, sel: sel ? 1 : 0 }, geometry: { type: 'LineString', coordinates: r.path.map(ll) } });
+      }
+    });
+    src.setData({ type: 'FeatureCollection', features: feats });
+    m.setPaintProperty('route-line', 'line-color', ['match', ['get', 'sel'], 1, accent(), 2, '#8b9099', '#9aa0aa']);
     const fit = p.selected < 0 ? p.routes.flatMap((x) => x.path) : (p.routes[p.selected]?.path ?? []);
     if (!p.following && fit.length) {
       const b = new maplibregl.LngLatBounds();
       fit.forEach((pt) => b.extend(ll(pt)));
       m.fitBounds(b, { padding: pad(m, p.bottomInset), duration: 700, maxZoom: 16 });
     }
-  }, [p.routes, p.selected, ready, p.following, rev]); // eslint-disable-line
+  }, [p.routes, p.selected, ready, p.following, rev, p.following ? Math.round((p.progressM ?? 0) / 5) : 0]); // eslint-disable-line
 
   // destination / via / pins
   useEffect(() => {
@@ -192,7 +234,7 @@ export default function OsmMap(p: OsmMapProps) {
     const acc = m.getSource('acc') as GeoJSONSource | undefined;
     acc?.setData(p.accuracy && p.accuracy > 8 && !p.following ? { type: 'FeatureCollection', features: [circle(p.position, p.accuracy)] } : EMPTY);
     if (p.following && !freeCam.current) {
-      m.easeTo({ center: ll(p.position), zoom: 17, bearing: p.heading ?? m.getBearing(), pitch: 40, duration: 900, padding: { top: 0, bottom: 260, left: 0, right: 0 } });
+      m.easeTo({ center: ll(p.position), zoom: NAV_CAM.zoom, bearing: p.heading ?? m.getBearing(), pitch: NAV_CAM.pitch, duration: 900, padding: navPad() });
     }
   }, [p.position, p.heading, p.following, p.accuracy, ready, rev]); // eslint-disable-line
 
@@ -201,13 +243,13 @@ export default function OsmMap(p: OsmMapProps) {
     if (freeCam.current) { freeCam.current = false; cb.current.onFreeCamera?.(false); }
     if (m && !p.following) m.easeTo({ pitch: 0, bearing: 0, duration: 500, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     // navigation starts: always fly down to the bike and follow it
-    if (m && p.following && p.position) m.easeTo({ center: ll(p.position), zoom: 17, bearing: p.heading ?? 0, pitch: 40, duration: 1100, padding: { top: 0, bottom: 260, left: 0, right: 0 } });
+    if (m && p.following && p.position) m.easeTo({ center: ll(p.position), zoom: NAV_CAM.zoom, bearing: p.heading ?? 0, pitch: NAV_CAM.pitch, duration: 1400, padding: navPad() });
   }, [p.following]); // eslint-disable-line
 
   useEffect(() => {
     const m = map.current; if (!p.recenterSignal || !m || !p.position) return;
     if (freeCam.current) { freeCam.current = false; cb.current.onFreeCamera?.(false); }
-    if (p.following) m.easeTo({ center: ll(p.position), zoom: 17, bearing: p.heading ?? m.getBearing(), pitch: 40, duration: 700, padding: { top: 0, bottom: 260, left: 0, right: 0 } });
+    if (p.following) m.easeTo({ center: ll(p.position), zoom: NAV_CAM.zoom, bearing: p.heading ?? m.getBearing(), pitch: NAV_CAM.pitch, duration: 700, padding: navPad() });
     else m.easeTo({ center: ll(p.position), zoom: 16, duration: 600 });
   }, [p.recenterSignal]); // eslint-disable-line
 
