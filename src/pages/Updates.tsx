@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
-import { applyUpdate, autoCheckOn, checkForUpdate, resetToInstalled, setAutoCheck, useUpdates, WEB_BUILD } from '../lib/native/updates';
+import { applyUpdate, checkForUpdate, resetToInstalled, useUpdates, WEB_BUILD } from '../lib/native/updates';
 import { Icon } from '../components/Icon';
 
 /** App updates: download the newest version from GitHub straight into the app, no PC. */
 export default function Updates() {
   const go = useNavigate();
   const u = useUpdates();
-  const [auto, setAuto] = useState(autoCheckOn());
   useEffect(() => { if (u.status === 'idle') void checkForUpdate(); }, []); // eslint-disable-line
   const current = Math.max(WEB_BUILD, Number(localStorage.getItem('rl.appliedBuild') ?? 0));
   const when = (t?: number | string) => (t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
@@ -39,11 +38,6 @@ export default function Updates() {
       {u.remote?.notes && (u.status === 'available' || u.status === 'needs-reinstall') && (
         <><div className="bp-sec !px-1.5">WHAT'S NEW</div><div className="om-card !block whitespace-pre-line text-[13px] text-muted">{u.remote.notes}</div></>
       )}
-
-      <div className="om-card mt-2.5">
-        <div className="min-w-0 flex-1"><div className="text-[14.5px] font-semibold">Check automatically</div><div className="text-[11.5px] text-muted">Looks for a new version each time you open the app.</div></div>
-        <button className={`tog press ${auto ? 'on' : ''}`} role="switch" aria-checked={auto} aria-label="Check for updates automatically" onClick={() => { setAutoCheck(!auto); setAuto(!auto); }} />
-      </div>
 
       <div className="mt-4 space-y-2 px-1 text-[11.5px] leading-relaxed text-muted">
         <p>Updates come straight from the Gen3 Connect GitHub page. Screen and feature changes install here in a few seconds, no PC needed.</p>

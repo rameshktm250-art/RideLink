@@ -8,7 +8,6 @@ import { BikePicker } from '../BikePicker';
 import { modelById, paintName } from '../../lib/data/models';
 import { useConnectivity } from '../../lib/native/connectivity';
 import { useNav } from '../../state/nav';
-import { useUpdates } from '../../lib/native/updates';
 import { lastBackupAt } from '../../lib/backup';
 import { useCollection } from '../../state/data';
 import type { Bike } from '../../lib/data/types';
@@ -36,7 +35,6 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
   const { user, mode, signOut } = useAuth();
   const dash = useDashLink((d) => d.state);
   const bikesCol = useCollection<Bike>('bikes');
-  const upd = useUpdates((u) => u.status);
   const [picker, setPicker] = useState(false);
   const bikeModel = bike ? modelById(bike.modelId) : undefined;
   const conn = useConnectivity();
@@ -139,7 +137,7 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
           <Row icon="sun" label="Theme" right={st.theme === 'auto' ? 'Auto' : st.theme === 'light' ? 'Light' : 'Dark'}
             onClick={() => st.set('theme', st.theme === 'auto' ? 'light' : st.theme === 'light' ? 'dark' : 'auto')} />
           <Row icon="cloud" label="Data & backup" right={lastBackupAt() ? '' : 'No backup'} onClick={() => to('/data')} />
-          <Row icon="refresh" label="App updates" right={upd === 'available' ? 'New' : upd === 'needs-reinstall' ? 'Reinstall' : ''} rightCls={upd === 'available' || upd === 'needs-reinstall' ? 'text-accent' : 'text-muted'} onClick={() => to('/updates')} />
+          <Row icon="refresh" label="App updates" onClick={() => to('/updates')} />
           <Row icon="cog" label="Settings" onClick={() => to('/settings')} />
           <Row icon="help" label="Help & how to connect" onClick={() => to('/connect')} />
           {mode !== 'local' && <Row icon="close" label="Sign out" onClick={() => { onClose(); void signOut(); }} />}

@@ -94,6 +94,7 @@ export default function Settings() {
           <p className="text-[11px] text-muted">OpenStreetMap mode uses free community services: OpenFreeMap tiles, Valhalla routing (FOSSGIS), Photon search and Overpass. Map data © OpenStreetMap contributors.</p>
         </section>
 
+        <Link to="/updates" className="om-card press !flex"><Icon name="refresh" size={19} className="text-accent" /><span className="flex-1 text-[14.5px] font-semibold">App updates</span><span className="text-xs font-semibold text-muted">›</span></Link>
         <Link to="/offline" className="om-card press !flex"><Icon name="download" size={19} className="text-accent" /><span className="flex-1 text-[14.5px] font-semibold">Offline maps</span><span className="text-xs font-semibold text-muted">{s.useOffline === false ? 'Off' : 'On'} ›</span></Link>
         {crashLog().length > 0 && (
           <details className="card p-4 text-xs">

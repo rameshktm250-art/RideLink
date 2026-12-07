@@ -79,9 +79,8 @@ export async function resetToInstalled() {
   await CapacitorUpdater.reset({ toLastSuccessful: false });
 }
 
-/** call once at start: tells the updater this version works (otherwise it rolls back), then checks quietly */
+/** call once at start: tells the updater this version works (otherwise it rolls back). No pop-ups: checking happens only in App updates. */
 export async function startUpdates() {
   if (!native()) return;
   try { await CapacitorUpdater.notifyAppReady(); } catch { /* plugin missing on old installs */ }
-  if (autoCheckOn()) setTimeout(() => void checkForUpdate(), 4000);
 }

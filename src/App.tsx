@@ -13,7 +13,7 @@ import Settings from './pages/Settings';
 import Offline from './pages/Offline';
 import Updates from './pages/Updates';
 import DataBackup from './pages/DataBackup';
-import { startUpdates, useUpdates } from './lib/native/updates';
+import { startUpdates } from './lib/native/updates';
 import { startRadio } from './lib/native/radio';
 startRadio();
 void startUpdates();
@@ -114,22 +114,6 @@ export default function App() {
       </Routes>
       </div>
       {!navigating && <BottomNav />}
-      <UpdateNudge hidden={navigating || loc.pathname === '/updates'} />
     </>
-  );
-}
-
-/** small pill when a new version is found at startup: one tap opens App updates */
-function UpdateNudge({ hidden }: { hidden: boolean }) {
-  const st = useUpdates((u) => u.status);
-  const go = useNavigate();
-  const [gone, setGone] = useState(false);
-  if (hidden || gone || st !== 'available') return null;
-  return (
-    <div className="upd-nudge pop" role="status">
-      New Gen3 Connect version
-      <button className="press" onClick={() => { setGone(true); go('/updates'); }}>Update</button>
-      <button className="press !bg-transparent !px-1 !text-muted" onClick={() => setGone(true)} aria-label="Later">✕</button>
-    </div>
   );
 }
