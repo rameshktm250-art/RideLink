@@ -1,3 +1,4 @@
+import { BikeColourPicker } from '../components/BikeColour';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -19,7 +20,6 @@ import { RiderProfiles } from '../components/Riders';
 
 const badge: Record<Evidence, string> = { official: 'bg-green-950 text-green-300', community: 'bg-amber-950 text-amber-300', unverified: 'bg-zinc-800 text-zinc-300' };
 const evLabel: Record<Evidence, string> = { official: 'Manufacturer-listed', community: 'Community-reported', unverified: 'Unverified' };
-const COLOURS = ['#ff6a00', '#e11d48', '#2563eb', '#16a34a', '#eab308', '#a855f7', '#f4f4f5', '#18181b'];
 
 export default function Garage() {
   const { user, mode } = useAuth();
@@ -145,11 +145,7 @@ function BikeCard({ b, i, active, onActivate, save, remove, trips, fuel, cloud }
           <Field label="Number plate" hint={plateHint(b.plate)}>
             <input className="input font-mono uppercase tracking-widest" placeholder="WP BKX-1234" value={b.plate ?? ''} onChange={(e) => save({ ...b, plate: e.target.value.toUpperCase() })} onBlur={(e) => e.target.value && save({ ...b, plate: formatPlate(e.target.value) })} autoCapitalize="characters" />
           </Field>
-          <Field label="Colour">
-            <div className="flex flex-wrap gap-2">
-              {COLOURS.map((c) => <button key={c} className={`press h-9 w-9 rounded-full border-2 ${b.colour === c ? 'border-accent scale-110' : 'border-line'}`} style={{ background: c }} onClick={() => save({ ...b, colour: c })} aria-label={`Colour ${c}`} />)}
-            </div>
-          </Field>
+          <Field label="Bike colour"><BikeColourPicker value={b.colour} onChange={(c) => save({ ...b, colour: c })} /></Field>
           <div className="grid grid-cols-3 gap-2">
             <Field label="Odometer km"><input className="input" type="number" inputMode="numeric" value={b.odometerKm || ''} onChange={(e) => save({ ...b, odometerKm: +e.target.value })} /></Field>
             <Field label="Tank L"><input className="input" type="number" inputMode="decimal" placeholder="13.4" value={b.tankL || ''} onChange={(e) => save({ ...b, tankL: +e.target.value })} /></Field>
@@ -220,7 +216,7 @@ function AddBike({ onCancel, onSave }: { onCancel: () => void; onSave: (b: Bike)
       <input className="input" placeholder="Nickname (e.g. Orange Beast)" value={f.nickname} onChange={(e) => setF({ ...f, nickname: e.target.value })} />
       <input className="input font-mono uppercase tracking-widest" placeholder="Number plate: WP BKX-1234" value={f.plate} onChange={(e) => setF({ ...f, plate: e.target.value.toUpperCase() })} autoCapitalize="characters" />
       {f.plate && <div className="pop"><Plate value={f.plate} /></div>}
-      <div className="flex flex-wrap gap-2">{COLOURS.map((c) => <button key={c} className={`press h-9 w-9 rounded-full border-2 ${f.colour === c ? 'border-accent scale-110' : 'border-line'}`} style={{ background: c }} onClick={() => setF({ ...f, colour: c })} aria-label={`Colour ${c}`} />)}</div>
+      <div className="space-y-1"><span className="label">Bike colour</span><BikeColourPicker value={f.colour} onChange={(c) => setF({ ...f, colour: c })} /></div>
       <p className="text-xs text-muted">{model.notes}</p>
       <div className="flex gap-2">
         <button className="btn press flex-1" onClick={() => { photos.forEach(deletePhoto); onCancel(); }}>Cancel</button>

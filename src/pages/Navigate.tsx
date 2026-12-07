@@ -1,3 +1,5 @@
+import type { Route } from '../lib/nav/types';
+import { hasMapsKey } from '../lib/maps/loader';
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useNav } from '../state/nav';
@@ -77,6 +79,14 @@ export default function Navigate() {
   const [, tick] = useState(0);
 
   const navigating = nav.mode === 'navigating';
+  // "Fastest" on the quickest route, "+N min" on the others (like Google)
+  const routeTime = (r: Route) => r.trafficDurationS ?? r.durationS;
+  const fastestS = nav.routes.length > 1 ? Math.min(...nav.routes.map(routeTime)) : 0;
+  const routeTag = (i: number): { text: string; tone: 'good' | 'warn' } | undefined => {
+    if (nav.routes.length < 2) return undefined;
+    const d = Math.round((routeTime(nav.routes[i]) - fastestS) / 60);
+    return d <= 0 ? { text: 'Fastest', tone: 'good' } : { text: `+${d} min`, tone: 'warn' };
+  };
   const preview = nav.mode === 'preview';
   const s = nav.snapshot;
   const compass = useCompass();
@@ -252,7 +262,7 @@ export default function Navigate() {
         <div className="mx-auto max-w-xl space-y-2">
           {navigating ? (
             <>
-              <TurnBanner maneuver={s.nextManeuver} distanceM={s.distanceToTurnM} instruction={s.nextInstruction} rerouting={s.status === 'rerouting'}
+              <TurnBanner maneuver={s.nextManeuver} distanceM={s.distanceToTurnM} instruction={s.nextInstruction} road={s.nextRoad} rerouting={s.status === 'rerouting'}
                 then={then?.maneuver} thenGapM={thenGap} units={st.units} onDash={dashLinked} />
               {nav.error && <div className="pop pointer-events-auto rounded-2xl bg-black/85 px-3 py-2 text-xs text-amber-200" role="status">{nav.error}</div>}
               <RideWeatherCard route={nav.routes[Math.max(0, nav.selected)]} compact />
@@ -303,7 +313,7 @@ export default function Navigate() {
       {showSpeed && (
         <Draggable storageKey="rl.speedPos" resetEvent="rl:speed-reset"
           defaultStyle={{ right: 12, bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10}px + ${navigating ? '0px' : 'var(--dock-space)'})` }}>
-          <SpeedCard speedKmh={navigating ? s.speedKmh : nav.liveSpeedKmh} maxKmh={navigating ? nav.maxSpeed : undefined} plate={bike?.plate} />
+          <SpeedCard speedKmh={navigating ? s.speedKmh : nav.liveSpeedKmh} maxKmh={navigating ? nav.maxSpeed : undefined} plate={bike?.plate} simple={navigating} />
         </Draggable>
       )}
 
@@ -400,8 +410,22 @@ export default function Navigate() {
           <div className="space-y-3">
             {nav.loading && [0, 1].map((k) => <div key={k} className="shimmer h-28 rounded-3xl" />)}
             {nav.error && <div className="rise rounded-2xl bg-red-950/60 p-3 text-sm text-red-300">{nav.error}</div>}
+            {eng === 'osm' && (
+              <div className="space-y-1.5">
+                <div className="text-[13px] font-extrabold">Route source</div>
+                <div className="seg">
+                  {([['osm', 'Free · OSM'], ['google', 'Google · live traffic']] as const).map(([id, name]) => (
+                    <button key={id} className={`press ${st.routeSource === id && (id === 'osm' || hasMapsKey) ? 'on' : ''}`} aria-pressed={st.routeSource === id}
+                      onClick={() => {
+                        if (id === 'google' && !hasMapsKey) { setToast('Google routes need your Google key: Settings → Maps → Routes from Google'); return; }
+                        if (st.routeSource === id) return;
+                        st.set('routeSource', id); if (nav.destination) void nav.plan(nav.destination, nav.via);
+                      }}>{name}</button>))}
+                </div>
+              </div>
+            )}
             {nav.routes.map((r, i) => (
-              <RouteCard key={r.id} r={r} i={i} selected={i === nav.selected} badges={badges[i] ?? []} open={openRoute === i} units={st.units}
+              <RouteCard key={r.id} r={r} i={i} selected={i === nav.selected} badges={badges[i] ?? []} open={openRoute === i} units={st.units} tag={routeTag(i)}
                 onSelect={() => { nav.select(i); setOpenRoute(null); }} onToggle={() => { setOpenRoute(openRoute === i ? null : i); setSnap('full'); }} />
             ))}
 

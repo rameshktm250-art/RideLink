@@ -56,23 +56,25 @@ export function RiderCard({ rider, riders, onSwitch, bike, gps, bt }: {
 }
 
 /** Compact KTM-style turn banner: black maneuver block + orange distance/street. "Then" cascades in only when close. */
-export function TurnBanner({ maneuver, distanceM, instruction, rerouting, then, thenGapM, units, onDash }: {
-  maneuver: Maneuver; distanceM: number; instruction: string; rerouting: boolean;
+export function TurnBanner({ maneuver, distanceM, instruction, road, rerouting, then, thenGapM, units, onDash }: {
+  maneuver: Maneuver; distanceM: number; instruction: string; road?: string; rerouting: boolean;
   then?: Maneuver; thenGapM?: number; units: Units; onDash: boolean;
 }) {
   const showThen = !!then && thenGapM != null && thenGapM < 400 && !rerouting;
+  // Google-style: big distance, then just the road name (full sentence only when there's no road name)
+  const line = rerouting ? 'Finding a motorcycle route' : road?.trim() || instruction;
   return (
-    <div className="pointer-events-auto space-y-1.5">
-      <div className={`turnbanner ktm-cut slide-down ${rerouting ? 'rerouting' : ''}`} key={instruction}>
-        <div className="turn-ic"><ManeuverIcon m={rerouting ? 'STRAIGHT' : maneuver} size={40} className="text-white" /></div>
-        <div className="min-w-0 flex-1 py-2 pr-3">
-          <div className="ktm-num text-[34px] leading-[.9]">{rerouting ? 'REROUTING' : formatDistance(distanceM, units)}</div>
-          <div className="truncate text-[13px] font-bold leading-tight">{rerouting ? 'Finding a motorcycle route' : instruction}</div>
+    <div className="pointer-events-auto">
+      <div className={`gbanner slide-down ${rerouting ? 'rerouting' : ''} ${showThen ? 'has-then' : ''}`} key={instruction}>
+        <ManeuverIcon m={rerouting ? 'STRAIGHT' : maneuver} size={42} className="shrink-0" />
+        <div className="min-w-0 flex-1">
+          <div className="gbanner-dist">{rerouting ? 'Rerouting…' : formatDistance(distanceM, units)}</div>
+          <div className="truncate text-[16px] font-bold leading-tight">{line}</div>
         </div>
         {onDash && <span className="dash-tag" title="Shown on your dashboard"><Icon name="bluetooth" size={11} />TFT</span>}
       </div>
       {showThen && (
-        <div className="thenchip ktm-cut pop">THEN <ManeuverIcon m={then!} size={18} className="text-white" /><span className="opacity-70">{formatDistance(thenGapM!, units)}</span></div>
+        <div className="gthen pop">Then <ManeuverIcon m={then!} size={16} /><span className="opacity-70">{formatDistance(thenGapM!, units)}</span></div>
       )}
     </div>
   );

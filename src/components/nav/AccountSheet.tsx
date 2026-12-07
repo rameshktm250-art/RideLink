@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../Icon';
-import { Avatar, useActiveRider } from '../Riders';
+import { Avatar, PhotoAvatar, useActiveRider } from '../Riders';
+import { BikeColourPicker, ColourDot, colourName } from '../BikeColour';
+import { useCollection } from '../../state/data';
+import type { Bike } from '../../lib/data/types';
 import { useSettings } from '../../state/settings';
 import { useAuth } from '../../lib/auth/AuthContext';
 import { formatPlate } from '../BikeBits';
@@ -13,8 +16,8 @@ import { useBle } from '../../lib/ble/store';
 export function AccountButton({ onOpen }: { onOpen: () => void }) {
   const { rider } = useActiveRider();
   return (
-    <button className="press pointer-events-auto grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full border border-line bg-panel/95 shadow-xl backdrop-blur" onClick={onOpen} aria-label="Account">
-      <Avatar r={rider} size={34} />
+    <button className="press pointer-events-auto grid h-[50px] w-[50px] shrink-0 place-items-center rounded-full bg-panel/95 shadow-xl backdrop-blur" style={{ boxShadow: '0 0 0 2px var(--accent), 0 8px 22px rgba(0,0,0,.4)' }} onClick={onOpen} aria-label="Account">
+      <Avatar r={rider} size={42} />
     </button>
   );
 }
@@ -25,6 +28,7 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
   const st = useSettings();
   const { user, mode, signOut } = useAuth();
   const dash = useDashLink((d) => d.state);
+  const bikesCol = useCollection<Bike>('bikes');
   const bt = useBle((b) => b.state);
   const go = useNavigate();
   const [name, setName] = useState('');
@@ -47,19 +51,18 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
   return createPortal(
     <div className="pm-wrap" onClick={onClose}>
       <div className="pm-panel pop" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Account">
-        <div className="flex items-center justify-between px-1 pb-2">
-          <span className="display text-lg">RideLink</span>
+        <div className="flex items-center justify-end px-1 pb-2">
           <button className="press px-2 py-1 text-[15px] font-bold text-accent" onClick={onClose}>Done</button>
         </div>
 
         <div className="pm-group !p-3">
           <div className="flex items-center gap-3">
-            <Avatar r={rider ? { ...rider, name: name || rider.name } : undefined} size={54} />
+            <PhotoAvatar r={rider ? { ...rider, name: name || rider.name } : undefined} size={54} onPhoto={(photo) => rider && upsert({ ...rider, photo })} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-[17px] font-extrabold">{rider?.name || 'Rider'}</div>
-              <div className="truncate text-xs text-muted">{bike ? `${bike.nickname}${bike.plate ? ' · ' + formatPlate(bike.plate) : ''}` : 'No bike added yet'}</div>
+              <div className="flex items-center gap-1.5 truncate text-xs text-muted">{bike ? <><ColourDot hex={bike.colour} size={10} /><span className="truncate">{bike.nickname}{bike.colour ? ` · ${colourName(bike.colour)}` : ''}{bike.plate ? ' · ' + formatPlate(bike.plate) : ''}</span></> : 'No bike added yet'}</div>
             </div>
-            <button className="chip press !py-1.5 text-xs" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>{editing ? 'Close' : 'Edit'}</button>
+            <button className="press grid h-9 w-9 place-items-center text-muted" onClick={() => setEditing((v) => !v)} aria-expanded={editing} aria-label="Edit profile"><Icon name={editing ? 'chevronUp' : 'chevronDown'} size={22} className={`transition-transform`} /></button>
           </div>
           {editing && (
             <div className="mt-3 space-y-3 border-t border-line pt-3">
@@ -76,34 +79,34 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
                   </div>
                 </div>
               )}
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-muted">Tap your photo to {rider?.photo ? 'change it' : 'add one'}.</span>
+                {rider?.photo && <button className="font-bold text-accent" onClick={() => upsert({ ...rider, photo: undefined })}>Remove photo</button>}
+              </div>
+              {bike && <div className="space-y-1"><span className="label">{bike.nickname} colour</span><BikeColourPicker value={bike.colour} onChange={(c) => bikesCol.upsert({ ...bike, colour: c })} /></div>}
               <div className="text-xs text-muted">{mode === 'local' ? 'Saved on this phone' : user?.email}</div>
             </div>
           )}
         </div>
 
         <div className="pm-group">
-          <Row icon="edit" label="Your profile & riders" accent onClick={() => to('/settings')} />
-          <Row icon="bike" label="My bike (Garage)" accent onClick={() => to('/garage')} />
+          <Row icon="user" label="Your profile & riders" accent onClick={() => to('/settings')} />
+          <button className="pm-row press" onClick={() => to('/garage')}>
+            <Icon name="bike" size={21} className="text-accent" /><span className="flex-1 text-left">My bike (Garage)</span>
+            {bike?.colour && <span className="flex items-center gap-1.5 text-xs font-semibold text-muted"><ColourDot hex={bike.colour} size={11} />{colourName(bike.colour)}</span>}
+          </button>
           <Row icon="bluetooth" label="Dashboard (TFT)" accent right={dashLabel[0]} rightCls={dashLabel[1]} onClick={() => to('/connect')} />
         </div>
 
         <div className="pm-group">
-          <Row icon="route" label="Your timeline" onClick={() => to('/rides')} />
-          <Row icon="star" label="Saved places" onClick={() => to('/places')} />
-          <Row icon="layers" label="Map type" right={styleName} onClick={() => { onClose(); onMapType?.(); }} />
-          <Row icon="pin" label="Offline maps" onClick={() => to('/settings#offline')} />
-        </div>
-
-        <div className="pm-group !px-4 !py-3">
-          <div className="mb-2 flex items-center gap-3 text-[15px]"><Icon name="sat" size={21} /><span className="flex-1">Theme</span></div>
-          <div className="seg">{(['auto', 'light', 'dark'] as const).map((t) => (
-            <button key={t} className={`press ${st.theme === t ? 'on' : ''}`} onClick={() => st.set('theme', t)} aria-pressed={st.theme === t}>{t === 'auto' ? 'Auto' : t === 'light' ? 'Light' : 'Dark'}</button>))}
-          </div>
-        </div>
-
-        <div className="pm-group">
-          <Row icon="gauge" label="Settings" onClick={() => to('/settings')} />
-          <Row icon="info" label="Help & how to connect" onClick={() => to('/connect')} />
+          <Row icon="timeline" label="Your timeline" onClick={() => to('/rides')} />
+          <Row icon="pin" label="Saved places" onClick={() => to('/places')} />
+          <Row icon="map" label="Map type" right={styleName} onClick={() => { onClose(); onMapType?.(); }} />
+          <Row icon="download" label="Offline maps" onClick={() => to('/settings#offline')} />
+          <Row icon="sun" label="Theme" right={st.theme === 'auto' ? 'Auto' : st.theme === 'light' ? 'Light' : 'Dark'}
+            onClick={() => st.set('theme', st.theme === 'auto' ? 'light' : st.theme === 'light' ? 'dark' : 'auto')} />
+          <Row icon="cog" label="Settings" onClick={() => to('/settings')} />
+          <Row icon="help" label="Help & how to connect" onClick={() => to('/connect')} />
           {mode !== 'local' && <Row icon="close" label="Sign out" onClick={() => { onClose(); void signOut(); }} />}
         </div>
       </div>

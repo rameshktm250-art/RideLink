@@ -34,9 +34,45 @@ export function useActiveRider() {
 
 export function Avatar({ r, size = 36 }: { r?: Rider; size?: number }) {
   return (
-    <span className="grid shrink-0 place-items-center font-extrabold text-black" style={{ width: size, height: size, fontSize: size * 0.38, background: r?.colour ?? '#ff6600', clipPath: 'polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px))' }}>
-      {initials(r?.name ?? '?')}
+    <span className="grid shrink-0 place-items-center overflow-hidden rounded-full font-extrabold text-black" style={{ width: size, height: size, fontSize: size * 0.38, background: r?.colour ?? '#ff6600' }}>
+      {r?.photo ? <img src={r.photo} alt="" className="h-full w-full object-cover" draggable={false} /> : initials(r?.name ?? '?')}
     </span>
+  );
+}
+
+/** Shrink a picked photo to a 320 px square JPEG so it stays tiny on the phone. */
+export function squarePhoto(file: File, px = 320): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(img.naturalWidth, img.naturalHeight);
+      const c = document.createElement('canvas'); c.width = c.height = px;
+      c.getContext('2d')!.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, px, px);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read that photo')); };
+    img.src = url;
+  });
+}
+
+/** Avatar with a camera badge: tap to add or change the rider's photo (Photos or Camera on iPhone). */
+export function PhotoAvatar({ r, size = 64, onPhoto }: { r?: Rider; size?: number; onPhoto: (dataUrl: string | undefined) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="relative shrink-0">
+      <label className="press block cursor-pointer rounded-full" style={{ boxShadow: '0 0 0 3px var(--panel), 0 0 0 5px var(--accent)' }} aria-label={r?.photo ? 'Change profile photo' : 'Add profile photo'}>
+        <Avatar r={r} size={size} />
+        <input type="file" accept="image/*" hidden onChange={async (e) => {
+          const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+          setBusy(true); try { onPhoto(await squarePhoto(f)); } catch { /* unreadable image */ } finally { setBusy(false); }
+        }} />
+        <span className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full border-2 border-panel bg-accent text-black">
+          {busy ? <span className="h-2.5 w-2.5 animate-ping rounded-full bg-black" /> : <Icon name="camera" size={13} strokeWidth={2.4} />}
+        </span>
+      </label>
+    </div>
   );
 }
 
@@ -66,6 +102,10 @@ export function RiderProfiles() {
             </div>
             <Expand open={open}>
               <div className="grid gap-2 border-t border-line p-3">
+                <div className="flex items-center gap-3">
+                  <PhotoAvatar r={r} size={56} onPhoto={(photo) => upsert({ ...r, photo })} />
+                  <div className="text-xs text-muted">Tap the photo to {r.photo ? 'change it' : 'add one'}.{r.photo && <> <button className="underline" onClick={() => upsert({ ...r, photo: undefined })}>Remove photo</button></>}</div>
+                </div>
                 <input className="input" placeholder="Rider name" value={r.name} autoFocus={!r.name} onChange={(e) => upsert({ ...r, name: e.target.value })} maxLength={24} />
                 <select className="input" value={r.bikeId ?? ''} onChange={(e) => upsert({ ...r, bikeId: e.target.value || undefined })}>
                   <option value="">No bike</option>

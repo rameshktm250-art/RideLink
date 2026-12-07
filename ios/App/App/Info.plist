@@ -24,6 +24,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>RideLink uses the camera only when you take a profile or bike photo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>RideLink lets you pick a profile or bike photo from your library.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>RideLink uses Bluetooth to find and connect to your motorcycle.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

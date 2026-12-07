@@ -78,5 +78,7 @@ export interface Rider {
   emergencyName?: string;
   emergencyPhone?: string;
   colour?: string;
+  /** small square profile photo (JPEG data URL, ~20 KB), stays with the rider profile */
+  photo?: string;
   createdAt: number;
 }
