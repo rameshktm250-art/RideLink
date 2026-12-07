@@ -44,7 +44,7 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--fo
 :root { --spring: cubic-bezier(.2,.9,.25,1.05); --ease: cubic-bezier(.2,.8,.2,1); }
 .sheet { position: absolute; inset-inline: 0; bottom: 0; z-index: 20; display: flex; flex-direction: column; max-width: 40rem; margin-inline: auto;
   background: color-mix(in srgb, var(--panel) 94%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--line); border-bottom: 0; border-radius: 26px 26px 0 0; box-shadow: 0 -12px 40px rgba(0,0,0,.35);
+  border: 0; border-radius: 26px 26px 0 0; box-shadow: 0 -10px 34px rgba(0,0,0,.45);
   transition: height .42s var(--spring); will-change: height; }
 .sheet-body { flex: 1; padding: 0 1rem 1rem; }
 .expand { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s var(--ease), opacity .3s; opacity: 0; }
@@ -424,3 +424,5 @@ button[role="tab"]:active { transform: scale(.95); }
 .rt-by { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 30px); text-align: center; font-size: 10.5px; font-weight: 600; letter-spacing: .3em; color: #77777f; opacity: 0; animation: rtFade .5s 1.45s ease forwards; }
 .rt-by b { color: var(--accent, #ff6a00); font-weight: 800; letter-spacing: .12em; }
 @media (prefers-reduced-motion: reduce) { .rt-intro *, .rt-intro { animation-duration: .01s !important; animation-delay: 0s !important; } }
+/* no focus outline on the sheet's drag handle (it showed as a light border) */
+.sheet [role=button]:focus, .sheet [role=button]:focus-visible { outline: none; }

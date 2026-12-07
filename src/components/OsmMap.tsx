@@ -137,9 +137,9 @@ export default function OsmMap(p: OsmMapProps) {
         const sel = ['>=', ['get', 'sel'], 1] as any;
         const sortKey = ['match', ['get', 'sel'], 1, 3, 2, 2, 0] as any;
         m.addLayer({ id: 'route-case', type: 'line', source: 'routes', layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': sortKey },
-          paint: { 'line-color': '#000000', 'line-opacity': ['case', sel, 0.55, 0], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['case', sel, 7, 5], 16, ['case', sel, 14, 10]] } });
+          paint: { 'line-color': ['case', sel, '#000000', '#3f3f46'], 'line-opacity': ['case', sel, 0.55, 0.6], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['case', sel, 7, 5], 16, ['case', sel, 14, 10]] } });
         m.addLayer({ id: 'route-line', type: 'line', source: 'routes', layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': sortKey },
-          paint: { 'line-color': accent(), 'line-opacity': ['case', sel, 1, 0.38], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['case', sel, 4.5, 2.5], 16, ['case', sel, 9, 5]] } });
+          paint: { 'line-color': ['case', sel, accent(), '#9aa0aa'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['case', sel, 4.5, 3], 16, ['case', sel, 9, 6]] } });
         m.on('click', 'route-line', (e) => { const i = e.features?.[0]?.properties?.i; if (i != null) cb.current.onSelectRoute?.(Number(i)); });
         m.on('mouseenter', 'route-line', () => (m.getCanvas().style.cursor = 'pointer'));
         m.on('mouseleave', 'route-line', () => (m.getCanvas().style.cursor = ''));
@@ -186,7 +186,7 @@ export default function OsmMap(p: OsmMapProps) {
       }
     });
     src.setData({ type: 'FeatureCollection', features: feats });
-    m.setPaintProperty('route-line', 'line-color', accent());
+    m.setPaintProperty('route-line', 'line-color', ['match', ['get', 'sel'], 1, accent(), 2, '#8b9099', '#9aa0aa']);
     const fit = p.selected < 0 ? p.routes.flatMap((x) => x.path) : (p.routes[p.selected]?.path ?? []);
     if (!p.following && fit.length) {
       const b = new maplibregl.LngLatBounds();
