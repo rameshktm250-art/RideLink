@@ -307,13 +307,13 @@ export default function Navigate() {
 
       {/* re-center: only shows after you move/zoom the map yourself; sits just above the speed card's home spot */}
       {navigating && freeCam && eng === 'google' && (
-        <button className="recenter-pill pop press absolute left-3 z-20 !bg-panel !text-fg" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 22}px + env(safe-area-inset-bottom))` }}
-          onClick={() => setOverview((n) => n + 1)} aria-label="Show the whole route">⤢ Overview</button>
+        <button className="recenter-pill pill-in press absolute left-3 z-20 !bg-panel !text-fg" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 22}px + env(safe-area-inset-bottom))` }}
+          onClick={() => setOverview((n) => n + 1)} aria-label="Show the whole route"><svg className="ov-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>Overview</button>
       )}
       {navigating && freeCam && (
-        <button className="recenter-pill pop press absolute right-3 z-20" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 22}px + env(safe-area-inset-bottom))` }}
+        <button className="recenter-pill pill-in press absolute right-3 z-20" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 22}px + env(safe-area-inset-bottom))` }}
           onClick={() => setRecenter((n) => n + 1)} aria-label="Re-center on my bike">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="text-accent"><path d="M12 2l7 19-7-4-7 4z" /></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="rc-ic text-accent"><path d="M12 2l7 19-7-4-7 4z" /></svg>
           Re-center
         </button>
       )}

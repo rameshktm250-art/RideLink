@@ -222,9 +222,20 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
   useEffect(() => {
     if (!recenterSignal || !map.current || !position) return;
     free.current = false; freeCb.current?.(false);
-    if (following) { follow(); return; }
-    ours.current = Date.now();
-    map.current.moveCamera({ center: position, zoom: 16, tilt: 0, heading: 0 });
+    // the same swoop as the free map: pull back, glide, dive in
+    const m = map.current, from = { c: m.getCenter()!, z: m.getZoom() ?? 15, t: m.getTilt() ?? 0, h: m.getHeading() ?? 0 };
+    const toZ = following ? navZoom(speedKmh) : 16, toT = following ? 55 : 0, toH = following ? heading ?? 0 : 0;
+    const t0 = performance.now(), ms = 900;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / ms), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      ours.current = Date.now();
+      m.moveCamera({
+        center: { lat: from.c.lat() + (position.lat - from.c.lat()) * e, lng: from.c.lng() + (position.lng - from.c.lng()) * e },
+        zoom: from.z + (toZ - from.z) * e - 1.4 * Math.sin(Math.PI * k), tilt: from.t + (toT - from.t) * e, heading: from.h + (((toH - from.h + 540) % 360) - 180) * e,
+      });
+      if (k < 1) requestAnimationFrame(step); else if (following) follow();
+    };
+    requestAnimationFrame(step);
   }, [recenterSignal]); // eslint-disable-line
 
   // Overview: whole remaining route in view (camera goes free until Re-center)

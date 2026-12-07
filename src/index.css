@@ -426,3 +426,14 @@ button[role="tab"]:active { transform: scale(.95); }
 @media (prefers-reduced-motion: reduce) { .rt-intro *, .rt-intro { animation-duration: .01s !important; animation-delay: 0s !important; } }
 /* no focus outline on the sheet's drag handle (it showed as a light border) */
 .sheet [role=button]:focus, .sheet [role=button]:focus-visible { outline: none; }
+/* Re-center / Overview: spring in, gently alive while waiting, spin on tap */
+.pill-in { animation: pillIn .45s cubic-bezier(.2,1.5,.35,1) both; }
+@keyframes pillIn { from { opacity: 0; transform: translateY(14px) scale(.6); } to { opacity: 1; transform: none; } }
+.recenter-pill .rc-ic { animation: rcNudge 2.6s .6s ease-in-out infinite; transform-origin: 50% 55%; }
+@keyframes rcNudge { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-3px); } 90% { transform: translateY(0) rotate(-12deg); } }
+.recenter-pill:active .rc-ic { animation: rcSpin .5s cubic-bezier(.3,1.4,.5,1); }
+@keyframes rcSpin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+.recenter-pill .ov-ic { animation: ovBreathe 2.6s 1s ease-in-out infinite; }
+@keyframes ovBreathe { 0%, 70%, 100% { transform: scale(1); } 85% { transform: scale(1.22); } }
+.recenter-pill:active .ov-ic { transform: scale(1.35); transition: transform .12s; }
+@media (prefers-reduced-motion: reduce) { .pill-in, .rc-ic, .ov-ic { animation: none !important; } }

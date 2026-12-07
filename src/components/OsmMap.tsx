@@ -258,8 +258,9 @@ export default function OsmMap(p: OsmMapProps) {
   useEffect(() => {
     const m = map.current; if (!p.recenterSignal || !m || !p.position) return;
     if (freeCam.current) { freeCam.current = false; cb.current.onFreeCamera?.(false); }
-    if (p.following) m.easeTo({ center: ll(p.position), zoom: navZoom(p.speedKmh), bearing: p.heading ?? m.getBearing(), pitch: NAV_CAM.pitch, duration: 700, padding: navPad() });
-    else m.easeTo({ center: ll(p.position), zoom: 16, duration: 600 });
+    // a little swoop: the camera pulls back, glides over and dives in onto the bike (flyTo arcs the zoom)
+    if (p.following) m.flyTo({ center: ll(p.position), zoom: navZoom(p.speedKmh), bearing: p.heading ?? m.getBearing(), pitch: NAV_CAM.pitch, padding: navPad(), curve: 1.6, speed: 1.4, essential: true });
+    else m.flyTo({ center: ll(p.position), zoom: 16, curve: 1.6, speed: 1.5, essential: true });
   }, [p.recenterSignal]); // eslint-disable-line
 
   // Overview: whole route in view, flat; camera stays free until Re-center
@@ -269,7 +270,10 @@ export default function OsmMap(p: OsmMapProps) {
     if (!freeCam.current) { freeCam.current = true; cb.current.onFreeCamera?.(true); }
     const b = new maplibregl.LngLatBounds();
     r.path.forEach((x) => b.extend(ll(x)));
-    m.fitBounds(b, { padding: { top: 160, bottom: 150, left: 40, right: 40 }, pitch: 0, bearing: 0, duration: 900 });
+    // lift up and level out: tilt flattens and the map rises to show the whole route
+    const cam = m.cameraForBounds(b, { padding: { top: 160, bottom: 150, left: 40, right: 40 } });
+    if (cam) m.flyTo({ ...cam, pitch: 0, bearing: 0, curve: 1.3, speed: 1.2, essential: true, easing: (t) => 1 - Math.pow(1 - t, 3) });
+    else m.fitBounds(b, { padding: { top: 160, bottom: 150, left: 40, right: 40 }, pitch: 0, bearing: 0, duration: 1000 });
   }, [p.overviewSignal]); // eslint-disable-line
 
   if (err) return <div className="grid h-full place-items-center bg-bg p-6 text-center text-sm text-muted">Map could not start: {err}</div>;
