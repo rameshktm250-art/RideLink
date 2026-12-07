@@ -199,8 +199,11 @@ export default function Navigate() {
   const next = route?.steps[s.stepIndex + 1];
   const thenGap = then && next ? Math.max(0, then.startAlongM - next.startAlongM) : undefined;
   const sheetPeek = navigating ? 92 : preview ? 168 : 72;
+  // a new route opens the sheet like the mockup: route source, routes and Start all visible
+  useEffect(() => { if (preview && nav.routes.length) setSnap('half'); }, [preview, nav.routes.length]); // eslint-disable-line
   const btState: 'off' | 'bike' | 'dash' = dashLinked ? 'dash' : ble.state === 'connected' ? 'bike' : 'off';
-  const showSpeed = !preview && !me && pins.length === 0 && !dropped;
+  // speed card only while riding (mockup home has none)
+  const showSpeed = !preview && !me && pins.length === 0 && !dropped && (navigating || nav.liveSpeedKmh > 3);
 
   // ───────────────────── sheet headers ─────────────────────
   const idleHeader = (
@@ -217,34 +220,24 @@ export default function Navigate() {
     </div>
   );
 
+  // mockup: the destination is in the search bar; the sheet shows route source, routes and a big Start
   const previewHeader = route || nav.loading || nav.error ? (
-    <div className="px-4 pb-3">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-lg font-bold leading-tight">{nav.destination?.name}</div>
-          {route ? (
-            <div className="mt-0.5 text-sm"><span className="display text-xl text-accent">{formatDuration(route.trafficDurationS ?? route.durationS)}</span><span className="text-muted"> · {formatDistance(route.distanceM, st.units)} · {formatClock(new Date(Date.now() + (route.trafficDurationS ?? route.durationS) * 1000))}</span></div>
-          ) : nav.loading ? <div className="shimmer mt-2 h-5 w-40 rounded" /> : <div className="text-sm text-red-400">No route</div>}
-        </div>
-        <button className="fab press !h-11 !w-11" onClick={toggleFav} aria-label={isFav ? 'Remove favourite' : 'Save favourite'}><Icon name="star" className={isFav ? 'fill-accent text-accent' : ''} /></button>
-        <button className="fab press !h-11 !w-11" onClick={nav.clear} aria-label="Close"><Icon name="close" /></button>
-      </div>
-      <div className="mt-3 flex gap-2">
-        <button className="btn btn-primary press flex-[2] !min-h-13 text-lg" disabled={!route} onClick={() => { void askCompass(); nav.start(); }}><Icon name="play" size={20} /> Start</button>
-        <button className="btn press flex-1" disabled={!route} onClick={() => nav.start({ simulate: true })}>Test ride</button>
-        <button className="btn press !px-3" onClick={() => share()} aria-label="Share"><Icon name="share" /></button>
-      </div>
+    <div className="flex items-center gap-2 px-4 pb-1">
+      <div className="min-w-0 flex-1 truncate text-[13px] text-muted">{route ? `Arrive ${formatClock(new Date(Date.now() + (route.trafficDurationS ?? route.durationS) * 1000))}` : nav.loading ? 'Finding routes…' : 'No route'}</div>
+      <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onClick={toggleFav} aria-label={isFav ? 'Remove favourite' : 'Save favourite'}><Icon name="star" size={19} className={isFav ? 'fill-accent text-accent' : ''} /></button>
+      <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onClick={() => share()} aria-label="Share"><Icon name="share" size={19} /></button>
+      <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onClick={nav.clear} aria-label="Close"><Icon name="close" size={19} /></button>
     </div>
   ) : null;
 
+  // mockup: arrival time, time + distance left, End. (Voice on/off lives in Settings.)
   const navHeader = (
-    <div className="flex items-center gap-3 px-4 pb-2">
+    <div className="flex items-center gap-3 px-5 pb-3">
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2"><span className="ktm-num text-3xl leading-none text-accent">{formatClock(new Date(s.etaMs || Date.now()))}</span><span className="text-[10px] font-extrabold tracking-[.16em] text-muted">ETA</span></div>
-        <div className="flex items-center gap-2"><span className="text-sm text-muted">{formatDuration(s.remainingDurationS)} · {formatDistance(s.remainingDistanceM, st.units)}</span><StatusStrip up className="!py-0.5 !shadow-none" /></div>
+        <div className="nav-eta">{formatClock(new Date(s.etaMs || Date.now()))}</div>
+        <div className="whitespace-nowrap text-[13px] text-muted">{formatDuration(s.remainingDurationS)} · {formatDistance(s.remainingDistanceM, st.units)}</div>
       </div>
-      <button className="fab press !h-11 !w-11" disabled={locked} onClick={() => st.set('voice', !st.voice)} aria-label={st.voice ? 'Mute voice' : 'Unmute voice'}><Icon name={st.voice ? 'volume' : 'mute'} /></button>
-      <button className="btn btn-danger press ktm-cut !min-h-11 !rounded-none !px-5" onClick={() => nav.stop(true)}>End</button>
+      <button className="nav-end press" onClick={() => nav.stop(true)}>End</button>
     </div>
   );
 
@@ -270,19 +263,14 @@ export default function Navigate() {
           ) : (
             <>
               <div className="flex items-center gap-2">
-                <button className="press pointer-events-auto flex min-w-0 flex-1 items-center gap-3 rounded-full border border-line bg-panel/95 px-4 py-3 text-left shadow-xl backdrop-blur" onClick={() => setSearchOpen(true)}>
-                  <Icon name="search" className="text-accent" />
-                  <span className="flex-1 truncate text-base text-muted">{preview ? nav.destination?.name : 'Where to?'}</span>
-                  <span className="badge bg-accent/15 text-accent"><Icon name="bike" size={12} /> Bike</span>
+                <button className="press pointer-events-auto flex h-[50px] min-w-0 flex-1 items-center gap-3 rounded-full border border-line bg-panel/95 px-5 text-left shadow-xl backdrop-blur" onClick={() => setSearchOpen(true)}>
+                  <Icon name={preview ? 'pin' : 'search'} className={preview ? 'text-accent' : 'text-muted'} />
+                  <span className={`flex-1 truncate text-[16px] ${preview ? '' : 'text-muted'}`}>{preview ? nav.destination?.name : 'Where to?'}</span>
                 </button>
                 <AccountButton onOpen={() => setAccount(true)} />
               </div>
-              <div className="flex items-center gap-2">
-                {!preview && <button className="qa press pointer-events-auto !py-1.5 text-[11px]" onClick={() => setPasteHelp(true)} aria-label="Paste a Google Maps link"><Icon name="pin" size={14} />Paste Google Maps link</button>}
-                <StatusStrip />
-              </div>
+              {/* mockup: just the search bar and your avatar. Paste lives in search; profile, bike and signal in the avatar menu. */}
               <div className="flex items-start gap-2">
-                {!preview && <RiderCard rider={active.rider} riders={active.riders} onSwitch={active.activate} bike={bike} gps={nav.fixQuality} bt={btState} />}
                 {pins.length > 0 && <button className="chip pop pointer-events-auto !py-1 text-xs !bg-black/80 text-white" onClick={() => setPins([])}>{pinLabel}: {pins.length} · clear ✕</button>}
               </div>
               {nav.gpsError && <div className="card pointer-events-auto p-2 text-xs text-amber-400">{nav.gpsError}</div>}
@@ -293,7 +281,7 @@ export default function Navigate() {
 
       {/* ───────── floating buttons ───────── */}
       <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: navigating ? 'calc(env(safe-area-inset-top) + 130px)' : 'calc(env(safe-area-inset-top) + 130px)' }}>
-        <button className={`fab press me-fab ${me || (navigating && freeCam) ? 'on' : ''}`} onClick={() => (navigating ? setRecenter((n) => n + 1) : showMe())} aria-label="Me: show my current location"><Icon name="locate" size={18} /><span>ME</span></button>
+        {!navigating && <button className={`fab press me-fab ${me ? 'on' : ''}`} onClick={() => (navigating ? setRecenter((n) => n + 1) : showMe())} aria-label="Me: show my current location"><Icon name="locate" size={18} /><span>ME</span></button>}
         {eng === 'google' && <button className={`fab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>}
         {eng === 'google' && !navigating && <button className={`fab press ${st.mapType === 'hybrid' ? 'on' : ''}`} onClick={() => st.set('mapType', st.mapType === 'hybrid' ? 'roadmap' : 'hybrid')} aria-label="Satellite view"><Icon name="layers" /></button>}
         {eng === 'osm' && !navigating && <button className="fab press" onClick={() => setMapTypeOpen(true)} aria-label="Map type"><Icon name="layers" /></button>}
@@ -313,7 +301,7 @@ export default function Navigate() {
       {showSpeed && (
         <Draggable storageKey="rl.speedPos" resetEvent="rl:speed-reset"
           defaultStyle={{ right: 12, bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10}px + ${navigating ? '0px' : 'var(--dock-space)'})` }}>
-          <SpeedCard speedKmh={navigating ? s.speedKmh : nav.liveSpeedKmh} maxKmh={navigating ? nav.maxSpeed : undefined} plate={bike?.plate} simple={navigating} />
+          <SpeedCard speedKmh={navigating ? s.speedKmh : nav.liveSpeedKmh} maxKmh={navigating ? nav.maxSpeed : undefined} plate={bike?.plate} simple />
         </Draggable>
       )}
 
@@ -354,7 +342,7 @@ export default function Navigate() {
       {toast && <div className="pop absolute inset-x-0 top-1/3 z-30 mx-auto w-fit rounded-full bg-black/85 px-4 py-2 text-sm font-semibold text-white">{toast}</div>}
 
       {/* ───────── bottom sheet ───────── */}
-      <Sheet snap={snap} onSnap={setSnap} peek={sheetPeek} header={navigating ? navHeader : preview ? previewHeader : idleHeader} safeBottom={navigating} dock={!navigating}>
+      <Sheet snap={snap} onSnap={setSnap} peek={sheetPeek} half={preview ? 0.64 : 0.5} header={navigating ? navHeader : preview ? previewHeader : idleHeader} safeBottom={navigating} dock={!navigating}>
         {/* IDLE */}
         {!navigating && !preview && (
           <div className="space-y-4">
@@ -429,6 +417,12 @@ export default function Navigate() {
                 onSelect={() => { nav.select(i); setOpenRoute(null); }} onToggle={() => { setOpenRoute(openRoute === i ? null : i); setSnap('full'); }} />
             ))}
 
+            {route && (
+              <div className="space-y-2 pt-1">
+                <button className="start-big press" onClick={() => { void askCompass(); nav.start(); }}><Icon name="play" size={20} /> Start</button>
+                <button className="press w-full py-1.5 text-center text-[13px] font-semibold text-muted" onClick={() => nav.start({ simulate: true })}>Test ride (no riding needed)</button>
+              </div>
+            )}
             {!nav.loading && nav.routes.length > 0 && <RideWeatherCard route={nav.routes[Math.max(0, nav.selected)]} />}
 
             {/* stops */}

@@ -11,6 +11,7 @@ import { useAuth } from '../../lib/auth/AuthContext';
 import { formatPlate } from '../BikeBits';
 import { useDashLink } from '../../lib/ble/dashLink';
 import { useBle } from '../../lib/ble/store';
+import { StatusStrip } from './StatusStrip';
 
 /** Account button on the map: your name (editable), who is riding, theme, and shortcuts. */
 export function AccountButton({ onOpen }: { onOpen: () => void }) {
@@ -42,7 +43,7 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
   const styleName = { default: 'Default', satellite: 'Satellite', terrain: 'Terrain' }[st.mapStyle ?? 'default'];
   const Row = ({ icon, label, right, rightCls = 'text-muted', onClick, accent }: { icon: string; label: string; right?: string; rightCls?: string; onClick: () => void; accent?: boolean }) => (
     <button className="pm-row press" onClick={onClick}>
-      <Icon name={icon as any} size={21} className={accent ? 'text-accent' : ''} />
+      <Icon name={icon as any} size={22} className={accent ? 'text-accent' : ''} />
       <span className="flex-1 text-left">{label}</span>
       {right && <span className={`text-xs font-semibold ${rightCls}`}>{right}</span>}
     </button>
@@ -92,11 +93,13 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
         <div className="pm-group">
           <Row icon="user" label="Your profile & riders" accent onClick={() => to('/settings')} />
           <button className="pm-row press" onClick={() => to('/garage')}>
-            <Icon name="bike" size={21} className="text-accent" /><span className="flex-1 text-left">My bike (Garage)</span>
+            <Icon name="bike" size={22} className="text-accent" /><span className="flex-1 text-left">My bike (Garage)</span>
             {bike?.colour && <span className="flex items-center gap-1.5 text-xs font-semibold text-muted"><ColourDot hex={bike.colour} size={11} />{colourName(bike.colour)}</span>}
           </button>
           <Row icon="bluetooth" label="Dashboard (TFT)" accent right={dashLabel[0]} rightCls={dashLabel[1]} onClick={() => to('/connect')} />
         </div>
+
+        <div className="flex justify-center pt-3"><StatusStrip /></div>
 
         <div className="pm-group">
           <Row icon="timeline" label="Your timeline" onClick={() => to('/rides')} />
@@ -124,8 +127,8 @@ export function MapTypeSheet({ open, onClose }: { open: boolean; onClose: () => 
   ] as const;
   const details = [
     { k: 'buildings3d', label: '3D buildings', icon: 'home', color: '#ff6a00' },
-    { k: 'noBikeRoads', label: 'No-bike roads', icon: 'shield', color: '#ef4444' },
-    { k: 'showPois', label: 'Fuel & places', icon: 'fuel', color: '#38bdf8' },
+    { k: 'noBikeRoads', label: 'Bike roads', icon: 'route', color: '#22c55e' },
+    { k: 'showPois', label: 'Fuel & POIs', icon: 'fuel', color: '#38bdf8' },
   ] as const;
   return createPortal(
     <div className="backdrop grid place-items-end" onClick={onClose}>
@@ -152,7 +155,7 @@ export function MapTypeSheet({ open, onClose }: { open: boolean; onClose: () => 
           <button className="mt-detail press opacity-40" disabled aria-disabled title="Needs a Google API key"><i><Icon name="traffic" size={24} /></i>Traffic*</button>
         </div>
         <div className="px-5 pb-5 pt-3 text-[11px] leading-snug text-muted">
-          *Live traffic has no free source in Sri Lanka. Satellite photos: Esri · Terrain: open elevation data. Satellite uses more data, so switch back to Default on mobile data if you like.
+          *Live traffic needs a Google API key. Bike roads marks expressways (no motorcycles) in red.
         </div>
       </div>
     </div>, document.body);

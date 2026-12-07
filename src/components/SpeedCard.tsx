@@ -46,22 +46,24 @@ export function SpeedCard({ speedKmh, maxKmh, plate, simple }: { speedKmh: numbe
   const rpmShown = useTween(rpm ?? 0, 22);
   const rpmFrac = Math.min(1, rpmShown / Math.max(4000, st.rpmMax));
   const red = rpm != null && rpm >= st.redlineRpm;
+  const nearShift = st.shiftLight && rpm != null && rpm >= st.shiftRpm - 1500;
   const src = tel.source === 'sim' ? 'SIM' : bikeSpeed != null ? 'BIKE' : 'GPS';
 
   return (
     <div className={`speedcard pointer-events-auto ${simple ? 'simple' : 'ktm-cut'} ${over ? 'over' : ''}`} role="group" aria-label={`Speed ${Math.round(raw)} kilometres per hour`}>
       <button className="block w-full text-left" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Collapse speed details' : 'Expand speed details'}>
         <div className="flex items-end gap-2 px-3 pt-2">
-          <span className="ktm-num text-[40px] leading-[.85] tabular-nums">{Math.round(shown)}</span>
-          <span className="pb-0.5 text-[10px] font-extrabold tracking-[.18em] opacity-70">KM/H</span>
+          <span className={simple ? 'speed-num tabular-nums' : 'ktm-num text-[40px] leading-[.85] tabular-nums'}>{Math.round(shown)}</span>
+          <span className={simple ? 'pb-0.5 text-[12px] font-semibold opacity-70' : 'pb-0.5 text-[10px] font-extrabold tracking-[.18em] opacity-70'}>KM/H</span>
           <span className="ml-auto flex items-center gap-1.5 pb-1">
-            {gear != null && <span className="gear-chip">{gear === 0 ? 'N' : gear}</span>}
-            {(!simple || over || src !== 'GPS') && <span className={`src-tag ${src === 'BIKE' ? 'text-green-400' : src === 'SIM' ? 'text-amber-400' : 'opacity-50'}`}>{over ? 'SLOW' : src}</span>}
+            {!simple && gear != null && <span className="gear-chip">{gear === 0 ? 'N' : gear}</span>}
+            {!simple && <span className={`src-tag ${src === 'BIKE' ? 'text-green-400' : src === 'SIM' ? 'text-amber-400' : 'opacity-50'}`}>{over ? 'SLOW' : src}</span>}
           </span>
         </div>
         {simple ? (
           // navigation: just the number, like Google. The shift LEDs still show when the bike sends RPM.
-          <div className={rpm != null ? 'mx-3 mb-2 mt-1.5 flex justify-center' : 'pb-2'}>{rpm != null && <ShiftLeds />}</div>
+          // mockup look: just the speed. The shift LEDs only appear near the shift point, so the light still works.
+          <div className={nearShift ? 'mx-3 mb-2 mt-1.5 flex justify-center' : 'pb-2.5'}>{nearShift && <ShiftLeds />}</div>
         ) : (<>
         <div className="mx-3 mt-1.5 flex justify-center"><ShiftLeds /></div>
         <div className="speedbar mx-3 mt-1">
@@ -73,6 +75,8 @@ export function SpeedCard({ speedKmh, maxKmh, plate, simple }: { speedKmh: numbe
       </button>
       <Expand open={open}>
         <div className="space-y-2 border-t border-white/10 px-3 pb-3 pt-2 text-xs">
+          {simple && <div className="flex items-center justify-between"><span className="font-bold opacity-60">{gear != null ? `Gear ${gear === 0 ? 'N' : gear}` : 'Source'}</span><span className={`src-tag ${src === 'BIKE' ? 'text-green-400' : src === 'SIM' ? 'text-amber-400' : 'opacity-60'}`}>{src}</span></div>}
+          {simple && <div className="flex justify-center"><ShiftLeds /></div>}
           <div>
             <div className="flex justify-between font-bold"><span className="opacity-60">RPM</span><span className={`tabular-nums ${red ? 'text-red-400' : ''}`}>{rpm != null ? Math.round(rpmShown).toLocaleString() : '—'}</span></div>
             <div className="rpmbar mt-1"><span className={`fill ${red ? 'red' : ''}`} style={{ transform: `scaleX(${rpmFrac})` }} /><span className="redzone" style={{ left: `${(st.redlineRpm / Math.max(4000, st.rpmMax)) * 100}%` }} /></div>

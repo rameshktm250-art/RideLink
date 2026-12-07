@@ -98,14 +98,14 @@ function BikeCard({ b, i, active, onActivate, save, remove, trips, fuel, cloud }
       {/* hero */}
       <div className="relative h-56 overflow-hidden" style={{ background: `linear-gradient(135deg, ${b.colour ?? '#ff6a00'}55, #000)` }}>
         {coverUrl ? <img src={coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" onClick={() => setViewer(cover!)} />
-          : <button className="absolute inset-0 grid place-items-center text-white/80" onClick={() => file.current?.click()}><span className="flex flex-col items-center gap-2"><Icon name="camera" size={40} /><span className="text-sm font-bold">Add bike photos</span></span></button>}
+          : <button className="absolute inset-x-0 top-0 grid h-[55%] place-items-center pt-6 text-white/80" onClick={() => file.current?.click()}><span className="flex flex-col items-center gap-1"><Icon name="camera" size={34} /><span className="text-xs font-bold">Add bike photos</span></span></button>}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
         <div className="absolute left-4 right-4 top-3 flex justify-between">
           {active ? <span className="badge bg-accent text-accentfg">Riding this</span> : <button className="badge press bg-black/60 text-white" onClick={onActivate}>Set as my bike</button>}
           <span className={`badge ${dash ? 'bg-green-600 text-white' : linked ? 'bg-sky-600 text-white' : 'bg-black/60 text-white/80'}`}><Icon name="bluetooth" size={12} />{dash ? 'Dash linked' : linked ? 'Connected' : 'Offline'}</span>
         </div>
         <div className="absolute bottom-3 left-4 right-4">
-          <div className="display text-4xl leading-none text-white drop-shadow">{b.nickname}</div>
+          <div className="display truncate text-[32px] leading-tight text-white drop-shadow">{b.nickname}</div>
           <div className="mt-1 flex items-center gap-2 text-sm font-semibold text-white/80">{m.label} · {b.year}</div>
           {b.plate && <div className="mt-2"><Plate value={b.plate} /></div>}
         </div>
