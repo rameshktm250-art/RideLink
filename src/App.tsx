@@ -34,12 +34,13 @@ export default function App() {
   const pending = useNav((n) => n.pendingTrip);
   const navigating = useNav((n) => n.mode === 'navigating');
   const [intro, setIntro] = useState(!recoveredLaunch); // the intro plays on every launch (not when iOS merely reloaded the view)
-  // also replay when you come back to the app after 3+ minutes away (iPhone keeps apps alive in the background)
+  // iPhone usually resumes the app instead of starting it fresh, so play the intro every time you open it again
+  // (not mid-ride, and not for a 2-second glance at notifications / Control Centre)
   useEffect(() => {
     let hiddenAt = 0;
     const on = () => {
       if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
-      if (hiddenAt && Date.now() - hiddenAt > 180000 && useNav.getState().mode !== 'navigating') setIntro(true);
+      if (hiddenAt && Date.now() - hiddenAt > 2000 && useNav.getState().mode !== 'navigating') setIntro(true);
       hiddenAt = 0;
     };
     document.addEventListener('visibilitychange', on);
