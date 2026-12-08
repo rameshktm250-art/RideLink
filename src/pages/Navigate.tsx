@@ -118,7 +118,9 @@ export default function Navigate() {
   const work = places.items.find((p) => p.kind === 'work');
   const parking = places.items.find((p) => p.kind === 'parking');
   const favs = places.items.filter((p) => p.kind === 'favourite').sort((a, b) => a.ts - b.ts);
-  const recents = places.items.filter((p) => p.kind === 'recent').sort((a, b) => b.ts - a.ts).slice(0, 5);
+  const recents = places.items.filter((p) => p.kind === 'recent').sort((a, b) => b.ts - a.ts)
+    .filter((p, i, all) => all.findIndex((q) => q.name === p.name && Math.abs(q.location.lat - p.location.lat) + Math.abs(q.location.lng - p.location.lng) < 0.0005) === i) // same place twice → once
+    .slice(0, 5);
 
   const remember = useCallback((p: Place) => {
     const old = places.items.filter((x) => x.kind === 'recent').sort((a, b) => b.ts - a.ts);
@@ -203,7 +205,7 @@ export default function Navigate() {
   const then = route?.steps[s.stepIndex + 2];
   const next = route?.steps[s.stepIndex + 1];
   const thenGap = then && next ? Math.max(0, then.startAlongM - next.startAlongM) : undefined;
-  const sheetPeek = navigating ? 92 : preview ? (route ? 142 : 84) : (recents.length ? (recents.length > 1 ? 232 : 186) : 122);
+  const sheetPeek = navigating ? 92 : preview ? (route ? 142 : 84) : 128;
   // a new route opens the sheet like the mockup: route source, routes and Start all visible
   useEffect(() => { if (preview && nav.routes.length) setSnap('half'); }, [preview, nav.routes.length]); // eslint-disable-line
   const btState: 'off' | 'bike' | 'dash' = dashLinked ? 'dash' : ble.state === 'connected' ? 'bike' : 'off';
@@ -222,7 +224,7 @@ export default function Navigate() {
   const idleHeader = (
     <div className="px-4 pb-1" onPointerDown={(e) => { if ((e.target as HTMLElement).closest('button')) e.stopPropagation(); }}>
       <div className="home-bar">
-        <button className="home-search press" onClick={() => setSearchOpen(true)}><Icon name="search" size={19} className="text-muted" /><span>Where to?</span></button>
+        <button className="home-search press" onClick={() => setSearchOpen(true)}><Icon name="search" size={19} className="shrink-0 text-muted" /><span className="shrink-0">Where to?</span>{street && <span className="near" aria-label={`You are on ${street}`}><Icon name="pin" size={12} className="shrink-0 text-accent" /><span>{street}</span></span>}</button>
         <button className="home-avatar press" onClick={() => setAccount(true)} aria-label="Account"><Avatar r={active.rider} size={40} /></button>
       </div>
       <div className="w-chips">
@@ -236,17 +238,6 @@ export default function Navigate() {
         <button className={`w-chip press ${nav.recording ? '!border-red-500' : ''}`} onClick={() => (nav.recording ? nav.stopRecording(true).then(() => setToast('Ride saved to Timeline')) : nav.startRecording())}>{chipIc(nav.recording ? 'clock' : 'play', 'rgba(239,68,68,.14)', '#dc2626')}{nav.recording ? 'Stop rec' : 'Record'}</button>
         <button className="w-chip press" onClick={() => setSnap('half')}>{chipIc('plus', 'var(--panel2)', 'var(--muted)')}More</button>
       </div>
-      {recents.length > 0 && (
-        <div className="pt-1.5">
-          <div className="pb-0.5 text-[12px] font-semibold text-muted">Recent</div>
-          {recents.slice(0, 2).map((p) => (
-            <button key={p.id} className="w-rec press" onClick={() => choose(p)}>
-              <Icon name="clock" size={18} className="shrink-0 text-muted" />
-              <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-semibold">{p.name}</span><span className="block truncate text-[11.5px] text-muted">{p.address}</span></span>
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 
@@ -306,7 +297,6 @@ export default function Navigate() {
             </>
           ) : (
             <>
-              {!preview && street && <div className="where-tile pop pointer-events-auto" role="status" aria-label={`You are on ${street}`}><Icon name="pin" size={13} className="shrink-0 text-accent" /><span>{street}</span></div>}
               {preview && <div className="flex items-center gap-2">
                 <button className="press pointer-events-auto flex h-[50px] min-w-0 flex-1 items-center gap-3 rounded-full border border-line bg-panel/95 px-5 text-left shadow-xl backdrop-blur" onClick={() => setSearchOpen(true)}>
                   <Icon name={preview ? 'pin' : 'search'} className={preview ? 'text-accent' : 'text-muted'} />
@@ -325,6 +315,11 @@ export default function Navigate() {
       </div>
 
       {/* ───────── floating buttons ───────── */}
+      {!navigating && !preview && (
+        <Draggable storageKey="rl.mapSwitchHomePos" resetEvent="rl:speed-reset" defaultStyle={{ left: 16, top: 'calc(env(safe-area-inset-top) + 190px)' }}>
+          <MapSwitch google={eng === 'google'} onSwitch={switchMap} />
+        </Draggable>
+      )}
       {!navigating ? (
         <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: preview ? 'calc(env(safe-area-inset-top) + 130px)' : 'calc(env(safe-area-inset-top) + 62px)' }}>
           <button className={`fab press me-fab ${me ? 'on' : ''}`} onClick={showMe} aria-label="Me: show my current location"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg></button>
@@ -449,10 +444,10 @@ export default function Navigate() {
               </section>
             )}
 
-            {recents.length > 2 && (
+            {recents.length > 0 && (
               <section className="space-y-1">
                 <div className="label px-1">Recent</div>
-                {recents.slice(2).map((p) => <PlaceRow key={p.id} p={p} from={nav.position} onClick={() => choose(p)} icon="clock" units={st.units} />)}
+                {recents.map((p) => <PlaceRow key={p.id} p={p} from={nav.position} onClick={() => choose(p)} icon="clock" units={st.units} />)}
               </section>
             )}
 
