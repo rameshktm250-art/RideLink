@@ -10,7 +10,7 @@ import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
 import { installOfmProtocol, loadOfmStyle, diag } from '../lib/maps/tileProtocol';
 import { applyMapLook, type MapLook } from '../lib/maps/mapLook';
 import { navZoom } from '../lib/maps/navCam';
-import { bubbleSpot, bubbleEl } from '../lib/maps/bubbles';
+import { makeMeMarker, type MeMarker } from '../lib/maps/meMarker';
 import { useSettings } from '../state/settings';
 
 /** Google-style riding camera: zoomed in, tilted, heading-up, bike low on screen so you see the road ahead. */
@@ -55,7 +55,7 @@ export const STYLE = { light: 'https://tiles.openfreemap.org/styles/liberty', da
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 const ll = (p: LatLng): [number, number] => [p.lng, p.lat];
 /** generous padding on the full-screen map (search bar, sheet), small padding in small embedded maps */
-const pad = (m: MLMap, bottomInset?: number) => (m.getContainer().clientHeight < 420 ? { top: 24, bottom: 24, left: 24, right: 24 } : { top: 200, bottom: Math.round((bottomInset ?? 360) + 20), left: 50, right: 50 });
+const pad = (m: MLMap, bottomInset?: number) => (m.getContainer().clientHeight < 420 ? { top: 24, bottom: 24, left: 24, right: 24 } : { top: 140, bottom: Math.round((bottomInset ?? 360) + 20), left: 40, right: 70 });
 const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff6a00';
 
 function circle(c: LatLng, r: number): GeoJSON.Feature {
@@ -72,7 +72,6 @@ function dot(color: string, size: number, label?: string) {
 export default function OsmMap(p: OsmMapProps) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
-  const bubbles = useRef<Marker[]>([]);
   const [ready, setReady] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [tilesDown, setTilesDown] = useState(false);
@@ -87,12 +86,8 @@ export default function OsmMap(p: OsmMapProps) {
   const headingRef = useRef<number | null>(null);
   headingRef.current = p.heading ?? null;
   /** point the ME arrow + beam: heading is a compass direction, the map may itself be rotated */
-  const turnMarker = () => {
-    const m = map.current, h = headingRef.current; if (!m) return;
-    const show = h != null;
-    if (beamEl.current) { beamEl.current.style.opacity = show ? '1' : '0'; if (show) beamEl.current.style.transform = `rotate(${h! - m.getBearing()}deg)`; }
-    if (arrow.current) { arrow.current.style.opacity = show ? '1' : '0'; if (show) arrow.current.style.transform = `rotate(${h! - m.getBearing()}deg)`; }
-  };
+  const meMk = useRef<MeMarker | null>(null);
+  const turnMarker = () => { const m = map.current; if (m && meMk.current) meMk.current.set(headingRef.current, m.getBearing()); };
   const applyStyleRef = useRef<((dark: boolean) => Promise<void>) | null>(null);
   const mapStyle = useSettings((s) => s.mapStyle), buildings3d = useSettings((s) => s.buildings3d), showPois = useSettings((s) => s.showPois), noBikeRoads = useSettings((s) => s.noBikeRoads);
   const look = useRef<MapLook>({ style: 'default', buildings3d: true, pois: true, noBikeRoads: true, dark: p.dark });
@@ -200,12 +195,6 @@ export default function OsmMap(p: OsmMapProps) {
       }
     });
     src.setData({ type: 'FeatureCollection', features: feats });
-    // time bubbles on each route while choosing (Waze-style)
-    bubbles.current.forEach((b) => b.remove()); bubbles.current = [];
-    if (!p.following && p.routes.length) p.routes.forEach((_, i) => {
-      const at = bubbleSpot(p.routes, i); if (!at) return;
-      bubbles.current.push(new maplibregl.Marker({ element: bubbleEl(p.routes, i, p.selected, () => cb.current.onSelectRoute?.(i)), anchor: 'bottom-left', offset: [6, -6] }).setLngLat(ll(at)).addTo(m));
-    });
     m.setPaintProperty('route-line', 'line-color', ['match', ['get', 'sel'], 1, accent(), 2, '#8b9099', '#9aa0aa']);
     const fit = p.selected < 0 ? p.routes.flatMap((x) => x.path) : (p.routes[p.selected]?.path ?? []);
     if (!p.following && fit.length) {
@@ -246,17 +235,8 @@ export default function OsmMap(p: OsmMapProps) {
   useEffect(() => {
     const m = map.current; if (!m || !ready || !p.position) return;
     if (!rider.current) {
-      const wrap = document.createElement('div');
-      wrap.className = 'pulse-ring';
-      wrap.style.cssText = `width:24px;height:24px;border-radius:50%;background:${accent()};border:3px solid #fff;display:grid;place-items:center`;
-      const a = document.createElement('div');
-      a.style.cssText = 'width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:12px solid #fff;margin-top:-3px;transform-origin:50% 75%;transition:transform .25s linear';
-      // Google-style heading beam: which way the bike/phone is pointing, live
-      const beam = document.createElement('div'); beam.className = 'me-beam'; wrap.appendChild(beam); beamEl.current = beam;
-      wrap.appendChild(a); arrow.current = a;
-      wrap.style.position = 'relative';
-      const tag = document.createElement('span'); tag.className = 'me-tag'; tag.textContent = 'ME'; wrap.appendChild(tag);
-      rider.current = new maplibregl.Marker({ element: wrap }).setLngLat(ll(p.position)).addTo(m);
+      const mk = makeMeMarker(); meMk.current = mk;
+      rider.current = new maplibregl.Marker({ element: mk.el }).setLngLat(ll(p.position)).addTo(m);
     }
     rider.current!.setLngLat(ll(p.position));
     turnMarker();

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNav } from '../state/nav';
 import { countTiles, deletePack, downloadPack, estimateMB, listPacks, countryTiles, COUNTRY_LEVELS, type BBox, type Pack, type Progress } from '../lib/maps/offline';
-import { roadsInfo, roadsSize, downloadRoads, deleteRoads, type RoadsInfo } from '../lib/offline/roads';
 import { useConnectivity } from '../lib/native/connectivity';
 import { AreaPicker } from './AreaPicker';
 import { getRenderer, setRenderer } from '../lib/maps/tileProtocol';
@@ -20,13 +19,10 @@ export function OfflineMaps() {
   const [picking, setPicking] = useState(false);
   const t0 = useRef(0);
   const [prog, setProg] = useState<Progress | null>(null);
-  const [roadsProg, setRoadsProg] = useState<{ done: number; total: number } | null>(null);
   const [msg, setMsg] = useState('');
-  const [roads, setRoads] = useState<RoadsInfo | null>(roadsInfo);
-  const [roadsMB, setRoadsMB] = useState(38);
   const abort = useRef<AbortController | null>(null);
   const refresh = () => listPacks().then((p) => setPacks(p.sort((a, b) => b.createdAt - a.createdAt)));
-  useEffect(() => { refresh(); void roadsSize().then((b) => setRoadsMB(Math.round(b / 1048576))); }, []);
+  useEffect(() => { refresh(); }, []);
   const isDark = useIsDark();
   const link = useConnectivity((c) => c.link);
 
@@ -34,11 +30,11 @@ export function OfflineMaps() {
   const levelMB = (z: number) => estimateMB(countryTiles(z));
   const tiles = country ? countryTiles(level) : area ? countTiles(area, 6, 14) : 0;
   const mapMB = estimateMB(tiles);
-  const totalMB = mapMB + (roads ? 0 : roadsMB);
+  const totalMB = mapMB;
 
   const st = useSettings();
   const wifiOnly = st.offlineWifiOnly === true;
-  const busy = !!prog || !!roadsProg;
+  const busy = !!prog;
 
   const start = async () => {
     if (!country && !area) { setPicking(true); return; }
@@ -58,22 +54,16 @@ export function OfflineMaps() {
       setProg(null); refresh(); return;
     }
     setProg(null); refresh();
-    if (!roadsInfo()) {
-      setRoadsProg({ done: 0, total: roadsMB * 1048576 });
-      try { setRoads(await downloadRoads((d, t) => setRoadsProg({ done: d, total: t || roadsMB * 1048576 }))); }
-      catch (e: any) { setMsg(`Map saved, but offline routes failed: ${e?.message ?? e}. Tap Download again.`); setRoadsProg(null); return; }
-      setRoadsProg(null);
-    }
-    setMsg(ok ? 'Saved. The map and routes now work without mobile data.' : 'Saved with some gaps (weak signal). Download again to fill them in.');
+    setMsg(ok ? 'Saved. This map now works without mobile data.' : 'Saved with some gaps (weak signal). Download again to fill them in.');
   };
 
-  const usedMB = packs.reduce((a, p) => a + p.bytes, 0) / 1048576 + (roads ? roads.bytes / 1048576 : 0);
+  const usedMB = packs.reduce((a, p) => a + p.bytes, 0) / 1048576;
   const ago = (t: number) => { const d = Math.floor((Date.now() - t) / 86400000); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
 
   return (
     <div className="space-y-2.5">
       <div className="om-card">
-        <div className="min-w-0 flex-1"><div className="text-[14.5px] font-semibold">Use offline maps</div><div className="text-[11.5px] text-muted">Map <b>and routes</b> work with no signal</div></div>
+        <div className="min-w-0 flex-1"><div className="text-[14.5px] font-semibold">Use offline maps</div><div className="text-[11.5px] text-muted">Map works with no signal</div></div>
         <button className={`tog press ${st.useOffline !== false ? 'on' : ''}`} role="switch" aria-checked={st.useOffline !== false} aria-label="Use offline maps" onClick={() => st.set('useOffline', st.useOffline === false)} />
       </div>
       <div className="om-card !block">
@@ -82,7 +72,7 @@ export function OfflineMaps() {
           <button className={`press ${wifiOnly ? 'on' : ''}`} onClick={() => st.set('offlineWifiOnly', true)}>Wi-Fi only</button>
           <button className={`press ${!wifiOnly ? 'on' : ''}`} onClick={() => st.set('offlineWifiOnly', false)}>Wi-Fi or mobile data</button>
         </div>
-        {!wifiOnly && totalMB > 0 && <div className="mt-2 text-[11.5px] text-amber-600">Uses mobile data: {country ? `Full Sri Lanka ≈ ${mapMB} MB` : `this area ≈ ${mapMB} MB`}{roads ? '' : ` + ${roadsMB} MB routes`}</div>}
+        {!wifiOnly && totalMB > 0 && <div className="mt-2 text-[11.5px] text-amber-600">Uses mobile data: {country ? `Full Sri Lanka ≈ ${mapMB} MB` : `this area ≈ ${mapMB} MB`}</div>}
       </div>
       {engine() !== 'osm' && <p className="px-1 text-xs text-amber-500">Offline maps work on the Free (OpenStreetMap) map.</p>}
 
@@ -91,7 +81,7 @@ export function OfflineMaps() {
         <span className="om-radio" />
         <span className="min-w-0 flex-1">
           <span className="block text-[14.5px] font-bold">All of Sri Lanka</span>
-          <span className="block text-[12px] text-muted">Whole island, plus offline routes</span>
+          <span className="block text-[12px] text-muted">Whole island</span>
           <span className="om-lvl">{COUNTRY_LEVELS.map((l) => <button key={l.maxZoom} className={`press ${level === l.maxZoom ? 'on' : ''}`} onClick={(e) => { e.stopPropagation(); setWhere('country'); setLevel(l.maxZoom); }}>{l.label}<br />{levelMB(l.maxZoom)} MB</button>)}</span>
         </span>
       </button>
@@ -104,24 +94,20 @@ export function OfflineMaps() {
         <svg width="40" height="48" viewBox="0 0 48 56" aria-hidden="true"><path d="M20 4c6 0 12 6 16 14s6 20 2 28-14 8-20 4S8 36 8 26 12 4 20 4z" fill="var(--panel2)" /><rect x="14" y="30" width="18" height="16" rx="3" fill="rgba(255,106,0,.2)" stroke="var(--accent)" strokeWidth="2" /></svg>
       </button>
 
-      {prog || roadsProg ? (
+      {prog ? (
         <div className="om-card !block space-y-2">
-          {prog ? <>
+
             <div className="speedbar"><span className="fill" style={{ transform: `scaleX(${prog.total ? prog.done / prog.total : 0})` }} /></div>
             <div className="flex items-center justify-between text-xs"><span>Map · {Math.floor((prog.done / Math.max(1, prog.total)) * 100)}% · {(prog.bytes / 1048576).toFixed(1)} MB{eta(prog, t0.current)}{prog.failed ? ` · ${prog.failed} retry later` : ''}</span>
               <button className="qa press !py-1" onClick={() => abort.current?.abort()}>Stop</button></div>
-          </> : roadsProg && <>
-            <div className="speedbar"><span className="fill" style={{ transform: `scaleX(${roadsProg.total ? roadsProg.done / roadsProg.total : 0})` }} /></div>
-            <div className="text-xs">Offline routes · {(roadsProg.done / 1048576).toFixed(1)} of {(roadsProg.total / 1048576).toFixed(0)} MB</div>
-          </>}
-        </div>
+                  </div>
       ) : (
         <button className="start-big press !mt-3 !min-h-[50px] !text-[15px]" disabled={engine() !== 'osm' || (!country && !area)} onClick={start}><Icon name="download" size={18} /> Download · {totalMB} MB</button>
       )}
       {msg && <div className="px-1 text-xs text-accent">{msg}</div>}
 
-      {(packs.length > 0 || roads) && <div className="bp-sec !px-1.5 !pb-1 !pt-3">ON THIS PHONE</div>}
-      {(packs.length > 0 || roads) && (
+      {packs.length > 0 && <div className="bp-sec !px-1.5 !pb-1 !pt-3">ON THIS PHONE</div>}
+      {packs.length > 0 && (
         <div className="pm-group !mt-0">
           {packs.map((p) => (
             <div key={p.id} className="pm-row !cursor-default !py-3">
@@ -130,13 +116,6 @@ export function OfflineMaps() {
               <button className="press text-xs font-semibold text-red-500" onClick={async () => { if (confirm(`Delete offline map “${p.name}”?`)) { await deletePack(p.id); refresh(); } }} aria-label={`Delete ${p.name}`}>Delete</button>
             </div>
           ))}
-          {roads && (
-            <div className="pm-row !cursor-default !py-3">
-              <Icon name="route" size={19} className="text-muted" />
-              <div className="min-w-0 flex-1"><div className="truncate text-[13.5px] font-semibold">Sri Lanka · Offline routes</div><div className="text-[11px] text-muted">{(roads.bytes / 1048576).toFixed(0)} MB · {ago(roads.at)}</div></div>
-              <button className="press text-xs font-semibold text-red-500" onClick={async () => { if (confirm('Delete offline routes? Routes will need data again.')) { await deleteRoads(); setRoads(null); } }} aria-label="Delete offline routes">Delete</button>
-            </div>
-          )}
         </div>
       )}
       <div className="pt-1 text-center text-[11px] text-muted">Using {usedMB.toFixed(0)} MB on this phone</div>

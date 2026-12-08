@@ -47,9 +47,13 @@ export const MusicGlyph = ({ size = 26 }: { size?: number }) => (
 export function MusicFab() {
   const m = useMusic();
   useEffect(() => { void startMusic(); }, []);
-  const tap = () => { if (!m.app) m.set({ pickerOpen: true }); else m.set({ barOpen: !m.barOpen }); };
+  // first tap: pick your music app. Then: Apple Music plays / pauses right here; other apps open. Hold to change app.
+  const tap = () => { if (!m.app) m.set({ pickerOpen: true }); else if (m.app === 'apple' && m.apple.access === 'granted') void control(m.apple.playing ? 'pause' : 'play'); else void openApp(); };
+  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   return (
-    <button className={`wfab press pointer-events-auto ${m.barOpen && m.app ? 'on' : ''}`} onClick={tap} onContextMenu={(e) => { e.preventDefault(); m.set({ pickerOpen: true }); }} aria-label="Music">
+    <button className={`wfab press pointer-events-auto ${m.app === 'apple' && m.apple.playing ? 'on' : ''}`} onClick={tap}
+      onPointerDown={() => { hold.current = setTimeout(() => { hold.current = undefined; m.set({ pickerOpen: true }); }, 600); }}
+      onPointerUp={(e) => { if (hold.current) clearTimeout(hold.current); else e.preventDefault(); }} onPointerLeave={() => hold.current && clearTimeout(hold.current)} onContextMenu={(e) => { e.preventDefault(); m.set({ pickerOpen: true }); }} aria-label="Music">
       <MusicGlyph />
     </button>
   );
@@ -137,7 +141,7 @@ export function MusicPicker() {
           </button>
         ))}
         {!apps.length && <div className="py-3 text-[13px] text-muted">No Apple Music, Spotify or YouTube Music app found on this phone.</div>}
-        <div className="pt-1 text-[11px] text-muted">Only music apps installed on this phone are listed.</div>
+        <div className="pt-1 text-[11px] text-muted">Only music apps installed on this phone are listed. Hold the music button to change.</div>
       </div>
     </div>,
     document.body,
@@ -216,3 +220,14 @@ export function FromToCard({ to, onBack, onTo, onAddStop }: { to: string; onBack
 }
 
 export const kmAway = (a: LatLng | null, b: LatLng, u: Units) => (a ? formatDistance(haversine(a, b), u) : '');
+
+// ───────────── map switch: Free (OpenStreetMap) ⇄ Google, during navigation ─────────────
+export function MapSwitch({ google, onSwitch }: { google: boolean; onSwitch: () => void }) {
+  return (
+    <button className="map-switch press pointer-events-auto" onClick={onSwitch} aria-label={google ? 'Switch to the free map' : 'Switch to Google maps'}>
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z" /><path d="M9 4v14M15 6v14" /></svg>
+      <span className={`ms-tag ${google ? 'g' : ''}`}>{google ? 'GOOGLE' : 'FREE'}</span>
+      <span className="ms-swap">⇄</span>
+    </button>
+  );
+}

@@ -141,27 +141,12 @@ export function valhallaBody(req: OsmRouteReq) {
 }
 
 export async function valhallaRoutes(req: OsmRouteReq): Promise<Route[]> {
-  // no data connection: work the route out on the phone from the offline road network
-  const { roadsInfo, offlineRoute } = await import('../offline/roads');
-  const pts = [req.origin, ...(req.via ?? []), req.destination];
-  if (typeof navigator !== 'undefined' && navigator.onLine === false && roadsInfo()) return [await offlineRoute(pts)];
-  let j: any;
-  try {
-    j = await getJson(VALHALLA, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(valhallaBody(req)) }, roadsInfo() ? 9000 : 15000);
-  } catch (e: any) {
-    if (roadsInfo() && /connection|too long/i.test(String(e?.message))) return [await offlineRoute(pts)];
-    throw e;
-  }
-  return parseValhallaJson(j);
-}
-
-function parseValhallaJson(j: any): Route[] {
+  const j = await getJson(VALHALLA, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(valhallaBody(req)) });
   if (j?.error_code) throw new Error(j.error ?? 'No route found');
   const routes = parseValhallaResponse(j);
   if (!routes.length) throw new Error('No route found');
   return routes;
 }
-
 
 // ───────────────────────── search ─────────────────────────
 

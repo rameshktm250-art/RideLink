@@ -7,7 +7,7 @@ import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
 import { DemoMap } from './DemoMap';
 import { useSettings } from '../state/settings';
 import { engine } from '../lib/maps/engine';
-import { bubbleSpot, bubbleEl } from '../lib/maps/bubbles';
+import { makeMeMarker, type MeMarker } from '../lib/maps/meMarker';
 import { navZoom } from '../lib/maps/navCam';
 
 const OsmMap = lazy(() => import('./OsmMap'));
@@ -90,8 +90,8 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
   const markers = useRef<Record<string, google.maps.marker.AdvancedMarkerElement>>({});
   const pinMarkers = useRef<google.maps.marker.AdvancedMarkerElement[]>([]);
   const rider = useRef<google.maps.marker.AdvancedMarkerElement | null>(null);
-  const gBubbles = useRef<google.maps.marker.AdvancedMarkerElement[]>([]);
-  const riderArrow = useRef<HTMLDivElement | null>(null);
+  const meMk = useRef<MeMarker | null>(null);
+  const headingRef = useRef<number | null>(null);
   const accCircle = useRef<google.maps.Circle | null>(null);
   const trafficLayer = useRef<google.maps.TrafficLayer | null>(null);
   const [ready, setReady] = useState(false);
@@ -160,16 +160,10 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
       }
       return out;
     });
-    gBubbles.current.forEach((m) => (m.map = null)); gBubbles.current = [];
-    if (!following) routes.forEach((_, i) => {
-      const at = bubbleSpot(routes, i); if (!at) return;
-      const el = bubbleEl(routes, i, selected, () => onSelectRoute?.(i)); el.style.transform = 'translate(50%, 0)';
-      gBubbles.current.push(new google.maps.marker.AdvancedMarkerElement({ map: map.current!, position: at, content: el, zIndex: i === selected ? 60 : 50 }));
-    });
     if (!following && routes[selected]) {
       const b = new google.maps.LatLngBounds();
       routes[selected].path.forEach((pt) => b.extend(pt));
-      map.current.fitBounds(b, { top: 200, bottom: Math.round(bottomInset) + 20, left: 50, right: 50 });
+      map.current.fitBounds(b, { top: 140, bottom: Math.round(bottomInset) + 20, left: 40, right: 70 });
     }
   }, [routes, selected, ready, following, onSelectRoute, following ? Math.round(progressM / 5) : 0]); // eslint-disable-line
 
@@ -200,22 +194,18 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
   useEffect(() => {
     if (!ready || !map.current || !position) return;
     if (!rider.current) {
-      const wrap = document.createElement('div');
-      wrap.className = 'pulse-ring';
-      wrap.style.cssText = 'width:22px;height:22px;border-radius:50%;background:#ff6a00;border:3px solid #fff;display:grid;place-items:center';
-      const arrow = document.createElement('div');
-      arrow.style.cssText = 'width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #fff;transition:transform .3s';
-      wrap.appendChild(arrow);
-      riderArrow.current = arrow;
-      rider.current = new google.maps.marker.AdvancedMarkerElement({ map: map.current, position, content: wrap, zIndex: 100 });
+      const mk = makeMeMarker(); meMk.current = mk;
+      rider.current = new google.maps.marker.AdvancedMarkerElement({ map: map.current, position, content: mk.el, zIndex: 100 });
+      map.current.addListener('heading_changed', () => meMk.current?.set(headingRef.current, map.current?.getHeading() ?? 0));
     }
     rider.current.position = position;
     if (accuracy != null && accuracy > 8 && !following) {
       if (!accCircle.current) accCircle.current = new google.maps.Circle({ map: map.current, strokeOpacity: 0.4, strokeWeight: 1, strokeColor: accent(), fillColor: accent(), fillOpacity: 0.12, clickable: false });
       accCircle.current.setCenter(position); accCircle.current.setRadius(accuracy); accCircle.current.setMap(map.current);
     } else accCircle.current?.setMap(null);
-    if (riderArrow.current && heading != null) riderArrow.current.style.transform = `rotate(${heading}deg)`;
+    headingRef.current = heading ?? null;
     if (following && !free.current) follow();
+    meMk.current?.set(heading ?? null, map.current.getHeading() ?? 0);
   }, [position, heading, following, ready, accuracy]); // eslint-disable-line
 
   // Google-style riding camera: tilted, heading-up, zoom eases out with speed, bike low on screen
@@ -230,7 +220,7 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
   }
   useEffect(() => {
     if (free.current) { free.current = false; freeCb.current?.(false); }
-    // navigation starts: straight into the tilted, zoomed-in riding view (like the free map)
+    // navigation starts: straight into the tilted, zoomed-in riding view (same as the free map)
     if (following) follow();
   }, [following]); // eslint-disable-line
 

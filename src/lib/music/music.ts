@@ -54,7 +54,7 @@ export async function startMusic() {
 export async function refreshApple() { if (!native()) return; try { useMusic.setState({ apple: await MC.appleState() }); } catch { /* */ } }
 
 export async function pickApp(app: MusicApp) {
-  useMusic.setState({ app, pickerOpen: false, barOpen: true });
+  useMusic.setState({ app, pickerOpen: false });
   if (app === 'apple' && native()) { try { useMusic.setState({ apple: await MC.requestApple() }); } catch { /* */ } }
 }
 export async function control(action: 'play' | 'pause' | 'next' | 'prev') {

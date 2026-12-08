@@ -36,11 +36,10 @@ import { useIsDark } from '../lib/theme';
 import { AccountButton, AccountSheet, MapTypeSheet, PasteHelp } from '../components/nav/AccountSheet';
 import { RideWeatherCard } from '../components/nav/RideWeather';
 import { StatusStrip } from '../components/nav/StatusStrip';
-import { useMusic } from '../lib/music/music';
-import { ProfileFab, NorthFab, MusicFab, SoundFab, MusicBar, MusicPicker, WazeBanner, FromToCard, useCurrentStreet, useBannerHeight } from '../components/nav/MapChrome';
+import { NorthFab, MusicFab, SoundFab, MusicPicker, WazeBanner, MapSwitch, useCurrentStreet } from '../components/nav/MapChrome';
+import { hasMapsKey as hasGoogleKey } from '../lib/maps/loader';
 
 interface Contact { id: string; name: string; phone: string }
-const useMusicBarOpen = () => useMusic((m) => m.barOpen && !!m.app);
 
 const QUICK: { k: NearbyKind; label: string; icon: IconName; tint: string }[] = [
   { k: 'fuel', label: 'Fuel', icon: 'fuel', tint: 'bg-amber-500/15 text-amber-400' },
@@ -110,7 +109,7 @@ export default function Navigate() {
 
   useEffect(() => { nav.watchLocation(); }, []); // eslint-disable-line -- keep watching on other tabs (auto-record)
   useEffect(() => { setVoiceEnabled(st.voice); }, [st.voice]);
-  useEffect(() => { setSnap('peek'); setOpenRoute(null); }, [nav.mode]); // eslint-disable-line
+  useEffect(() => { setSnap(preview ? 'half' : 'peek'); setOpenRoute(null); }, [nav.mode]); // eslint-disable-line
   useEffect(() => { ktmGen3.onState = () => tick((n) => n + 1); }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2800); return () => clearTimeout(t); }, [toast]);
 
@@ -204,76 +203,81 @@ export default function Navigate() {
   const then = route?.steps[s.stepIndex + 2];
   const next = route?.steps[s.stepIndex + 1];
   const thenGap = then && next ? Math.max(0, then.startAlongM - next.startAlongM) : undefined;
-  const sheetPeek = navigating ? 96 : preview ? (route ? (route.offline ? 250 : 196) : 84) : 136;
+  const sheetPeek = navigating ? 92 : preview ? (route ? 142 : 84) : (recents.length ? (recents.length > 1 ? 168 : 122) : 58);
   // a new route opens the sheet like the mockup: route source, routes and Start all visible
-  // a new route: map first with the compact summary + Start (Waze-style); slide up for routes and options
-  useEffect(() => { if (preview && nav.routes.length) setSnap('peek'); }, [preview, nav.routes.length]); // eslint-disable-line
+  useEffect(() => { if (preview && nav.routes.length) setSnap('half'); }, [preview, nav.routes.length]); // eslint-disable-line
   const btState: 'off' | 'bike' | 'dash' = dashLinked ? 'dash' : ble.state === 'connected' ? 'bike' : 'off';
   // speed card only while riding (mockup home has none)
-  const showSpeed = !preview && !me && pins.length === 0 && !dropped;
-  const bannerH = useBannerHeight();
-  const musicOpen = useMusicBarOpen();
-  const fabTop = navigating ? bannerH + 14 : `calc(env(safe-area-inset-top) + ${musicOpen ? 96 : 12}px)`;
-  const street = useCurrentStreet(nav.position, navigating ? (route?.steps[s.stepIndex]?.roadName || undefined) : undefined);
+  const street = useCurrentStreet(nav.position);
+  const NAV_TOP = 'calc(env(safe-area-inset-top) + 164px)';
+  const switchMap = () => {
+    if (eng === 'google') { st.set('engine', 'osm'); setToast('Free map (OpenStreetMap)'); return; }
+    if (!hasGoogleKey) { setToast('Google maps need your Google key: Settings → Maps'); return; }
+    st.set('engine', 'google'); setToast('Google maps');
+  };
+  const showSpeed = !preview && !me && pins.length === 0 && !dropped && (navigating || nav.liveSpeedKmh > 3);
 
   // ───────────────────── sheet headers ─────────────────────
+  const chipIc = (icon: IconName, bg: string, fg: string) => <span className="ic" style={{ background: bg, color: fg }}><Icon name={icon} size={14} /></span>;
   const idleHeader = (
-    <div className="px-4 pb-1">
-      <button className="w-search press" onClick={() => setSearchOpen(true)} onPointerDown={(e) => e.stopPropagation()}>
-        <Icon name="search" size={20} /><span className="flex-1">Where to?</span><Icon name="mic" size={20} className="text-fg" />
-      </button>
-      <div className="w-chips" onPointerDown={(e) => e.stopPropagation()}>
-        <button className="w-chip press" onClick={() => goHome('home')}><span className="ic" style={{ background: 'color-mix(in srgb, var(--accent) 16%, transparent)' }}><Icon name="home" size={14} className="text-accent" /></span>{home ? 'Home' : 'Set home'}</button>
-        <button className="w-chip press" onClick={() => goHome('work')}><span className="ic bg-amber-500/15"><Icon name="work" size={14} className="text-amber-600" /></span>{work ? 'Work' : 'Set work'}</button>
-        {favs.map((f) => <button key={f.id} className="w-chip press" onClick={() => choose(f)} onContextMenu={(e) => { e.preventDefault(); setFavEdit(f); setFavFor(f); }}><span className="ic bg-sky-500/15"><Icon name={(f.icon as IconName) ?? 'star'} size={14} className="text-sky-600" /></span>{favName(f)}</button>)}
-        <button className="w-chip press" onClick={() => setSearchOpen(true)}><span className="ic bg-panel2"><Icon name="plus" size={14} className="text-muted" /></span>Add</button>
-        {QUICK.slice(0, 2).map((q) => <button key={q.k} className="w-chip press" disabled={!!busyKind} onClick={() => showNearby(q.k, q.label)}><span className={`ic ${q.tint.split(' ')[0]}`}><Icon name={q.icon} size={14} className={q.tint.split(' ')[1]} /></span>{busyKind === q.label ? 'Finding…' : q.label}</button>)}
-        {parking ? <button className="w-chip press" onClick={goParking}><span className="ic bg-violet-500/15"><Icon name="parking" size={14} className="text-violet-500" /></span>My bike</button>
-          : <button className="w-chip press" onClick={parkHere}><span className="ic bg-violet-500/15"><Icon name="parking" size={14} className="text-violet-500" /></span>Park</button>}
-        <button className={`w-chip press ${nav.recording ? '!border-red-500 !text-red-500' : ''}`} onClick={() => (nav.recording ? nav.stopRecording(true).then(() => setToast('Ride saved to Timeline')) : nav.startRecording())}><span className="ic bg-red-500/15"><Icon name={nav.recording ? 'clock' : 'play'} size={14} className="text-red-500" /></span>{nav.recording ? 'Stop rec' : 'Record'}</button>
-        <button className="w-chip press" onClick={() => share()}><span className="ic bg-teal-500/15"><Icon name="share" size={14} className="text-teal-600" /></span>Share me</button>
-        <button className="w-chip press" onClick={() => setSos(true)}><span className="ic bg-red-600"><Icon name="sos" size={14} className="text-white" /></span>SOS</button>
+    <div className="px-4 pb-1" onPointerDown={(e) => { if ((e.target as HTMLElement).closest('button')) e.stopPropagation(); }}>
+      <div className="w-chips">
+        <button className="w-chip press" onClick={() => goHome('home')}>{chipIc('home', 'color-mix(in srgb, var(--accent) 16%, transparent)', 'var(--accent)')}{home ? 'Home' : 'Set home'}</button>
+        <button className="w-chip press" onClick={() => goHome('work')}>{chipIc('work', 'rgba(245,158,11,.16)', '#d97706')}{work ? 'Work' : 'Set work'}</button>
+        {favs.map((f) => <button key={f.id} className="w-chip press" onClick={() => choose(f)} onContextMenu={(e) => { e.preventDefault(); setFavEdit(f); setFavFor(f); }}>{chipIc((f.icon as IconName) ?? 'star', 'rgba(37,99,235,.13)', '#2563eb')}{favName(f)}</button>)}
+        <button className="w-chip press" disabled={!!busyKind} onClick={() => showNearby('fuel', 'Fuel')}>{chipIc('fuel', 'rgba(245,158,11,.16)', '#b45309')}{busyKind === 'Fuel' ? 'Finding…' : 'Fuel'}</button>
+        <button className="w-chip press" disabled={!!busyKind} onClick={() => showNearby('workshop', 'Workshop')}>{chipIc('wrench', 'rgba(14,165,233,.15)', '#0284c7')}{busyKind === 'Workshop' ? 'Finding…' : 'Workshop'}</button>
+        {parking ? <button className="w-chip press" onClick={goParking}>{chipIc('parking', 'rgba(139,92,246,.15)', '#7c3aed')}My bike</button>
+          : <button className="w-chip press" onClick={parkHere}>{chipIc('parking', 'rgba(139,92,246,.15)', '#7c3aed')}Park</button>}
+        <button className={`w-chip press ${nav.recording ? '!border-red-500' : ''}`} onClick={() => (nav.recording ? nav.stopRecording(true).then(() => setToast('Ride saved to Timeline')) : nav.startRecording())}>{chipIc(nav.recording ? 'clock' : 'play', 'rgba(239,68,68,.14)', '#dc2626')}{nav.recording ? 'Stop rec' : 'Record'}</button>
+        <button className="w-chip press" onClick={() => setSnap('half')}>{chipIc('plus', 'var(--panel2)', 'var(--muted)')}More</button>
       </div>
+      {recents.length > 0 && (
+        <div className="pt-1.5">
+          <div className="pb-0.5 text-[12px] font-semibold text-muted">Recent</div>
+          {recents.slice(0, 2).map((p) => (
+            <button key={p.id} className="w-rec press" onClick={() => choose(p)}>
+              <Icon name="clock" size={18} className="shrink-0 text-muted" />
+              <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-semibold">{p.name}</span><span className="block truncate text-[11.5px] text-muted">{p.address}</span></span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 
   // mockup: the destination is in the search bar; the sheet shows route source, routes and a big Start
   // route sheet header: always shows the essentials, so the sheet is never blank when slid down
   const rt = route ? (route.trafficDurationS ?? route.durationS) : 0;
-  const startNav = () => { void askCompass(); nav.start(); };
   const previewHeader = route || nav.loading || nav.error ? (
-    <div className="px-4 pb-3" onPointerDown={(e) => { if ((e.target as HTMLElement).closest('button')) e.stopPropagation(); }}>
-      {route ? (
-        <>
-          <div className="flex items-baseline justify-between gap-3">
-            <div className="text-[30px] font-extrabold leading-none tracking-tight">{formatDuration(rt)}</div>
-            <div className="whitespace-nowrap text-[14px] font-semibold text-muted">{formatDistance(route.distanceM, st.units)} · {formatClock(new Date(Date.now() + rt * 1000))}</div>
-          </div>
-          {route.roads?.length ? <div className="mt-1.5 truncate text-[14px] font-semibold">Via {route.roads.slice(0, 2).join(' · ')}</div> : null}
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {routeTag(nav.selected)?.tone === 'good' || nav.routes.length < 2 ? <span className="rtag best">Best route</span> : <span className="rtag">{routeTag(nav.selected)?.text}</span>}
-            <span className="rtag">{route.offline ? 'Offline' : route.travelMode === 'OSM_MOTORCYCLE' ? 'Free · OSM' : 'Google'}</span>
-            {nav.routes.length > 1 && <span className="rtag">{nav.routes.length - 1} other route{nav.routes.length > 2 ? 's' : ''}</span>}
-          </div>
-          {route.offline && <div className="offline-ok"><Icon name="check" size={18} className="shrink-0" /><div><b>Offline route</b> — worked out on your phone from the Sri Lanka road map. No data needed.</div></div>}
-          <div className="mt-3.5 flex gap-2.5">
-            <button className="press grid h-[50px] flex-1 place-items-center rounded-[25px] bg-panel2" onClick={() => { setOptionsOpen(true); setSnap('full'); }} aria-label="Route options"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg></button>
-            <button className="press grid h-[50px] flex-[3] place-items-center rounded-[25px] bg-accent text-[16px] font-bold text-[#111]" onClick={startNav}>Start</button>
-          </div>
-        </>
-      ) : <div className="py-2 text-[14px] text-muted">{nav.loading ? 'Finding routes…' : <><b className="text-fg">No route found</b>{nav.error ? <span className="mt-1 block text-[12.5px] text-red-500">{nav.error}</span> : null}</>}</div>}
+    <div className="px-4 pb-2">
+      <div className="flex items-center gap-1">
+        <div className="min-w-0 flex-1">
+          {route ? (
+            <>
+              <div className="rcard-time !text-[22px] leading-none">{formatDuration(rt)}</div>
+              <div className="mt-1 truncate text-[12.5px] text-muted">{formatDistance(route.distanceM, st.units)} · Arrive {formatClock(new Date(Date.now() + rt * 1000))}</div>
+            </>
+          ) : <div className="py-2 text-[14px] text-muted">{nav.loading ? 'Finding routes…' : 'No route found'}</div>}
+        </div>
+        <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onPointerDown={(e) => e.stopPropagation()} onClick={toggleFav} aria-label={isFav ? 'Remove favourite' : 'Save favourite'}><Icon name="star" size={19} className={isFav ? 'fill-accent text-accent' : ''} /></button>
+        <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onPointerDown={(e) => e.stopPropagation()} onClick={() => share()} aria-label="Share"><Icon name="share" size={19} /></button>
+        <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onPointerDown={(e) => e.stopPropagation()} onClick={nav.clear} aria-label="Close"><Icon name="close" size={19} /></button>
+      </div>
+      {route && snap === 'peek' && (
+        <button className="start-big press mt-2.5 !min-h-[46px] !text-[16px]" onClick={(e) => { e.stopPropagation(); void askCompass(); nav.start(); }} onPointerDown={(e) => e.stopPropagation()}><Icon name="play" size={18} /> Start</button>
+      )}
     </div>
   ) : null;
 
   // mockup: arrival time, time + distance left, End. (Voice on/off lives in Settings.)
   const navHeader = (
-    <div className="flex items-center gap-3 px-[18px] pb-3" onPointerDown={(e) => { if ((e.target as HTMLElement).closest('button')) e.stopPropagation(); }}>
-      <button className="wfab flat press" onClick={() => setStopSearch(true)} aria-label="Add a stop"><Icon name="search" size={22} /></button>
-      <div className="min-w-0 flex-1 text-center">
-        <div className="text-[26px] font-extrabold leading-tight tracking-tight">{formatClock(new Date(s.etaMs || Date.now()))}</div>
-        <div className="whitespace-nowrap text-[14px] font-semibold text-muted">{formatDuration(s.remainingDurationS)} · {formatDistance(s.remainingDistanceM, st.units)}</div>
+    <div className="flex items-center gap-3 px-5 pb-3">
+      <div className="min-w-0 flex-1">
+        <div className="nav-eta">{formatClock(new Date(s.etaMs || Date.now()))}</div>
+        <div className="whitespace-nowrap text-[13px] text-muted">{formatDuration(s.remainingDurationS)} · {formatDistance(s.remainingDistanceM, st.units)}</div>
       </div>
-      <button className="wfab flat press" onClick={() => { setFreeCam(true); setOverview((n) => n + 1); }} aria-label="Whole route"><Icon name="fork" size={22} /></button>
+      <button className="nav-end press" onClick={() => nav.stop(true)}>End</button>
     </div>
   );
 
@@ -286,46 +290,65 @@ export default function Navigate() {
         onFreeCamera={setFreeCam} speedKmh={nav.liveSpeedKmh} overviewSignal={overview} progressM={navigating ? Math.max(0, (nav.routes[Math.max(0, nav.selected)]?.distanceM ?? 0) - s.remainingDistanceM) : 0} traffic={st.trafficLayer} mapType={st.mapType} bottomInset={(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + (navigating ? 0 : 80)}
       />
 
-      {/* ───────── top (Dec 2026 mockups) ───────── */}
-      {navigating && (
-        <WazeBanner maneuver={s.nextManeuver} distanceM={s.distanceToTurnM} instruction={s.nextInstruction} road={s.nextRoad} rerouting={s.status === 'rerouting'}
-          then={then?.maneuver} thenGapM={thenGap} units={st.units} onDash={dashLinked} />
-      )}
-      <div className="pointer-events-none absolute inset-x-0 z-10 px-3" style={{ top: navigating ? bannerH + 10 : 'calc(env(safe-area-inset-top) + 10px)' }}>
+      {/* ───────── top: search / turn banner ───────── */}
+      <div className="safe-t pointer-events-none absolute inset-x-0 top-0 z-10 px-3 pt-3">
         <div className="mx-auto max-w-xl space-y-2">
-          {preview ? (
+          {navigating ? (
             <>
-              <FromToCard to={nav.destination?.name ?? ''} onBack={nav.clear} onTo={() => setSearchOpen(true)} onAddStop={() => setStopSearch(true)} />
-              <button className="avoid-chip press pointer-events-auto" onClick={() => { setOptionsOpen(true); setSnap('full'); }}>
-                Avoid <span className="n">{1 + (st.avoidTolls ? 1 : 0) + (st.avoidHighways ? 1 : 0) + (st.avoidFerries ? 1 : 0)}</span><Icon name="chevronDown" size={15} />
-              </button>
+              <WazeBanner maneuver={s.nextManeuver} distanceM={s.distanceToTurnM} instruction={s.nextInstruction} road={s.nextRoad} rerouting={s.status === 'rerouting'}
+                then={then?.maneuver} thenGapM={thenGap} units={st.units} onDash={dashLinked} />
+              <div style={{ height: 'calc(env(safe-area-inset-top) + 98px)' }} />
+              {nav.error && <div className="pop pointer-events-auto rounded-2xl bg-black/85 px-3 py-2 text-xs text-amber-200" role="status">{nav.error}</div>}
+              <RideWeatherCard route={nav.routes[Math.max(0, nav.selected)]} compact />
             </>
-          ) : <MusicBar />}
-          {navigating && nav.error && <div className="pop pointer-events-auto rounded-2xl bg-black/85 px-3 py-2 text-xs text-amber-200" role="status">{nav.error}</div>}
-          {navigating && <RideWeatherCard route={nav.routes[Math.max(0, nav.selected)]} compact />}
-          {!navigating && !preview && pins.length > 0 && <button className="chip pop pointer-events-auto !py-1 text-xs !bg-black/80 text-white" onClick={() => setPins([])}>{pinLabel}: {pins.length} · clear ✕</button>}
-          {!navigating && !preview && nav.gpsError && <div className="card pointer-events-auto p-2 text-xs text-amber-400">{nav.gpsError}</div>}
+          ) : (
+            <>
+              {!preview && street && <div className="where-tile pop pointer-events-auto" role="status" aria-label={`You are on ${street}`}><Icon name="pin" size={13} className="shrink-0 text-accent" /><span>{street}</span></div>}
+              <div className="flex items-center gap-2">
+                <button className="press pointer-events-auto flex h-[50px] min-w-0 flex-1 items-center gap-3 rounded-full border border-line bg-panel/95 px-5 text-left shadow-xl backdrop-blur" onClick={() => setSearchOpen(true)}>
+                  <Icon name={preview ? 'pin' : 'search'} className={preview ? 'text-accent' : 'text-muted'} />
+                  <span className={`flex-1 truncate text-[16px] ${preview ? '' : 'text-muted'}`}>{preview ? nav.destination?.name : 'Where to?'}</span>
+                </button>
+                <AccountButton onOpen={() => setAccount(true)} />
+              </div>
+              {/* mockup: just the search bar and your avatar. Paste lives in search; profile, bike and signal in the avatar menu. */}
+              <div className="flex items-start gap-2">
+                {pins.length > 0 && <button className="chip pop pointer-events-auto !py-1 text-xs !bg-black/80 text-white" onClick={() => setPins([])}>{pinLabel}: {pins.length} · clear ✕</button>}
+              </div>
+              {nav.gpsError && <div className="card pointer-events-auto p-2 text-xs text-amber-400">{nav.gpsError}</div>}
+            </>
+          )}
         </div>
       </div>
 
-      {/* ───────── round buttons: profile + North left, music + sound right ───────── */}
-      {!preview && (
+      {/* ───────── floating buttons ───────── */}
+      {!navigating ? (
+        <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: 'calc(env(safe-area-inset-top) + 130px)' }}>
+          <button className={`fab press me-fab ${me ? 'on' : ''}`} onClick={showMe} aria-label="Me: show my current location"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg></button>
+          {eng === 'google' && <button className={`fab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>}
+          {eng === 'google' && <button className={`fab press ${st.mapType === 'hybrid' ? 'on' : ''}`} onClick={() => st.set('mapType', st.mapType === 'hybrid' ? 'roadmap' : 'hybrid')} aria-label="Satellite view"><Icon name="layers" /></button>}
+          {eng === 'osm' && <button className="fab press" onClick={() => setMapTypeOpen(true)} aria-label="Map type"><Icon name="layers" /></button>}
+          <button className="fab press !bg-red-600 !text-white" onClick={() => setSos(true)} aria-label="Emergency"><Icon name="sos" /></button>
+        </div>
+      ) : (
         <>
-          <div className="absolute left-4 z-10 flex flex-col items-center gap-2.5" style={{ top: fabTop }}>
-            {!navigating && <ProfileFab onOpen={() => setAccount(true)} />}
-            <NorthFab rotateDeg={navigating ? (heading ?? 0) : 0} onClick={() => (navigating ? setRecenter((n) => n + 1) : showMe())} />
+          <div className="absolute left-4 z-10" style={{ top: NAV_TOP }}>
+            <NorthFab rotateDeg={heading ?? 0} onClick={() => setRecenter((n) => n + 1)} />
           </div>
-          <div className="absolute right-4 z-10 flex flex-col gap-2.5" style={{ top: fabTop }}>
-            {navigating && <button className="wfab press" onClick={() => share()} aria-label="Share your trip"><Icon name="share" size={22} /></button>}
+          <div className="absolute right-4 z-10 flex flex-col gap-2.5" style={{ top: 'calc(env(safe-area-inset-top) + 124px)' }}>
+            <button className="wfab press" onClick={() => share()} aria-label="Share your trip"><Icon name="share" size={22} /></button>
             <MusicFab />
             <SoundFab />
             {eng === 'google' && <button className={`wfab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>}
           </div>
+          <Draggable storageKey="rl.mapSwitchPos" resetEvent="rl:speed-reset" defaultStyle={{ left: 18, top: 'calc(env(safe-area-inset-top) + 330px)' }}>
+            <MapSwitch google={eng === 'google'} onSwitch={switchMap} />
+          </Draggable>
         </>
       )}
 
       {/* re-center: only shows after you move/zoom the map yourself; sits just above the speed card's home spot */}
-      {navigating && freeCam && eng === 'google' && (
+      {navigating && freeCam && (
         <button className="recenter-pill pill-in press absolute left-3 z-20 !bg-panel !text-fg" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 22}px + env(safe-area-inset-bottom))` }}
           onClick={() => setOverview((n) => n + 1)} aria-label="Show the whole route"><svg className="ov-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>Overview</button>
       )}
@@ -337,12 +360,12 @@ export default function Navigate() {
         </button>
       )}
 
-      {/* speed dial (left) + street you're on (centre), just above the sheet */}
+      {/* compact speed card: orange above your speed alert; tap to cascade open RPM / gear / stats */}
       {showSpeed && (
-        <div className="pointer-events-none absolute inset-x-0 z-20" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 14}px + ${navigating ? '0px' : 'var(--dock-space)'})` }}>
-          <div className="absolute bottom-0 left-[18px]"><SpeedCard round speedKmh={navigating ? s.speedKmh : nav.liveSpeedKmh} maxKmh={navigating ? nav.maxSpeed : undefined} plate={bike?.plate} /></div>
-          {street && <div className="absolute bottom-[14px] left-1/2 -translate-x-1/2"><div className="street-pill">{street}</div></div>}
-        </div>
+        <Draggable key={navigating ? 'nav' : 'idle'} storageKey={navigating ? 'rl.speedPosNav' : 'rl.speedPos'} resetEvent="rl:speed-reset"
+          defaultStyle={navigating ? { left: 0, top: 'calc(env(safe-area-inset-top) + 236px)' } : { right: 12, bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10}px + var(--dock-space))` }}>
+          <SpeedCard speedKmh={navigating ? s.speedKmh : nav.liveSpeedKmh} maxKmh={navigating ? nav.maxSpeed : undefined} plate={bike?.plate} simple />
+        </Draggable>
       )}
 
       {/* dropped pin card (mockup 7): sits above the sheet AND the dock, never behind them */}
@@ -395,6 +418,23 @@ export default function Navigate() {
                 {pins.slice(0, 8).map((p) => <PlaceRow key={p.id} p={p} from={nav.position} onClick={() => choose(p)} icon="pin" units={st.units} />)}
               </section>
             )}
+            <div className="grid grid-cols-4 gap-2">
+              <QuickTile icon="home" label={home ? 'Home' : 'Set home'} tint="bg-accent/15 text-accent" onClick={() => goHome('home')} i={0} />
+              <QuickTile icon="work" label={work ? 'Work' : 'Set work'} tint="bg-accent/15 text-accent" onClick={() => goHome('work')} i={1} />
+              {parking
+                ? <QuickTile icon="parking" label="My bike" tint="bg-violet-500/15 text-violet-300" onClick={goParking} i={2} />
+                : <QuickTile icon="parking" label="Park here" tint="bg-violet-500/15 text-violet-300" onClick={parkHere} i={2} />}
+              <QuickTile icon="route" label="Test loop" tint="bg-zinc-500/20 text-zinc-300" onClick={nav.planDemoLoop} i={3} />
+              {QUICK.map((q, i) => <QuickTile key={q.k} icon={q.icon} label={busyKind === q.label ? 'Finding…' : q.label} tint={q.tint} disabled={!!busyKind} onClick={() => showNearby(q.k, q.label)} i={i + 4} />)}
+              <QuickTile icon="share" label="Share me" tint="bg-teal-500/15 text-teal-300" onClick={() => share()} i={10} />
+              <QuickTile icon="sos" label="SOS" tint="bg-red-500/20 text-red-400" onClick={() => setSos(true)} i={11} />
+              <QuickTile icon="locate" label="Me" tint="bg-accent/15 text-accent" onClick={showMe} i={12} />
+              <QuickTile icon="layers" label="Offline map" tint="bg-zinc-500/20 text-zinc-300" onClick={() => (location.hash = '#/settings')} i={13} />
+              <QuickTile icon="bike" label="Riders" tint="bg-zinc-500/20 text-zinc-300" onClick={() => (location.hash = '#/garage')} i={14} />
+              <QuickTile icon="search" label="Search" tint="bg-zinc-500/20 text-zinc-300" onClick={() => setSearchOpen(true)} i={15} />
+            </div>
+
+
             {parking && (
               <section className="rise flex items-center gap-3 rounded-2xl bg-violet-500/10 p-3">
                 <Icon name="parking" className="text-violet-300" />
@@ -403,16 +443,10 @@ export default function Navigate() {
               </section>
             )}
 
-            {recents.length > 0 && (
-              <section>
-                <div className="px-1 pb-1 text-[12px] font-semibold text-muted">Recent</div>
-                {recents.map((p) => (
-                  <button key={p.id} className="w-rec press" onClick={() => choose(p)}>
-                    <Icon name="clock" size={20} className="shrink-0 text-muted" />
-                    <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-semibold">{p.name}</span><span className="block truncate text-[12px] text-muted">{p.address}</span></span>
-                    {nav.position && <span className="shrink-0 text-[11.5px] text-muted">{formatDistance(haversine(nav.position, p.location), st.units)}</span>}
-                  </button>
-                ))}
+            {recents.length > 2 && (
+              <section className="space-y-1">
+                <div className="label px-1">Recent</div>
+                {recents.slice(2).map((p) => <PlaceRow key={p.id} p={p} from={nav.position} onClick={() => choose(p)} icon="clock" units={st.units} />)}
               </section>
             )}
 
@@ -450,9 +484,8 @@ export default function Navigate() {
             ))}
 
             {route && (
-              <div className="flex gap-2">
-                <button className="btn press flex-1 !min-h-10 text-sm" onClick={toggleFav}><Icon name="star" size={16} className={isFav ? 'fill-accent text-accent' : ''} /> {isFav ? 'Saved' : 'Save'}</button>
-                <button className="btn press flex-1 !min-h-10 text-sm" onClick={() => share()}><Icon name="share" size={16} /> Share</button>
+              <div className="space-y-2 pt-1">
+                <button className="start-big press" onClick={() => { void askCompass(); nav.start(); }}><Icon name="play" size={20} /> Start</button>
               </div>
             )}
             {!nav.loading && nav.routes.length > 0 && <RideWeatherCard route={nav.routes[Math.max(0, nav.selected)]} />}
@@ -502,7 +535,6 @@ export default function Navigate() {
         {/* NAVIGATING */}
         {navigating && (
           <div className="space-y-3">
-            <button className="press grid h-[50px] w-full place-items-center rounded-[25px] bg-red-600 text-[16px] font-bold text-white" onClick={() => nav.stop(true)}>End navigation</button>
             <div className="grid grid-cols-4 gap-2">
               <QuickTile icon="share" label="Share ETA" tint="bg-teal-500/15 text-teal-300" disabled={locked} onClick={() => share()} i={0} />
               <QuickTile icon="fuel" label="Fuel stop" tint="bg-amber-500/15 text-amber-400" disabled={locked} onClick={async () => setToast(await nav.addFuelStop())} i={1} />

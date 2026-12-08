@@ -40,8 +40,6 @@ export interface Route {
   roads?: string[];
   /** set when the route uses a road motorcycles may not use (e.g. a Sri Lankan expressway) */
   bikeIssue?: string;
-  /** worked out on the phone from the offline road network (no data connection) */
-  offline?: boolean;
 }
 
 export interface TrafficSpan { start: number; end: number; speed: 'NORMAL' | 'SLOW' | 'TRAFFIC_JAM' }
