@@ -7,6 +7,7 @@ import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
 import { DemoMap } from './DemoMap';
 import { useSettings } from '../state/settings';
 import { engine } from '../lib/maps/engine';
+import { bubbleSpot, bubbleEl } from '../lib/maps/bubbles';
 import { navZoom } from '../lib/maps/navCam';
 
 const OsmMap = lazy(() => import('./OsmMap'));
@@ -89,6 +90,7 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
   const markers = useRef<Record<string, google.maps.marker.AdvancedMarkerElement>>({});
   const pinMarkers = useRef<google.maps.marker.AdvancedMarkerElement[]>([]);
   const rider = useRef<google.maps.marker.AdvancedMarkerElement | null>(null);
+  const gBubbles = useRef<google.maps.marker.AdvancedMarkerElement[]>([]);
   const riderArrow = useRef<HTMLDivElement | null>(null);
   const accCircle = useRef<google.maps.Circle | null>(null);
   const trafficLayer = useRef<google.maps.TrafficLayer | null>(null);
@@ -158,10 +160,16 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
       }
       return out;
     });
+    gBubbles.current.forEach((m) => (m.map = null)); gBubbles.current = [];
+    if (!following) routes.forEach((_, i) => {
+      const at = bubbleSpot(routes, i); if (!at) return;
+      const el = bubbleEl(routes, i, selected, () => onSelectRoute?.(i)); el.style.transform = 'translate(50%, 0)';
+      gBubbles.current.push(new google.maps.marker.AdvancedMarkerElement({ map: map.current!, position: at, content: el, zIndex: i === selected ? 60 : 50 }));
+    });
     if (!following && routes[selected]) {
       const b = new google.maps.LatLngBounds();
       routes[selected].path.forEach((pt) => b.extend(pt));
-      map.current.fitBounds(b, { top: 140, bottom: Math.round(bottomInset) + 20, left: 40, right: 70 });
+      map.current.fitBounds(b, { top: 200, bottom: Math.round(bottomInset) + 20, left: 50, right: 50 });
     }
   }, [routes, selected, ready, following, onSelectRoute, following ? Math.round(progressM / 5) : 0]); // eslint-disable-line
 
@@ -220,7 +228,11 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
     ours.current = Date.now();
     map.current.moveCamera({ center, zoom, heading: h, tilt: 55 });
   }
-  useEffect(() => { if (!following && free.current) { free.current = false; freeCb.current?.(false); } }, [following]);
+  useEffect(() => {
+    if (free.current) { free.current = false; freeCb.current?.(false); }
+    // navigation starts: straight into the tilted, zoomed-in riding view (like the free map)
+    if (following) follow();
+  }, [following]); // eslint-disable-line
 
   useEffect(() => {
     if (!recenterSignal || !map.current || !position) return;

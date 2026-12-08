@@ -10,6 +10,7 @@ import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
 import { installOfmProtocol, loadOfmStyle, diag } from '../lib/maps/tileProtocol';
 import { applyMapLook, type MapLook } from '../lib/maps/mapLook';
 import { navZoom } from '../lib/maps/navCam';
+import { bubbleSpot, bubbleEl } from '../lib/maps/bubbles';
 import { useSettings } from '../state/settings';
 
 /** Google-style riding camera: zoomed in, tilted, heading-up, bike low on screen so you see the road ahead. */
@@ -54,7 +55,7 @@ export const STYLE = { light: 'https://tiles.openfreemap.org/styles/liberty', da
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 const ll = (p: LatLng): [number, number] => [p.lng, p.lat];
 /** generous padding on the full-screen map (search bar, sheet), small padding in small embedded maps */
-const pad = (m: MLMap, bottomInset?: number) => (m.getContainer().clientHeight < 420 ? { top: 24, bottom: 24, left: 24, right: 24 } : { top: 140, bottom: Math.round((bottomInset ?? 360) + 20), left: 40, right: 70 });
+const pad = (m: MLMap, bottomInset?: number) => (m.getContainer().clientHeight < 420 ? { top: 24, bottom: 24, left: 24, right: 24 } : { top: 200, bottom: Math.round((bottomInset ?? 360) + 20), left: 50, right: 50 });
 const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff6a00';
 
 function circle(c: LatLng, r: number): GeoJSON.Feature {
@@ -71,6 +72,7 @@ function dot(color: string, size: number, label?: string) {
 export default function OsmMap(p: OsmMapProps) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
+  const bubbles = useRef<Marker[]>([]);
   const [ready, setReady] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [tilesDown, setTilesDown] = useState(false);
@@ -198,6 +200,12 @@ export default function OsmMap(p: OsmMapProps) {
       }
     });
     src.setData({ type: 'FeatureCollection', features: feats });
+    // time bubbles on each route while choosing (Waze-style)
+    bubbles.current.forEach((b) => b.remove()); bubbles.current = [];
+    if (!p.following && p.routes.length) p.routes.forEach((_, i) => {
+      const at = bubbleSpot(p.routes, i); if (!at) return;
+      bubbles.current.push(new maplibregl.Marker({ element: bubbleEl(p.routes, i, p.selected, () => cb.current.onSelectRoute?.(i)), anchor: 'bottom-left', offset: [6, -6] }).setLngLat(ll(at)).addTo(m));
+    });
     m.setPaintProperty('route-line', 'line-color', ['match', ['get', 'sel'], 1, accent(), 2, '#8b9099', '#9aa0aa']);
     const fit = p.selected < 0 ? p.routes.flatMap((x) => x.path) : (p.routes[p.selected]?.path ?? []);
     if (!p.following && fit.length) {

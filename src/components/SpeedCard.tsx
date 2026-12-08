@@ -31,7 +31,7 @@ export function useTween(target: number, stiffness = 14) {
  * The bar and number turn orange above the rider's speed alert. Tap to cascade open RPM, gear and ride stats.
  * RPM/gear only come from the bike (BIKE) or a test ride (SIM); never invented.
  */
-export function SpeedCard({ speedKmh, maxKmh, plate, simple }: { speedKmh: number; maxKmh?: number; plate?: string; simple?: boolean }) {
+export function SpeedCard({ speedKmh, maxKmh, plate, simple, round }: { speedKmh: number; maxKmh?: number; plate?: string; simple?: boolean; round?: boolean }) {
   const st = useSettings();
   const tel = useTelemetry();
   const [open, setOpen] = useState(false);
@@ -53,6 +53,34 @@ export function SpeedCard({ speedKmh, maxKmh, plate, simple }: { speedKmh: numbe
   const avg = useRef({ sum: 0, n: 0 });
   useEffect(() => { if (raw > 3) { avg.current.sum += raw; avg.current.n++; } }, [raw]);
   const avgKmh = avg.current.n ? avg.current.sum / avg.current.n : null;
+
+  if (round) {
+    // Waze-style dial: round speed, your speed-alert limit in a red ring; tap for max / avg / gear / RPM
+    const seg = 5, lit = Math.round(rpmFrac * seg);
+    return (
+      <div className="relative pointer-events-auto" role="group" aria-label={`Speed ${Math.round(raw)} kilometres per hour`}>
+        <button className={`speed-dial press ${over ? 'over' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Hide speed details' : 'Show speed details'}>
+          <span className="sd-num tabular-nums">{Math.round(shown)}</span><span className="sd-unit">km/h</span>
+          {nearShift && <span className="sd-shift" />}
+        </button>
+        {st.speedAlertKmh > 0 && <span className="speed-limit" aria-label={`Speed alert ${st.speedAlertKmh}`}>{st.speedAlertKmh}</span>}
+        {open && (
+          <div className="sd-pop pop">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
+              <div>Max <b>{maxKmh != null ? Math.round(maxKmh) : '—'}</b></div>
+              <div>Avg <b>{avgKmh != null ? Math.round(avgKmh) : '—'}</b></div>
+              <div>Gear <b>{gear == null ? '—' : gear === 0 ? 'N' : gear}</b></div>
+              <div>RPM <b className={red ? 'text-red-400' : ''}>{rpm != null ? `${(rpmShown / 1000).toFixed(1)}k` : '—'}</b></div>
+            </div>
+            <div className="mt-1.5 flex gap-[3px]">{Array.from({ length: seg }, (_, i) => (
+              <i key={i} className="h-[5px] flex-1 rounded-full" style={{ background: i < lit ? (i >= seg - 1 ? '#ef4444' : i >= seg - 2 ? '#facc15' : '#22c55e') : 'rgba(255,255,255,.14)' }} />))}
+            </div>
+            <div className="mt-1 text-[9.5px] opacity-60">{src}{rpm == null ? ' · RPM/gear when the dashboard link is on' : ''}</div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (simple) {
     // mockup 5: compact card, compact two-column drop-down

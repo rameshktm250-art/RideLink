@@ -34,6 +34,15 @@
 	<string>Gen3 Connect uses your location to show your position and give turn-by-turn directions.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Gen3 Connect keeps navigating while your phone is locked or in your pocket.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>music</string>
+		<string>spotify</string>
+		<string>youtubemusic</string>
+		<string>comgooglemaps</string>
+	</array>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>Shows the song playing in Apple Music on the map and lets you pause or skip it while riding.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

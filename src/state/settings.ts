@@ -63,7 +63,7 @@ const KEY = 'rl.settings';
 const defaults = {
   theme: 'auto' as Settings['theme'], units: 'metric' as Units, voice: true, preferTwoWheeler: true,
   avoidHighways: true, avoidTolls: true, avoidFerries: false, region: 'lk',
-  bikeLegalOnly: true, trafficAware: true, trafficLayer: false, mapType: 'roadmap' as const, mapStyle: 'default' as Settings['mapStyle'], buildings3d: true, showPois: true, noBikeRoads: true, routeSource: 'osm' as Settings['routeSource'], useOffline: true, offlineWifiOnly: true, accent: '#ff6600', activeBikeId: '', v: 5, engine: 'osm' as const, rpmMax: 12000, redlineRpm: 10000, riderName: '', activeRiderId: '', speedScaleKmh: 160, autoRecord: true,
+  bikeLegalOnly: true, trafficAware: true, trafficLayer: false, mapType: 'roadmap' as const, mapStyle: 'default' as Settings['mapStyle'], buildings3d: true, showPois: true, noBikeRoads: true, routeSource: 'osm' as Settings['routeSource'], useOffline: true, offlineWifiOnly: false, accent: '#ff6600', activeBikeId: '', v: 5, engine: 'osm' as const, rpmMax: 12000, redlineRpm: 10000, riderName: '', activeRiderId: '', speedScaleKmh: 160, autoRecord: true,
   widgets: { eta: true, remaining: true, speed: true, tft: false },
   safetyLock: true, speedAlertKmh: 70, notifyMaintenance: true, shiftLight: true, shiftRpm: 9000,
 };

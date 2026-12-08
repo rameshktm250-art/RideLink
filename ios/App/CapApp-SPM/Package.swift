@@ -20,6 +20,7 @@ let package = Package(
         .package(name: "CapacitorNetwork", path: "../../../node_modules/@capacitor/network"),
         .package(name: "CapacitorShare", path: "../../../node_modules/@capacitor/share"),
         .package(name: "CapgoCapacitorUpdater", path: "../../../node_modules/@capgo/capacitor-updater"),
+        .package(name: "CapacitorMusicControl", path: "../../../native/music-control"),
         .package(name: "CapacitorRadioInfo", path: "../../../native/radio-info")
     ],
     targets: [
@@ -36,6 +37,7 @@ let package = Package(
                 .product(name: "CapacitorNetwork", package: "CapacitorNetwork"),
                 .product(name: "CapacitorShare", package: "CapacitorShare"),
                 .product(name: "CapgoCapacitorUpdater", package: "CapgoCapacitorUpdater"),
+                .product(name: "CapacitorMusicControl", package: "CapacitorMusicControl"),
                 .product(name: "CapacitorRadioInfo", package: "CapacitorRadioInfo")
             ]
         )

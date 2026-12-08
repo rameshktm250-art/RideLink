@@ -26,6 +26,7 @@
     "@fontsource/poppins": "^5.3.1",
     "@noble/ciphers": "^2.4.0",
     "@noble/hashes": "^2.4.0",
+    "capacitor-music-control": "file:native/music-control",
     "capacitor-radio-info": "file:native/radio-info",
     "firebase": "^13.4.0",
     "leaflet": "^1.9.4",

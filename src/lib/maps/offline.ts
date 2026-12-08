@@ -96,7 +96,8 @@ export function countryTiles(maxZoom: number) { let n = 0; for (const [z, x, y] 
 
 export function countTiles(b: BBox, zMin: number, zMax: number) { let n = 0; for (const _ of tilesIn(b, zMin, zMax)) n++; return n; }
 /** OpenFreeMap tiles average roughly 35 KB around Sri Lankan towns (rough planning figure only). */
-export const estimateMB = (tiles: number) => Math.round((tiles * 28) / 1024);
+// calibrated on a real phone: all of Sri Lanka at full detail saved 146 MB
+export const estimateMB = (tiles: number) => Math.max(1, Math.round((tiles * 7.4) / 1024));
 
 // ───── packs ─────
 export interface Pack { id: string; kind?: 'area' | 'country'; name: string; center: LatLng; radiusKm: number; maxZoom: number; tiles: number; bytes: number; createdAt: number; keys: string[]; complete: boolean }
@@ -148,14 +149,14 @@ export interface Progress { done: number; total: number; bytes: number; failed: 
  * Download every tile from zoom 6 to `maxZoom` (OpenFreeMap's data stops at 14, deeper zooms reuse z14)
  * within `radiusKm` of `center`. Resumable: tiles already saved are skipped.
  */
-export async function downloadPack(opts: { name: string; center: LatLng; radiusKm: number; maxZoom?: number; country?: boolean }, onProgress: (p: Progress) => void, signal: AbortSignal): Promise<Pack> {
+export async function downloadPack(opts: { name: string; center: LatLng; radiusKm: number; maxZoom?: number; country?: boolean; bbox?: BBox }, onProgress: (p: Progress) => void, signal: AbortSignal): Promise<Pack> {
   const maxZoom = Math.min(14, opts.maxZoom ?? 14);
   const existing = opts.country ? (await listPacks()).find((p) => p.kind === 'country' && p.maxZoom === maxZoom) : undefined;
   if (navigator.storage?.persist) { try { await navigator.storage.persist(); } catch { /* not granted */ } }
   const tj = await (await fetch(`${OFM}/planet`, { signal })).json();
   const template: string = tj.tiles?.[0];
   if (!template) throw new Error('Could not read the map tile list');
-  const bbox = opts.country ? SRI_LANKA_BBOX : bboxAround(opts.center, opts.radiusKm);
+  const bbox = opts.country ? SRI_LANKA_BBOX : opts.bbox ?? bboxAround(opts.center, opts.radiusKm);
   const tileUrls = [...tilesIn(bbox, 6, maxZoom)].filter(([z, x, y]) => !opts.country || tileTouchesSriLanka(z, x, y)).map(([z, x, y]) => template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y)));
   const extras = await styleExtras(signal);
   const all = [...extras, ...tileUrls];

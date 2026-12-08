@@ -12,7 +12,7 @@ export const REPO = 'rameshktm250-art/RideLink';
 /** web bundle build number baked in at build time (CI run number) */
 export const WEB_BUILD = Number(import.meta.env.VITE_BUILD ?? 0) || 0;
 /** bump when a build needs a new IPA (native plugins, icon, permissions) */
-export const NATIVE_LEVEL = 2;
+export const NATIVE_LEVEL = 3; // 3: music plugin + Info.plist (build 51)
 
 export interface Remote { build: number; nativeLevel: number; notes: string; bundleUrl: string; ipaUrl: string; publishedAt: string; checksum: string }
 type Status = 'idle' | 'checking' | 'latest' | 'available' | 'needs-reinstall' | 'downloading' | 'ready' | 'error';
