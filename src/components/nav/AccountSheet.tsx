@@ -5,6 +5,7 @@ import { Icon } from '../Icon';
 import { Avatar, PhotoAvatar, useActiveRider } from '../Riders';
 import { ColourDot } from '../BikeColour';
 import { BikePicker } from '../BikePicker';
+import { Expand } from '../Sheet';
 import { modelById, paintName } from '../../lib/data/models';
 import { useConnectivity } from '../../lib/native/connectivity';
 import { useNav } from '../../state/nav';
@@ -36,6 +37,7 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
   const dash = useDashLink((d) => d.state);
   const bikesCol = useCollection<Bike>('bikes');
   const [picker, setPicker] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
   const bikeModel = bike ? modelById(bike.modelId) : undefined;
   const conn = useConnectivity();
   const fix = useNav((n) => n.fixQuality);
@@ -134,8 +136,25 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
           <Row icon="pin" label="Saved places" onClick={() => to('/places')} />
           <Row icon="map" label="Map type" right={styleName} onClick={() => { onClose(); onMapType?.(); }} />
           <Row icon="download" label="Offline maps" right={st.useOffline === false ? 'Off' : 'On'} onClick={() => to('/offline')} />
-          <Row icon="sun" label="Theme" right={st.theme === 'auto' ? 'Auto' : st.theme === 'light' ? 'Light' : 'Dark'}
-            onClick={() => st.set('theme', st.theme === 'auto' ? 'light' : st.theme === 'light' ? 'dark' : 'auto')} />
+          <button className="pm-row press" onClick={() => setThemeOpen((v) => !v)} aria-expanded={themeOpen}>
+            <Icon name="sun" size={22} />
+            <span className="flex-1 text-left">Theme</span>
+            <span className="text-xs font-semibold text-muted">{st.theme === 'auto' ? 'Auto' : st.theme === 'light' ? 'Light' : 'Dark'}</span>
+            <Icon name="chevronDown" size={16} className={`text-muted transition-transform duration-300 ${themeOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {/* sub-menu slides down under the row */}
+          <Expand open={themeOpen}>
+            <div className="theme-sub">
+              {([['auto', 'Auto', 'Follows sunrise and sunset'], ['light', 'Light', 'Bright map and screens'], ['dark', 'Dark', 'Easy on the eyes at night']] as const).map(([id, name, hint], i) => (
+                <button key={id} className={`theme-opt press ${st.theme === id ? 'on' : ''}`} style={{ animationDelay: `${i * 45}ms` }} aria-pressed={st.theme === id}
+                  onClick={() => { st.set('theme', id); setTimeout(() => setThemeOpen(false), 260); }}>
+                  <span className={`theme-sw ${id}`} />
+                  <span className="min-w-0 flex-1 text-left"><span className="block text-[14px] font-semibold">{name}</span><span className="block text-[11px] text-muted">{hint}</span></span>
+                  {st.theme === id && <Icon name="check" size={18} className="text-accent" />}
+                </button>
+              ))}
+            </div>
+          </Expand>
           <Row icon="cloud" label="Data & backup" right={lastBackupAt() ? '' : 'No backup'} onClick={() => to('/data')} />
           <Row icon="refresh" label="App updates" onClick={() => to('/updates')} />
           <Row icon="cog" label="Settings" onClick={() => to('/settings')} />

@@ -47,7 +47,8 @@ jobs:
           echo "NATIVE_LEVEL=$NATIVE_LEVEL" >> "$GITHUB_ENV"
           (cd dist && zip -qry ../web-bundle.zip .)
           MSG=$(git log -1 --pretty=%s | head -c 300 | sed 's/"/\\"/g')
-          printf '{"build":%s,"nativeLevel":%s,"notes":"%s"}\n' "${{ github.run_number }}" "$NATIVE_LEVEL" "$MSG" > version.json
+          SUM=$(shasum -a 256 web-bundle.zip | cut -d' ' -f1)
+          printf '{"build":%s,"nativeLevel":%s,"checksum":"%s","notes":"%s"}\n' "${{ github.run_number }}" "$NATIVE_LEVEL" "$SUM" "$MSG" > version.json
           cat version.json; ls -lh web-bundle.zip
 
       - name: Sync web bundle into the iOS project

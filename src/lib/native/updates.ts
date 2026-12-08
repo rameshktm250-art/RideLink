@@ -14,7 +14,7 @@ export const WEB_BUILD = Number(import.meta.env.VITE_BUILD ?? 0) || 0;
 /** bump when a build needs a new IPA (native plugins, icon, permissions) */
 export const NATIVE_LEVEL = 2;
 
-export interface Remote { build: number; nativeLevel: number; notes: string; bundleUrl: string; ipaUrl: string; publishedAt: string }
+export interface Remote { build: number; nativeLevel: number; notes: string; bundleUrl: string; ipaUrl: string; publishedAt: string; checksum: string }
 type Status = 'idle' | 'checking' | 'latest' | 'available' | 'needs-reinstall' | 'downloading' | 'ready' | 'error';
 export const useUpdates = create<{ status: Status; remote?: Remote; error?: string; progress: number; current: number; checkedAt?: number }>(() => ({ status: 'idle', progress: 0, current: WEB_BUILD }));
 
@@ -47,6 +47,7 @@ export async function checkForUpdate(): Promise<void> {
       build: Number(meta.build ?? String(rel.tag_name).replace(/\D/g, '')) || 0,
       nativeLevel: Number(meta.nativeLevel ?? 1),
       notes: String(meta.notes ?? rel.body ?? '').slice(0, 600),
+      checksum: String(meta.checksum ?? ''),
       bundleUrl: asset('web-bundle.zip'), ipaUrl: asset('RideLink-unsigned.ipa') ?? asset('Gen3Connect-unsigned.ipa'), publishedAt: rel.published_at ?? rel.created_at,
     };
     const current = Math.max(WEB_BUILD, Number(localStorage.getItem('rl.appliedBuild') ?? 0));
@@ -63,7 +64,8 @@ export async function applyUpdate(): Promise<void> {
   useUpdates.setState({ status: 'downloading', progress: 0 });
   const sub = await CapacitorUpdater.addListener('download', (e: any) => useUpdates.setState({ progress: Number(e?.percent ?? 0) }));
   try {
-    const b = await CapacitorUpdater.download({ url: r.bundleUrl, version: `web-${r.build}` });
+    if (!r.checksum) throw new Error('This update was published before in-app updates were finished. Check again after the next build.');
+    const b = await CapacitorUpdater.download({ url: r.bundleUrl, version: `${NATIVE_LEVEL}.0.${r.build}`, checksum: r.checksum });
     localStorage.setItem('rl.appliedBuild', String(r.build));
     useUpdates.setState({ status: 'ready', progress: 100 });
     await CapacitorUpdater.set({ id: b.id }); // reloads into the new version

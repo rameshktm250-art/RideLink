@@ -437,3 +437,11 @@ button[role="tab"]:active { transform: scale(.95); }
 @keyframes ovBreathe { 0%, 70%, 100% { transform: scale(1); } 85% { transform: scale(1.22); } }
 .recenter-pill:active .ov-ic { transform: scale(1.35); transition: transform .12s; }
 @media (prefers-reduced-motion: reduce) { .pill-in, .rc-ic, .ov-ic { animation: none !important; } }
+/* Theme sub-menu (slides down under the row) */
+.theme-sub { padding: 4px 10px 10px 48px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--panel2) 60%, transparent); }
+.theme-opt { display: flex; width: 100%; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 14px; animation: rowIn .3s cubic-bezier(.2,.9,.25,1) both; }
+.theme-opt.on { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.theme-sw { width: 28px; height: 28px; border-radius: 9px; flex: none; border: 1.5px solid var(--line); }
+.theme-sw.light { background: linear-gradient(135deg, #f4f1ea 50%, #d9d3c7 50%); }
+.theme-sw.dark { background: linear-gradient(135deg, #1b1d22 50%, #0b0c0e 50%); }
+.theme-sw.auto { background: linear-gradient(135deg, #f4f1ea 50%, #1b1d22 50%); }
