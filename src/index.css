@@ -517,11 +517,10 @@ button[role="tab"]:active { transform: scale(.95); }
 .home-bar { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 5px 5px 5px 6px; border-radius: 26px; background: var(--panel); box-shadow: 0 6px 20px rgba(0,0,0,.14), 0 0 0 1px var(--line); }
 .home-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 22px; background: var(--panel2); color: var(--muted); font: 500 15.5px var(--font); text-align: left; }
 .home-avatar { position: relative; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; padding: 2px; flex: none;
-  background: conic-gradient(from 0deg, var(--accent), #ffb27a, var(--accent), #ff3d00, var(--accent)); animation: avSpin 6s linear infinite, avGlow 2.4s ease-in-out infinite; }
-.home-avatar > * { border-radius: 50%; border: 2px solid var(--panel); animation: avSpin 6s linear infinite reverse; }
-@keyframes avSpin { to { transform: rotate(360deg); } }
+  background: linear-gradient(135deg, #ffb27a, var(--accent) 45%, #ff3d00); animation: avGlow 2.4s ease-in-out infinite; }
+.home-avatar > * { border-radius: 50%; border: 2px solid var(--panel); }
 @keyframes avGlow { 0%, 100% { box-shadow: 0 0 8px 1px color-mix(in srgb, var(--accent) 45%, transparent); } 50% { box-shadow: 0 0 18px 4px color-mix(in srgb, var(--accent) 65%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .home-avatar, .home-avatar > * { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .home-avatar { animation: none; } }
 /* bottom menu: the selected icon itself glows, no round background */
 .dock-btn.on { background: none !important; box-shadow: none !important; animation: tabPop .45s var(--spring) !important; }
 .dock-btn.on svg { animation: iconGlow 2.4s ease-in-out infinite; }
