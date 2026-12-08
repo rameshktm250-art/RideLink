@@ -33,18 +33,24 @@ export default function App() {
   const trips = useCollection<Trip>('trips');
   const pending = useNav((n) => n.pendingTrip);
   const navigating = useNav((n) => n.mode === 'navigating');
-  const [intro, setIntro] = useState(!recoveredLaunch); // the intro plays on every launch (not when iOS merely reloaded the view)
-  // iPhone usually resumes the app instead of starting it fresh, so play the intro every time you open it again
-  // (not mid-ride, and not for a 2-second glance at notifications / Control Centre)
+  // RULE: the intro plays every time the app is opened. Every start of the app plays it, including when iOS
+  // closed the app in the background and it starts again (earlier builds skipped it then; that was the bug).
+  const [intro, setIntro] = useState(true);
+  // iPhone usually keeps the app running in the background (GPS / Bluetooth), so opening it again is a "resume":
+  // play the intro then too. Not mid-ride, and not for a quick glance at notifications / Control Centre.
   useEffect(() => {
     let hiddenAt = 0;
-    const on = () => {
-      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
-      if (hiddenAt && Date.now() - hiddenAt > 2000 && useNav.getState().mode !== 'navigating') setIntro(true);
+    const away = () => { if (!hiddenAt) hiddenAt = Date.now(); };
+    const back = () => {
+      if (hiddenAt && Date.now() - hiddenAt > 1200 && useNav.getState().mode !== 'navigating') setIntro(true);
       hiddenAt = 0;
     };
-    document.addEventListener('visibilitychange', on);
-    return () => document.removeEventListener('visibilitychange', on);
+    const vis = () => (document.visibilityState === 'hidden' ? away() : back());
+    const show = (e: PageTransitionEvent) => { if (e.persisted) setIntro(true); };
+    document.addEventListener('visibilitychange', vis);
+    window.addEventListener('pagehide', away);
+    window.addEventListener('pageshow', show);
+    return () => { document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', away); window.removeEventListener('pageshow', show); };
   }, []);
   // slide pages left/right in tab order, like turning pages
   const isDark = useIsDark();

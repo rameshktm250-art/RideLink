@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** Gen3 Connect icon (B3): orange route sweeping up into an arrow, "Gen 3" label. Original artwork. */
 export function GenIcon({ size = 64, label = true, rounded = true }: { size?: number; label?: boolean; rounded?: boolean }) {
@@ -41,13 +41,15 @@ const POWERED_BY = 'RoMi';
  */
 export function Splash({ onDone }: { onDone: () => void }) {
   const [leaving, setLeaving] = useState(false);
+  // the app re-renders often while starting (location, sign-in, bike); keep the timers running through that
+  const done = useRef(onDone); done.current = onDone;
   useEffect(() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const t1 = setTimeout(() => setLeaving(true), reduce ? 700 : 2000);
-    const t2 = setTimeout(onDone, reduce ? 900 : 2450);
+    const t2 = setTimeout(() => done.current(), reduce ? 900 : 2450);
     return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [onDone]);
-  const skip = () => { if (leaving) return; setLeaving(true); setTimeout(onDone, 420); };
+  }, []);
+  const skip = () => { if (leaving) return; setLeaving(true); setTimeout(() => done.current(), 420); };
 
   return (
     <div className={`rt-intro ${leaving ? 'leave' : ''}`} onClick={skip} role="dialog" aria-label="Gen3 Connect intro">

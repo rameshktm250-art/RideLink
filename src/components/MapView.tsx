@@ -60,7 +60,10 @@ export function MapView(p: Props) {
     // 3D map again; only if WebGL can't start at all do we show the simple map, for this session only — never saved.
     const fallback = (reason: string) => {
       if (/^WebGL:/.test(reason) || restarts.current >= 3) { setR('simple'); setFailNote(reason); return; }
-      restarts.current++; setGen((g) => g + 1);
+      const again = () => { restarts.current++; setGen((g) => g + 1); };
+      if (!document.hidden) { again(); return; }
+      const v = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', v); again(); } };
+      document.addEventListener('visibilitychange', v);
     };
     return (
       <div className="relative isolate h-full w-full">

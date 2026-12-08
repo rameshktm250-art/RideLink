@@ -116,7 +116,19 @@ export default function OsmMap(p: OsmMapProps) {
     const userMove = (e: any) => { if (e?.originalEvent && !freeCam.current) { freeCam.current = true; cb.current.onFreeCamera?.(true); } };
     m.on('rotate', () => turnMarker());
     m.on('dragstart', userMove); m.on('zoomstart', userMove); m.on('rotatestart', userMove); m.on('pitchstart', userMove);
-    m.on('webglcontextlost', () => cb.current.onFail?.('WebGL context lost'));
+    // iOS can take the GPU away from a backgrounded app. Rebuilding the map right then (while hidden) doubled memory
+    // and got the whole app closed, so wait: MapLibre usually gets the context back by itself once we are visible.
+    let lost = false, lostTimer: ReturnType<typeof setTimeout> | undefined;
+    const checkLost = () => { clearTimeout(lostTimer); if (!lost || document.hidden) return; lostTimer = setTimeout(() => { if (lost && !document.hidden && !dead) cb.current.onFail?.('WebGL context lost'); }, 1500); };
+    m.on('webglcontextlost', () => { lost = true; checkLost(); });
+    m.on('webglcontextrestored', () => { lost = false; clearTimeout(lostTimer); });
+    // in the background the map is drawn at 1x: a quarter of the GPU memory, so iOS keeps the app alive longer
+    const fullRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const onVis = () => {
+      try { m.setPixelRatio(document.hidden ? 1 : fullRatio); } catch { /* */ }
+      if (!document.hidden) { m.triggerRepaint(); checkLost(); }
+    };
+    document.addEventListener('visibilitychange', onVis);
     const applyStyle = (dark: boolean) => loadOfmStyle(dark ? STYLE.dark : STYLE.light)
       .catch(() => (dark ? loadOfmStyle(STYLE.light) : Promise.reject(new Error('style'))))
       .then((st) => { if (!dead) m.setStyle(st); })
@@ -154,7 +166,7 @@ export default function OsmMap(p: OsmMapProps) {
       cb.current.onMapClick?.({ lat: e.lngLat.lat, lng: e.lngLat.lng });
     });
     m.on('error', (e: any) => { diag.lastError = String(e?.error?.message ?? diag.lastError); });
-    return () => { dead = true; clearTimeout(watchdog); m.remove(); map.current = null; };
+    return () => { dead = true; clearTimeout(watchdog); clearTimeout(lostTimer); document.removeEventListener('visibilitychange', onVis); m.remove(); map.current = null; };
   }, []); // eslint-disable-line
 
   const [rev, setRev] = useState(0);
