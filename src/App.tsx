@@ -1,3 +1,4 @@
+import { OfflineJobPill } from './components/OfflineJobPill';
 import { Navigate as Redirect, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useRef } from 'react';
 import { useAuth } from './lib/auth/AuthContext';
@@ -122,6 +123,7 @@ export default function App() {
       </Routes>
       </div>
       {!navigating && <BottomNav />}
+      <OfflineJobPill />
       <EdgeBack />
     </>
   );

@@ -42,3 +42,44 @@ export function RideWeatherCard({ route, compact = false }: { route: Route | und
     </section>
   );
 }
+
+/**
+ * While riding: a small round weather button (today's weather type on your route). Tap it to open a compact
+ * strip of icons along the route plus the top tip. It can be dragged anywhere, like the other buttons.
+ */
+export function RideWeatherChip({ route }: { route: Route | undefined }) {
+  const [w, setW] = useState<RideWeather | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!route) return; let dead = false;
+    rideWeatherCached(route).then((r) => { if (!dead) setW(r); }).catch(() => {});
+    return () => { dead = true; };
+  }, [route?.id]); // eslint-disable-line
+  if (!route || !w || !w.points.length) return null;
+  const now = w.points[0];
+  const worst = w.points.reduce((a, p) => (p.rainProb > a.rainProb ? p : a), now);
+  const top = w.advice[0];
+  return (
+    <div className="pointer-events-auto relative">
+      <button className={`wx-fab press ${worst.rainProb >= 50 ? 'rain' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Weather on your route: ${top?.title ?? ''}`}>
+        <span className="text-[22px] leading-none">{wxIcon(worst.code, worst.isDay)}</span>
+        <span className="wx-t">{Math.round(now.tempC)}°</span>
+      </button>
+      {open && (
+        <div className="wx-pop pop" role="dialog" aria-label="Ride weather">
+          <div className="flex gap-1.5">
+            {w.points.map((p, i) => (
+              <div key={i} className="wx-cell">
+                <div className="text-[9px] opacity-60">{i === 0 ? 'Now' : i === w.points.length - 1 ? 'End' : `${Math.round(p.km)}k`}</div>
+                <div className="text-[17px] leading-6">{wxIcon(p.code, p.isDay)}</div>
+                <div className="text-[11px] font-bold">{Math.round(p.tempC)}°</div>
+                <div className={`text-[9.5px] ${p.rainProb >= 50 ? 'text-sky-300' : 'opacity-60'}`}>💧{p.rainProb}%</div>
+              </div>
+            ))}
+          </div>
+          {top && <div className={`mt-1.5 text-[11px] font-semibold ${TONE[top.kind]}`}>{EMOJI[top.kind]} {top.title}</div>}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNav } from '../state/nav';
-import { countTiles, deletePack, downloadPack, estimateMB, listPacks, countryTiles, COUNTRY_LEVELS, type BBox, type Pack, type Progress } from '../lib/maps/offline';
+import { countTiles, deletePack, estimateMB, listPacks, countryTiles, COUNTRY_LEVELS, type BBox, type Pack, type Progress } from '../lib/maps/offline';
 import { useConnectivity } from '../lib/native/connectivity';
 import { AreaPicker } from './AreaPicker';
-import { getRenderer, setRenderer } from '../lib/maps/tileProtocol';
+import { useOfflineJob } from '../lib/maps/offlineJob';
 import { engine } from '../lib/maps/engine';
 import { Icon } from './Icon';
 import { useSettings } from '../state/settings';
@@ -17,10 +17,10 @@ export function OfflineMaps() {
   const [level, setLevel] = useState<12 | 13 | 14>(14);
   const [area, setArea] = useState<BBox | null>(null);
   const [picking, setPicking] = useState(false);
-  const t0 = useRef(0);
-  const [prog, setProg] = useState<Progress | null>(null);
-  const [msg, setMsg] = useState('');
-  const abort = useRef<AbortController | null>(null);
+  const job = useOfflineJob();
+  const prog = job.prog;
+  const [ownMsg, setMsg] = useState('');
+  const msg = ownMsg || job.msg;
   const refresh = () => listPacks().then((p) => setPacks(p.sort((a, b) => b.createdAt - a.createdAt)));
   useEffect(() => { refresh(); }, []);
   const isDark = useIsDark();
@@ -34,28 +34,16 @@ export function OfflineMaps() {
 
   const st = useSettings();
   const wifiOnly = st.offlineWifiOnly === true;
-  const busy = !!prog;
+  const busy = job.running;
 
   const start = async () => {
     if (!country && !area) { setPicking(true); return; }
-    if (wifiOnly && link === 'cellular') { setMsg('You are on mobile data. Connect to Wi-Fi, or choose "Wi-Fi or mobile data".'); return; }
-    if (getRenderer() !== 'vector') setRenderer('vector'); // offline maps need the 3D map
-    abort.current = new AbortController();
-    setMsg(''); setProg({ done: 0, total: tiles, bytes: 0, failed: 0 }); t0.current = Date.now();
-    let ok = true;
-    try {
-      const lv = COUNTRY_LEVELS.find((l) => l.maxZoom === level)!;
-      const c = area ? { lat: (area.n + area.s) / 2, lng: (area.w + area.e) / 2 } : { lat: 7.87, lng: 80.77 };
-      const name = country ? `Sri Lanka · ${lv.label}` : `Chosen area · ${Math.round((area!.e - area!.w) * 111)} km`;
-      const p = await downloadPack({ name, center: c, radiusKm: 0, maxZoom: country ? level : 14, country, bbox: area ?? undefined }, setProg, abort.current.signal);
-      ok = p.complete;
-    } catch (e: any) {
-      setMsg(e?.name === 'AbortError' ? 'Download stopped. Start again to carry on.' : `Download failed: ${e?.message ?? e}`);
-      setProg(null); refresh(); return;
-    }
-    setProg(null); refresh();
-    setMsg(ok ? 'Saved. This map now works without mobile data.' : 'Saved with some gaps (weak signal). Download again to fill them in.');
+    if (wifiOnly && link === 'cellular') { setMsg('You are on mobile data, and "Wi-Fi only" is chosen. Connect to Wi-Fi, or choose "Wi-Fi or mobile data".'); return; }
+    setMsg(''); job.clearMsg();
+    const lv = COUNTRY_LEVELS.find((l) => l.maxZoom === level)!;
+    void job.start({ name: country ? `Sri Lanka · ${lv.label}` : `Chosen area · ${Math.round((area!.e - area!.w) * 111)} km`, country, maxZoom: country ? level : 14, bbox: country ? undefined : area ?? undefined });
   };
+  useEffect(() => { if (!job.running) refresh(); }, [job.running]); // eslint-disable-line
 
   const usedMB = packs.reduce((a, p) => a + p.bytes, 0) / 1048576;
   const ago = (t: number) => { const d = Math.floor((Date.now() - t) / 86400000); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
@@ -74,7 +62,7 @@ export function OfflineMaps() {
         </div>
         {!wifiOnly && totalMB > 0 && <div className="mt-2 text-[11.5px] text-amber-600">Uses mobile data: {country ? `Full Sri Lanka ≈ ${mapMB} MB` : `this area ≈ ${mapMB} MB`}</div>}
       </div>
-      {engine() !== 'osm' && <p className="px-1 text-xs text-amber-500">Offline maps work on the Free (OpenStreetMap) map.</p>}
+      {engine() !== 'osm' && <p className="px-1 text-xs text-amber-500">You can download now. Offline maps are used on the Free (OpenStreetMap) map; switch to it when you ride without signal.</p>}
 
       <div className="bp-sec !px-1.5 !pb-1 !pt-2">WHAT TO DOWNLOAD</div>
       <button className={`om-opt press ${country ? 'on' : ''}`} onClick={() => setWhere('country')} disabled={busy}>
@@ -94,15 +82,17 @@ export function OfflineMaps() {
         <svg width="40" height="48" viewBox="0 0 48 56" aria-hidden="true"><path d="M20 4c6 0 12 6 16 14s6 20 2 28-14 8-20 4S8 36 8 26 12 4 20 4z" fill="var(--panel2)" /><rect x="14" y="30" width="18" height="16" rx="3" fill="rgba(255,106,0,.2)" stroke="var(--accent)" strokeWidth="2" /></svg>
       </button>
 
-      {prog ? (
+      {job.running && prog ? (
         <div className="om-card !block space-y-2">
+          <div className="flex items-center gap-2 text-[13.5px] font-semibold"><span className="dl-dot" />Downloading {job.name}</div>
 
             <div className="speedbar"><span className="fill" style={{ transform: `scaleX(${prog.total ? prog.done / prog.total : 0})` }} /></div>
-            <div className="flex items-center justify-between text-xs"><span>Map · {Math.floor((prog.done / Math.max(1, prog.total)) * 100)}% · {(prog.bytes / 1048576).toFixed(1)} MB{eta(prog, t0.current)}{prog.failed ? ` · ${prog.failed} retry later` : ''}</span>
-              <button className="qa press !py-1" onClick={() => abort.current?.abort()}>Stop</button></div>
+            <div className="flex items-center justify-between text-xs"><span>Map · {Math.floor((prog.done / Math.max(1, prog.total)) * 100)}% · {(prog.bytes / 1048576).toFixed(1)} MB{eta(prog, job.startedAt)}{prog.failed ? ` · ${prog.failed} retry later` : ''}</span>
+              <button className="qa press !py-1" onClick={() => job.stop()}>Stop</button></div>
+          <div className="text-[11px] text-muted">You can leave this screen. It keeps downloading while the app is open.</div>
                   </div>
       ) : (
-        <button className="start-big press !mt-3 !min-h-[50px] !text-[15px]" disabled={engine() !== 'osm' || (!country && !area)} onClick={start}><Icon name="download" size={18} /> Download · {totalMB} MB</button>
+        <button className="start-big press !mt-3 !min-h-[50px] !text-[15px]" disabled={!country && !area} onClick={start}><Icon name="download" size={18} /> Download · {totalMB} MB</button>
       )}
       {msg && <div className="px-1 text-xs text-accent">{msg}</div>}
 

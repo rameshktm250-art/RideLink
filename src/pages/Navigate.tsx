@@ -25,7 +25,7 @@ import { SpeedCard } from '../components/SpeedCard';
 import { Draggable } from '../components/Draggable';
 import { FavouriteDialog, favName } from '../components/nav/FavouriteDialog';
 import { RiderCard, TurnBanner } from '../components/nav/FloatCards';
-import { useActiveRider } from '../components/Riders';
+import { useActiveRider, Avatar } from '../components/Riders';
 import { shareText, copyText } from '../lib/native/share';
 import { haversine } from '../lib/geo';
 import type { Place } from '../lib/nav/types';
@@ -34,7 +34,7 @@ import { modelById } from '../lib/data/models';
 import { useCompass, askCompass } from '../lib/native/compass';
 import { useIsDark } from '../lib/theme';
 import { AccountButton, AccountSheet, MapTypeSheet, PasteHelp } from '../components/nav/AccountSheet';
-import { RideWeatherCard } from '../components/nav/RideWeather';
+import { RideWeatherCard, RideWeatherChip } from '../components/nav/RideWeather';
 import { StatusStrip } from '../components/nav/StatusStrip';
 import { NorthFab, MusicFab, SoundFab, MusicPicker, WazeBanner, MapSwitch, useCurrentStreet } from '../components/nav/MapChrome';
 import { hasMapsKey as hasGoogleKey } from '../lib/maps/loader';
@@ -203,7 +203,7 @@ export default function Navigate() {
   const then = route?.steps[s.stepIndex + 2];
   const next = route?.steps[s.stepIndex + 1];
   const thenGap = then && next ? Math.max(0, then.startAlongM - next.startAlongM) : undefined;
-  const sheetPeek = navigating ? 92 : preview ? (route ? 142 : 84) : (recents.length ? (recents.length > 1 ? 168 : 122) : 58);
+  const sheetPeek = navigating ? 92 : preview ? (route ? 142 : 84) : (recents.length ? (recents.length > 1 ? 232 : 186) : 122);
   // a new route opens the sheet like the mockup: route source, routes and Start all visible
   useEffect(() => { if (preview && nav.routes.length) setSnap('half'); }, [preview, nav.routes.length]); // eslint-disable-line
   const btState: 'off' | 'bike' | 'dash' = dashLinked ? 'dash' : ble.state === 'connected' ? 'bike' : 'off';
@@ -221,6 +221,10 @@ export default function Navigate() {
   const chipIc = (icon: IconName, bg: string, fg: string) => <span className="ic" style={{ background: bg, color: fg }}><Icon name={icon} size={14} /></span>;
   const idleHeader = (
     <div className="px-4 pb-1" onPointerDown={(e) => { if ((e.target as HTMLElement).closest('button')) e.stopPropagation(); }}>
+      <div className="home-bar">
+        <button className="home-search press" onClick={() => setSearchOpen(true)}><Icon name="search" size={19} className="text-muted" /><span>Where to?</span></button>
+        <button className="home-avatar press" onClick={() => setAccount(true)} aria-label="Account"><Avatar r={active.rider} size={40} /></button>
+      </div>
       <div className="w-chips">
         <button className="w-chip press" onClick={() => goHome('home')}>{chipIc('home', 'color-mix(in srgb, var(--accent) 16%, transparent)', 'var(--accent)')}{home ? 'Home' : 'Set home'}</button>
         <button className="w-chip press" onClick={() => goHome('work')}>{chipIc('work', 'rgba(245,158,11,.16)', '#d97706')}{work ? 'Work' : 'Set work'}</button>
@@ -299,18 +303,17 @@ export default function Navigate() {
                 then={then?.maneuver} thenGapM={thenGap} units={st.units} onDash={dashLinked} />
               <div style={{ height: 'calc(env(safe-area-inset-top) + 98px)' }} />
               {nav.error && <div className="pop pointer-events-auto rounded-2xl bg-black/85 px-3 py-2 text-xs text-amber-200" role="status">{nav.error}</div>}
-              <RideWeatherCard route={nav.routes[Math.max(0, nav.selected)]} compact />
             </>
           ) : (
             <>
               {!preview && street && <div className="where-tile pop pointer-events-auto" role="status" aria-label={`You are on ${street}`}><Icon name="pin" size={13} className="shrink-0 text-accent" /><span>{street}</span></div>}
-              <div className="flex items-center gap-2">
+              {preview && <div className="flex items-center gap-2">
                 <button className="press pointer-events-auto flex h-[50px] min-w-0 flex-1 items-center gap-3 rounded-full border border-line bg-panel/95 px-5 text-left shadow-xl backdrop-blur" onClick={() => setSearchOpen(true)}>
                   <Icon name={preview ? 'pin' : 'search'} className={preview ? 'text-accent' : 'text-muted'} />
                   <span className={`flex-1 truncate text-[16px] ${preview ? '' : 'text-muted'}`}>{preview ? nav.destination?.name : 'Where to?'}</span>
                 </button>
                 <AccountButton onOpen={() => setAccount(true)} />
-              </div>
+              </div>}
               {/* mockup: just the search bar and your avatar. Paste lives in search; profile, bike and signal in the avatar menu. */}
               <div className="flex items-start gap-2">
                 {pins.length > 0 && <button className="chip pop pointer-events-auto !py-1 text-xs !bg-black/80 text-white" onClick={() => setPins([])}>{pinLabel}: {pins.length} · clear ✕</button>}
@@ -323,7 +326,7 @@ export default function Navigate() {
 
       {/* ───────── floating buttons ───────── */}
       {!navigating ? (
-        <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: 'calc(env(safe-area-inset-top) + 130px)' }}>
+        <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: preview ? 'calc(env(safe-area-inset-top) + 130px)' : 'calc(env(safe-area-inset-top) + 62px)' }}>
           <button className={`fab press me-fab ${me ? 'on' : ''}`} onClick={showMe} aria-label="Me: show my current location"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg></button>
           {eng === 'google' && <button className={`fab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>}
           {eng === 'google' && <button className={`fab press ${st.mapType === 'hybrid' ? 'on' : ''}`} onClick={() => st.set('mapType', st.mapType === 'hybrid' ? 'roadmap' : 'hybrid')} aria-label="Satellite view"><Icon name="layers" /></button>}
@@ -332,9 +335,12 @@ export default function Navigate() {
         </div>
       ) : (
         <>
-          <div className="absolute left-4 z-10" style={{ top: NAV_TOP }}>
+          <Draggable storageKey="rl.northPos" resetEvent="rl:speed-reset" defaultStyle={{ left: 16, top: NAV_TOP }}>
             <NorthFab rotateDeg={heading ?? 0} onClick={() => setRecenter((n) => n + 1)} />
-          </div>
+          </Draggable>
+          <Draggable storageKey="rl.weatherPos" resetEvent="rl:speed-reset" defaultStyle={{ left: 16, top: 'calc(env(safe-area-inset-top) + 420px)' }}>
+            <RideWeatherChip route={nav.routes[Math.max(0, nav.selected)]} />
+          </Draggable>
           <div className="absolute right-4 z-10 flex flex-col gap-2.5" style={{ top: 'calc(env(safe-area-inset-top) + 124px)' }}>
             <button className="wfab press" onClick={() => share()} aria-label="Share your trip"><Icon name="share" size={22} /></button>
             <MusicFab />
