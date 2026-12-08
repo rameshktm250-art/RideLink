@@ -1,0 +1,32 @@
+name: Offline roads (Sri Lanka)
+# Builds the road network the app uses for routes with no data connection, from the latest OpenStreetMap data.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 2 * *' # monthly, 2nd of the month
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install osmium==4.*
+      - name: Download Sri Lanka from Geofabrik
+        run: curl -fsSL -o lk.osm.pbf https://download.geofabrik.de/asia/sri-lanka-latest.osm.pbf && ls -la lk.osm.pbf
+      - name: Build road network
+        run: python3 tools/build_roads.py lk.osm.pbf lk-roads.bin && ls -la lk-roads.bin
+      - name: Compress + metadata
+        run: |
+          gzip -9 -k lk-roads.bin
+          BYTES=$(stat -c %s lk-roads.bin.gz)
+          SUM=$(sha256sum lk-roads.bin.gz | cut -d' ' -f1)
+          printf '{"bytes":%s,"raw":%s,"sha256":"%s","built":"%s"}\n' "$BYTES" "$(stat -c %s lk-roads.bin)" "$SUM" "$(date -u +%Y-%m-%d)" > lk-roads.json
+          cat lk-roads.json
+      - name: Publish
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view offline-roads >/dev/null 2>&1 || gh release create offline-roads --title "Offline roads · Sri Lanka" --notes "Road network for offline routes (OpenStreetMap © contributors, ODbL). Rebuilt monthly." --latest=false
+          gh release upload offline-roads lk-roads.bin.gz lk-roads.json --clobber
