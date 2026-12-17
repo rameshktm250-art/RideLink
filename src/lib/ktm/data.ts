@@ -12,7 +12,7 @@ const KEY = 'rl.ktmData';
 function cached(): KtmData | null {
   try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); return d?.bikes?.length ? d : null; } catch { return null; }
 }
-const newer = (a: KtmData, b: KtmData | null) => (b && b.updated > a.updated ? b : a);
+const newer = (a: KtmData, b: KtmData | null) => (b && b.updated >= a.updated ? b : a);
 
 export const useKtm = create<{ data: KtmData; loaded: boolean }>(() => ({ data: newer(bundled as KtmData, cached()), loaded: false }));
 
@@ -25,7 +25,7 @@ export async function refreshKtm() {
     const d = (await r.json()) as KtmData;
     if (!d?.bikes?.length) throw new Error('empty');
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* full */ }
-    useKtm.setState({ data: newer(bundled as KtmData, d), loaded: true });
+    useKtm.setState({ data: d, loaded: true }); // DPMC's latest always wins
   } catch { useKtm.setState({ loaded: true }); started = false; }
 }
 

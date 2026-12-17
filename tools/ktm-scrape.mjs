@@ -34,12 +34,14 @@ for (const [url, cat] of found) {
   if (status === 404 || status === 410) { console.log(`dropped: ${url}`); continue; }
   if (!html) { if (old) bikes.push(old); continue; }
   const price = html.match(/LKR\s*([\d,]+)(?:\.\d+)?/i);
-  const img = html.match(/\/public\/images\/product\/[^"'\s)]+\.(?:png|jpe?g|webp)/i);
+  // the model's own photo: a product image with 'ktm' in its name (pages also show other brands' thumbnails)
+  const imgs = [...html.matchAll(/\/public\/images\/product\/[^"'\s)]+\.(?:png|jpe?g|webp)/gi)].map((m) => m[0]).filter((u) => /ktm/i.test(u.split('/').pop()));
+  const img = imgs.find((u) => !/\/thumb\//.test(u)) ?? imgs[0];
   const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || html.match(/<title>([\s\S]*?)<\/title>/i);
   const name = h1 ? text(h1[1]).replace(/^KTM\s+/i, '').replace(/\s*\|.*$/, '').replace(/\b20\d\d\b/, '').trim() : null;
   const b = old ? { ...old } : { id: url.split('/').pop().replace(/\.html$/, '').replace(/^ktm-/, '').replace(/-\d+$/, ''), name: name || 'KTM', cat, cc: +(name?.match(/\d{2,4}/)?.[0] ?? 0), ps: 0, nm: 0, dash: 'TFT', features: [], url };
   if (price) b.price = +price[1].replace(/,/g, '');
-  if (img) b.image = BASE + img[0];
+  if (img) b.image = BASE + img;
   if (!old && name) b.name = name.replace(/\b(duke|adventure|rc|enduro|smc)\b/gi, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
   if (b.price) bikes.push(b);
 }
@@ -47,7 +49,7 @@ if (!bikes.length) { console.log('No models read; keeping the old list.'); proce
 bikes.sort((a, b) => (a.id === 'duke-250' ? -1 : b.id === 'duke-250' ? 1 : a.price - b.price));
 const before = JSON.stringify(data.bikes);
 data.bikes = bikes;
-data.updated = new Date().toISOString().slice(0, 10);
+data.updated = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); // Sri Lanka date
 fs.writeFileSync(FILE, JSON.stringify(data, null, 2) + '\n');
 console.log(before === JSON.stringify(bikes) ? 'Checked: no price changes.' : 'Prices / models updated.');
 for (const b of bikes) console.log(`${b.name}: LKR ${b.price}`);

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17",
+  "updated": "2026-12-18",
   "source": "https://www.dpmco.com/en/products/motorcycles/ktm.html",
   "bikes": [
     {
@@ -19,7 +19,7 @@
         "Bluetooth nav",
         "LED lights"
       ],
-      "image": "https://www.dpmco.com/public/images/product/thumb/bajaj-re-200cc2.png",
+      "image": "https://www.dpmco.com/public/images/product/ktm-duke-2501.png",
       "url": "https://www.dpmco.com/en/product/motorcycle/ktm-duke-250-1.html"
     },
     {
@@ -37,7 +37,7 @@
         "Dual-channel ABS",
         "LED lights"
       ],
-      "image": "https://www.dpmco.com/public/images/product/thumb/bajaj-re-200cc2.png",
+      "image": "https://www.dpmco.com/public/images/product/ktm-duke-160.png",
       "url": "https://www.dpmco.com/en/product/motorcycle/ktm-duke-160.html"
     },
     {
@@ -55,7 +55,7 @@
         "Long-travel WP suspension",
         "LED lights"
       ],
-      "image": "https://www.dpmco.com/public/images/product/thumb/bajaj-re-200cc2.png",
+      "image": "https://www.dpmco.com/public/images/product/ktm-390-adventure-x.png",
       "url": "https://www.dpmco.com/en/product/motorcycle/ktm-390-adventure-x.html"
     }
   ],
@@ -87,7 +87,7 @@
     },
     {
       "id": "dpmc-matara",
-      "name": "DPMC outlet · Matara",
+      "name": "DPMC outlet \u00b7 Matara",
       "address": "Thalaramba, Kamburugamuwa, Matara",
       "phone": "0414700600",
       "tags": [
@@ -99,7 +99,7 @@
     },
     {
       "id": "dpmc-maligawatta",
-      "name": "DPMC outlet · Maligawatta",
+      "name": "DPMC outlet \u00b7 Maligawatta",
       "address": "No. 251, Sri Saddharma Mawatha, Colombo 10",
       "phone": "0114700410",
       "tags": [
@@ -110,7 +110,7 @@
     },
     {
       "id": "dpmc-madapatha",
-      "name": "DPMC outlet · Madapatha",
+      "name": "DPMC outlet \u00b7 Madapatha",
       "address": "Facilities Complex 1, Jamburaliya, Madapatha, Piliyandala",
       "phone": "0114700600",
       "tags": [
@@ -121,7 +121,7 @@
     },
     {
       "id": "dpmc-negombo",
-      "name": "DPMC outlet · Negombo",
+      "name": "DPMC outlet \u00b7 Negombo",
       "address": "No. 394, Colombo Road, Negombo",
       "phone": "0314783207",
       "tags": [
@@ -132,7 +132,7 @@
     },
     {
       "id": "dpmc-yakkala",
-      "name": "DPMC outlet · Yakkala",
+      "name": "DPMC outlet \u00b7 Yakkala",
       "address": "No. 83, Kandy Road, Yakkala",
       "phone": "0334700600",
       "tags": [
@@ -143,7 +143,7 @@
     },
     {
       "id": "dpmc-ratnapura",
-      "name": "DPMC outlet · Ratnapura",
+      "name": "DPMC outlet \u00b7 Ratnapura",
       "address": "No. 222/2, Colombo Road, Ratnapura",
       "phone": "0457700603",
       "tags": [
@@ -154,7 +154,7 @@
     },
     {
       "id": "dpmc-kandy",
-      "name": "DPMC outlet · Kandy",
+      "name": "DPMC outlet \u00b7 Kandy",
       "address": "No. 249/B, Katugastota Road, Kandy",
       "phone": "0814784051",
       "tags": [
@@ -165,7 +165,7 @@
     },
     {
       "id": "dpmc-kurunegala",
-      "name": "DPMC outlet · Kurunegala",
+      "name": "DPMC outlet \u00b7 Kurunegala",
       "address": "Puttalam Road, Kurunegala",
       "phone": "0334700600",
       "tags": [
@@ -176,7 +176,7 @@
     },
     {
       "id": "dpmc-jaffna",
-      "name": "DPMC outlet · Jaffna",
+      "name": "DPMC outlet \u00b7 Jaffna",
       "address": "No. 61, Palaly Road, Jaffna",
       "phone": "0214927015",
       "tags": [
@@ -187,7 +187,7 @@
     },
     {
       "id": "dpmc-kokuvil",
-      "name": "DPMC outlet · Kokuvil",
+      "name": "DPMC outlet \u00b7 Kokuvil",
       "address": "No. 405, Brown Road, Kokuvil East",
       "phone": "0214700601",
       "tags": [
