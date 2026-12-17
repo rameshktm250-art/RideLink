@@ -34,14 +34,33 @@ for (const [url, cat] of found) {
   if (status === 404 || status === 410) { console.log(`dropped: ${url}`); continue; }
   if (!html) { if (old) bikes.push(old); continue; }
   const price = html.match(/LKR\s*([\d,]+)(?:\.\d+)?/i);
-  // the model's own photo: a product image with 'ktm' in its name (pages also show other brands' thumbnails)
-  const imgs = [...html.matchAll(/\/public\/images\/product\/[^"'\s)]+\.(?:png|jpe?g|webp)/gi)].map((m) => m[0]).filter((u) => /ktm/i.test(u.split('/').pop()));
-  const img = imgs.find((u) => !/\/thumb\//.test(u)) ?? imgs[0];
+  // the model's own photo: every <img> on the page, best guess first (pages also show other brands' thumbnails)
+  const srcs = [...html.matchAll(/<img[^>]+(?:data-src|src)=["']([^"']+)["']/gi)].map((m) => new URL(m[1], url).href);
+  const slugWords = url.split('/').pop().replace(/\.html$/, '').split('-').filter((w) => w.length > 1);
+  const score = (u) => { const f = u.split('/').pop().toLowerCase(); return (/ktm/.test(f) ? 3 : 0) + slugWords.filter((w) => f.includes(w)).length + (/thumb|logo|icon|banner/.test(u) ? -5 : 0); };
+  const cands = [...new Set(srcs)].filter((u) => /\.(png|jpe?g|webp)(\?|$)/i.test(u)).sort((x, y) => score(y) - score(x));
+  console.log(`photos on ${url}:`, cands.slice(0, 6).join(' | '));
+  const img = cands.find((u) => score(u) > 0);
   const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || html.match(/<title>([\s\S]*?)<\/title>/i);
   const name = h1 ? text(h1[1]).replace(/^KTM\s+/i, '').replace(/\s*\|.*$/, '').replace(/\b20\d\d\b/, '').trim() : null;
   const b = old ? { ...old } : { id: url.split('/').pop().replace(/\.html$/, '').replace(/^ktm-/, '').replace(/-\d+$/, ''), name: name || 'KTM', cat, cc: +(name?.match(/\d{2,4}/)?.[0] ?? 0), ps: 0, nm: 0, dash: 'TFT', features: [], url };
   if (price) b.price = +price[1].replace(/,/g, '');
-  if (img) b.image = BASE + img;
+  if (img) {
+    // keep our own copy, so the app never depends on DPMC allowing outside apps to load their photos
+    try {
+      const r = await fetch(img, { headers: { 'user-agent': 'Mozilla/5.0', referer: url } });
+      const buf = Buffer.from(await r.arrayBuffer());
+      const type = r.headers.get('content-type') || '';
+      if (r.ok && /image/.test(type) && buf.length > 4000) {
+        const ext = /png/.test(type) ? 'png' : /webp/.test(type) ? 'webp' : 'jpg';
+        fs.mkdirSync(new URL('../ktm-photos/', import.meta.url), { recursive: true });
+        fs.writeFileSync(new URL(`../ktm-photos/${b.id}.${ext}`, import.meta.url), buf);
+        b.image = `https://raw.githubusercontent.com/rameshktm250-art/RideLink/main/ktm-photos/${b.id}.${ext}`;
+        b.dpmcImage = img;
+        console.log(`saved photo for ${b.id}: ${img} (${buf.length} bytes)`);
+      } else console.log(`photo not usable for ${b.id}: ${img} ${r.status} ${type} ${buf.length}`);
+    } catch (e) { console.log(`photo download failed for ${b.id}: ${e.message}`); }
+  }
   if (!old && name) b.name = name.replace(/\b(duke|adventure|rc|enduro|smc)\b/gi, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
   if (b.price) bikes.push(b);
 }
