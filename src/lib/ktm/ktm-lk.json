@@ -87,7 +87,7 @@
     },
     {
       "id": "dpmc-matara",
-      "name": "DPMC outlet \u00b7 Matara",
+      "name": "DPMC outlet · Matara",
       "address": "Thalaramba, Kamburugamuwa, Matara",
       "phone": "0414700600",
       "tags": [
@@ -99,7 +99,7 @@
     },
     {
       "id": "dpmc-maligawatta",
-      "name": "DPMC outlet \u00b7 Maligawatta",
+      "name": "DPMC outlet · Maligawatta",
       "address": "No. 251, Sri Saddharma Mawatha, Colombo 10",
       "phone": "0114700410",
       "tags": [
@@ -110,7 +110,7 @@
     },
     {
       "id": "dpmc-madapatha",
-      "name": "DPMC outlet \u00b7 Madapatha",
+      "name": "DPMC outlet · Madapatha",
       "address": "Facilities Complex 1, Jamburaliya, Madapatha, Piliyandala",
       "phone": "0114700600",
       "tags": [
@@ -121,7 +121,7 @@
     },
     {
       "id": "dpmc-negombo",
-      "name": "DPMC outlet \u00b7 Negombo",
+      "name": "DPMC outlet · Negombo",
       "address": "No. 394, Colombo Road, Negombo",
       "phone": "0314783207",
       "tags": [
@@ -132,7 +132,7 @@
     },
     {
       "id": "dpmc-yakkala",
-      "name": "DPMC outlet \u00b7 Yakkala",
+      "name": "DPMC outlet · Yakkala",
       "address": "No. 83, Kandy Road, Yakkala",
       "phone": "0334700600",
       "tags": [
@@ -143,7 +143,7 @@
     },
     {
       "id": "dpmc-ratnapura",
-      "name": "DPMC outlet \u00b7 Ratnapura",
+      "name": "DPMC outlet · Ratnapura",
       "address": "No. 222/2, Colombo Road, Ratnapura",
       "phone": "0457700603",
       "tags": [
@@ -154,7 +154,7 @@
     },
     {
       "id": "dpmc-kandy",
-      "name": "DPMC outlet \u00b7 Kandy",
+      "name": "DPMC outlet · Kandy",
       "address": "No. 249/B, Katugastota Road, Kandy",
       "phone": "0814784051",
       "tags": [
@@ -165,7 +165,7 @@
     },
     {
       "id": "dpmc-kurunegala",
-      "name": "DPMC outlet \u00b7 Kurunegala",
+      "name": "DPMC outlet · Kurunegala",
       "address": "Puttalam Road, Kurunegala",
       "phone": "0334700600",
       "tags": [
@@ -176,7 +176,7 @@
     },
     {
       "id": "dpmc-jaffna",
-      "name": "DPMC outlet \u00b7 Jaffna",
+      "name": "DPMC outlet · Jaffna",
       "address": "No. 61, Palaly Road, Jaffna",
       "phone": "0214927015",
       "tags": [
@@ -187,7 +187,7 @@
     },
     {
       "id": "dpmc-kokuvil",
-      "name": "DPMC outlet \u00b7 Kokuvil",
+      "name": "DPMC outlet · Kokuvil",
       "address": "No. 405, Brown Road, Kokuvil East",
       "phone": "0214700601",
       "tags": [
