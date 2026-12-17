@@ -216,7 +216,15 @@ export default function Navigate() {
   const then = route?.steps[s.stepIndex + 2];
   const next = route?.steps[s.stepIndex + 1];
   const thenGap = then && next ? Math.max(0, then.startAlongM - next.startAlongM) : undefined;
-  const sheetPeek = navigating ? 92 : preview ? (route ? 330 : 84) : more ? 180 : 124;
+  // the floating route pieces measure themselves so the (invisible) sheet is exactly as tall as they are
+  const pvRef = useRef<HTMLDivElement>(null);
+  const [pvH, setPvH] = useState(0);
+  useEffect(() => {
+    const el = pvRef.current; if (!el) return;
+    const ro = new ResizeObserver(() => setPvH(Math.ceil(el.getBoundingClientRect().height)));
+    ro.observe(el); return () => ro.disconnect();
+  });
+  const sheetPeek = navigating ? 92 : preview ? (route ? (pvH ? pvH + 14 : 300) : 84) : more ? 180 : 124;
   // a new route opens the sheet like the mockup: route source, routes and Start all visible
   useEffect(() => { if (preview && nav.routes.length) setSnap('peek'); }, [preview, nav.routes.length]); // eslint-disable-line
   const btState: 'off' | 'bike' | 'dash' = dashLinked ? 'dash' : ble.state === 'connected' ? 'bike' : 'off';
@@ -269,7 +277,27 @@ export default function Navigate() {
   // mockup: the destination is in the search bar; the sheet shows route source, routes and a big Start
   // route sheet header: always shows the essentials, so the sheet is never blank when slid down
   const rt = route ? (route.trafficDurationS ?? route.durationS) : 0;
-  const previewHeader = route || nav.loading || nav.error ? (
+  const floatPv = !!route && snap === 'peek';
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+  const previewHeader = route || nav.loading || nav.error ? (floatPv ? (
+    // route chosen, sheet down: every piece floats on its own over the map (no card behind them)
+    <div ref={pvRef} className="pvf px-1 pb-1">
+      <div className="pvf-in" style={{ animationDelay: '0ms' }} onPointerDown={stop}><PreviewInfo route={route} /></div>
+      <div className="pvf-in mt-2 flex items-center gap-2" style={{ animationDelay: '60ms' }}>
+        <div className="gp pvf-time min-w-0 flex-1">
+          <b>{formatDuration(rt)}</b>
+          <span className="truncate">{formatDistance(route!.distanceM, st.units)} · {formatClock(new Date(Date.now() + rt * 1000))}</span>
+        </div>
+        <button className="gp pvf-ic press" onPointerDown={stop} onClick={toggleFav} aria-label={isFav ? 'Remove favourite' : 'Save favourite'}><Icon name="star" size={19} className={isFav ? 'fill-accent text-accent' : ''} /></button>
+        <button className="gp pvf-ic press" onPointerDown={stop} onClick={() => share()} aria-label="Share"><Icon name="share" size={19} /></button>
+        <button className="gp pvf-ic press" onPointerDown={stop} onClick={nav.clear} aria-label="Close"><Icon name="close" size={19} /></button>
+      </div>
+      <div className="pvf-in mt-2 flex gap-2" style={{ animationDelay: '120ms' }} onPointerDown={stop}>
+        {nav.routes.length > 1 && <button className="routesbtn gp press" onClick={(e) => { e.stopPropagation(); setSnap('half'); }}>Routes</button>}
+        <button className="gobtn press" onClick={(e) => { e.stopPropagation(); void askCompass(); nav.start(); }}><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg> Go</button>
+      </div>
+    </div>
+  ) : (
     <div className="px-4 pb-2">
       <div className="flex items-center gap-1">
         <div className="min-w-0 flex-1">
@@ -280,19 +308,12 @@ export default function Navigate() {
             </>
           ) : <div className="py-2 text-[14px] text-muted">{nav.loading ? 'Finding routes…' : 'No route found'}</div>}
         </div>
-        <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onPointerDown={(e) => e.stopPropagation()} onClick={toggleFav} aria-label={isFav ? 'Remove favourite' : 'Save favourite'}><Icon name="star" size={19} className={isFav ? 'fill-accent text-accent' : ''} /></button>
-        <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onPointerDown={(e) => e.stopPropagation()} onClick={() => share()} aria-label="Share"><Icon name="share" size={19} /></button>
-        <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onPointerDown={(e) => e.stopPropagation()} onClick={nav.clear} aria-label="Close"><Icon name="close" size={19} /></button>
+        <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onPointerDown={stop} onClick={toggleFav} aria-label={isFav ? 'Remove favourite' : 'Save favourite'}><Icon name="star" size={19} className={isFav ? 'fill-accent text-accent' : ''} /></button>
+        <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onPointerDown={stop} onClick={() => share()} aria-label="Share"><Icon name="share" size={19} /></button>
+        <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onPointerDown={stop} onClick={nav.clear} aria-label="Close"><Icon name="close" size={19} /></button>
       </div>
-      {route && snap === 'peek' && (
-        <div className="mt-2.5 flex gap-2" onPointerDown={(e) => e.stopPropagation()}>
-          {nav.routes.length > 1 && <button className="routesbtn press" onClick={(e) => { e.stopPropagation(); setSnap('half'); }}>Routes</button>}
-          <button className="gobtn press" onClick={(e) => { e.stopPropagation(); void askCompass(); nav.start(); }}><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg> Go</button>
-        </div>
-      )}
-      {route && snap === 'peek' && <div onPointerDown={(e) => e.stopPropagation()}><PreviewInfo route={route} /></div>}
     </div>
-  ) : null;
+  )) : null;
 
   // mockup: arrival time, time + distance left, End. (Voice on/off lives in Settings.)
   const navHeader = (
@@ -326,10 +347,10 @@ export default function Navigate() {
             </>
           ) : (
             <>
-              {preview && <button className="fromto press pointer-events-auto w-full" onClick={() => setSearchOpen(true)}>
-                <span><i />Your location</span>
-                <b className="truncate"><i />{nav.destination?.name}</b>
-                {nav.destination?.address && nav.destination.address !== nav.destination.name && <small className="truncate">{nav.destination.address}</small>}
+              {preview && <button className="fromto2 pointer-events-auto" onClick={() => setSearchOpen(true)} aria-label="Change destination">
+                <span className="gp ft-pill ft-from"><i />Your location</span>
+                <span className="gp ft-pill ft-to"><i /><span className="min-w-0"><b className="block truncate">{nav.destination?.name}</b>
+                  {nav.destination?.address && nav.destination.address !== nav.destination.name && <small className="block truncate">{nav.destination.address}</small>}</span></span>
               </button>}
               {/* mockup: just the search bar and your avatar. Paste lives in search; profile, bike and signal in the avatar menu. */}
               <div className="flex items-start gap-2">
@@ -358,7 +379,7 @@ export default function Navigate() {
           <MusicMini style={{ top: 'calc(env(safe-area-inset-top) + 128px)', right: 72 }} />
         </>
       )}
-      {navigating && <MusicMini style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 14}px + env(safe-area-inset-bottom))` }} />}
+      {navigating && <MusicMini style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 26}px + env(safe-area-inset-bottom))` }} />}
       {preview ? (
         <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: preview ? 'calc(env(safe-area-inset-top) + 130px)' : 'calc(env(safe-area-inset-top) + 62px)' }}>
           <button className={`fab press me-fab ${me ? 'on' : ''}`} onClick={showMe} aria-label="Me: show my current location"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg></button>
@@ -390,11 +411,11 @@ export default function Navigate() {
 
       {/* re-center: only shows after you move/zoom the map yourself; sits just above the speed card's home spot */}
       {navigating && freeCam && (
-        <button className="recenter-pill pill-in press absolute left-3 z-20 !bg-panel !text-fg" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 22}px + env(safe-area-inset-bottom))` }}
+        <button className="recenter-pill pill-in press absolute left-3 z-20 !bg-panel !text-fg" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 30}px + env(safe-area-inset-bottom))` }}
           onClick={() => setOverview((n) => n + 1)} aria-label="Show the whole route"><svg className="ov-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>Overview</button>
       )}
       {navigating && freeCam && (
-        <button className="recenter-pill pill-in press absolute right-3 z-20" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 22}px + env(safe-area-inset-bottom))` }}
+        <button className="recenter-pill pill-in press absolute right-3 z-20" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 30}px + env(safe-area-inset-bottom))` }}
           onClick={() => setRecenter((n) => n + 1)} aria-label="Re-center on my bike">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="rc-ic text-accent"><path d="M12 2l7 19-7-4-7 4z" /></svg>
           Re-center
@@ -459,7 +480,7 @@ export default function Navigate() {
       {toast && <div className="pop absolute inset-x-0 top-1/3 z-30 mx-auto w-fit rounded-full bg-black/85 px-4 py-2 text-sm font-semibold text-white">{toast}</div>}
 
       {/* ───────── bottom sheet ───────── */}
-      <Sheet className={navigating || preview ? 'floatcard' : snap === 'peek' && pins.length === 0 ? 'floaty' : ''} snap={snap} onSnap={setSnap} peek={sheetPeek} half={preview ? 0.64 : 0.5} header={navigating ? navHeader : preview ? previewHeader : idleHeader} safeBottom={navigating} dock={!navigating}>
+      <Sheet className={preview && route && snap === 'peek' ? 'floatcard ghost' : navigating || preview ? 'floatcard' : snap === 'peek' && pins.length === 0 ? 'floaty' : ''} snap={snap} onSnap={setSnap} peek={sheetPeek} half={preview ? 0.64 : 0.5} header={navigating ? navHeader : preview ? previewHeader : idleHeader} safeBottom={false} dock={!navigating}>
         {/* IDLE */}
         {!navigating && !preview && (
           <div className="space-y-4">

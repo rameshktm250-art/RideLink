@@ -1,5 +1,6 @@
 import { useConnectivity } from '../lib/native/connectivity';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { glowAt, reducedMotion } from '../lib/nav/routeGlow';
 import { useIsDark } from '../lib/theme';
 import type { LatLng } from '../lib/geo';
 import type { Place, Route } from '../lib/nav/types';
@@ -169,6 +170,30 @@ function GoogleMapView({ routes, selected, onSelectRoute, position, heading, des
       map.current.fitBounds(b, { top: 140, bottom: Math.round(bottomInset) + 20, left: 40, right: 70 });
     }
   }, [routes, selected, ready, following, onSelectRoute, following ? Math.round(progressM / 5) : 0]); // eslint-disable-line
+  // route glow (same as the free map): the route lights up start to end, then a comet keeps running along it
+  useEffect(() => {
+    const r = !following ? routes[Math.max(0, selected)] : undefined;
+    if (!ready || !map.current || !r || r.path.length < 2 || reducedMotion()) return;
+    const cum = r.cum?.length === r.path.length ? r.cum : r.path.map((_, i) => i);
+    const total = cum[cum.length - 1] || 1;
+    const lit = new google.maps.Polyline({ map: map.current, zIndex: 12, path: [], strokeColor: '#ffb066', strokeOpacity: 0.85, strokeWeight: 4 });
+    const dot = (scale: number, op: number) => ({ path: google.maps.SymbolPath.CIRCLE, scale, fillColor: '#fff0de', fillOpacity: op, strokeColor: '#ff6a00', strokeOpacity: op * 0.55, strokeWeight: scale * 2.2 });
+    const comet = new google.maps.Polyline({ map: map.current, zIndex: 13, path: r.path, strokeOpacity: 0, icons: [] });
+    const t0 = performance.now(); let raf = 0; let lastN = -1; let drew = false;
+    const tick = (now: number) => {
+      const g = glowAt(now - t0);
+      if (g.draw) {
+        const at = g.t * total; let n = 1; while (n < cum.length && cum[n] <= at) n++;
+        if (n !== lastN) { lastN = n; lit.setPath(r.path.slice(0, Math.min(r.path.length, n + 1))); }
+      } else {
+        if (!drew) { drew = true; lit.setMap(null); }
+        comet.set('icons', g.t < 0 ? [] : [0, 1.2, 2.4, 3.6, 4.8].map((back, k) => ({ icon: dot(4.5 - k * 0.7, 1 - k * 0.18), offset: `${Math.max(0, g.t * 100 - back)}%` })));
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); lit.setMap(null); comet.setMap(null); };
+  }, [routes, selected, ready, following]); // eslint-disable-line
 
   // destination + via markers
   useEffect(() => {

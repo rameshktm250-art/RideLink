@@ -80,7 +80,7 @@ function AboutTab() {
           <div className="about-si !mt-2 !text-left">{t.si}</div>
         </div>
       ))}
-      <button className="kbtn acc press mt-1 w-full" onClick={() => go('/about')}>Open the story</button>
+      <button className="kbtn acc press mt-1 w-full" onClick={() => go('/about')}>See full story</button>
       <p className="mt-3 text-center text-[10.5px] leading-relaxed text-muted">Map data © OpenStreetMap contributors · OpenFreeMap · Valhalla · Google Maps. Prices and dealers from DPMC. Independent fan project, not made by or connected with KTM or DPMC.</p>
     </div>
   );

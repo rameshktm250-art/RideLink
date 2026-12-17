@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ABOUT, ABOUT_PHOTO } from '../lib/aboutText';
+import { GlowField } from '../components/GlowField';
 
 /** About Gen3 Connect: three swipe pages telling the story (6D). Map credits live on the last page (7F). */
 export default function About() {
@@ -10,6 +11,7 @@ export default function About() {
   const to = (n: number) => el.current?.scrollTo({ left: n * el.current.clientWidth, behavior: 'smooth' });
   return (
     <div className="about">
+      <GlowField count={6} />
       <button className="ibtn press about-x" onClick={() => go(-1)} aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg></button>
       <div className="about-track" ref={el} onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
         {ABOUT.map((t) => (

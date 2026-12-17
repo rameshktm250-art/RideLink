@@ -10,6 +10,7 @@ import { DEFAULT_CENTRE } from '../lib/maps/demoPlaces';
 import { installOfmProtocol, loadOfmStyle, diag } from '../lib/maps/tileProtocol';
 import { applyMapLook, type MapLook } from '../lib/maps/mapLook';
 import { navZoom } from '../lib/maps/navCam';
+import { glowAt, glowGradient, reducedMotion } from '../lib/nav/routeGlow';
 import { makeMeMarker, type MeMarker } from '../lib/maps/meMarker';
 import { useSettings } from '../state/settings';
 
@@ -149,6 +150,10 @@ export default function OsmMap(p: OsmMapProps) {
           paint: { 'line-color': ['case', sel, '#000000', '#3f3f46'], 'line-opacity': ['case', sel, 0.55, 0.6], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['case', sel, 7, 5], 16, ['case', sel, 14, 10]] } });
         m.addLayer({ id: 'route-line', type: 'line', source: 'routes', layout: { 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': sortKey },
           paint: { 'line-color': ['case', sel, accent(), '#9aa0aa'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, ['case', sel, 4.5, 3], 16, ['case', sel, 9, 6]] } });
+        // preview glow: lights the route up from start to end, then a comet keeps running along it
+        m.addSource('route-glow', { type: 'geojson', data: EMPTY, lineMetrics: true });
+        m.addLayer({ id: 'route-glow', type: 'line', source: 'route-glow', layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 6, 16, 12], 'line-blur': 2.5, 'line-gradient': glowGradient({ draw: false, t: -1 }) } });
         m.on('click', 'route-line', (e) => { const i = e.features?.[0]?.properties?.i; if (i != null) cb.current.onSelectRoute?.(Number(i)); });
         m.on('mouseenter', 'route-line', () => (m.getCanvas().style.cursor = 'pointer'));
         m.on('mouseleave', 'route-line', () => (m.getCanvas().style.cursor = ''));
@@ -178,6 +183,23 @@ export default function OsmMap(p: OsmMapProps) {
     const m = map.current; if (!m || !ready) return;
     try { applyMapLook(m, look.current); } catch { /* style still loading: re-applied on style.load */ }
   }, [mapStyle, buildings3d, showPois, noBikeRoads, ready]); // eslint-disable-line
+
+  // route glow while looking at a route (not while riding)
+  const glowPath = !p.following ? p.routes[Math.max(0, p.selected)]?.path : undefined;
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    const src = m.getSource('route-glow') as GeoJSONSource | undefined; if (!src) return;
+    if (!glowPath || glowPath.length < 2 || reducedMotion()) { src.setData(EMPTY); return; }
+    src.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: glowPath.map(ll) } });
+    const t0 = performance.now(); let raf = 0; let last = '';
+    const tick = (now: number) => {
+      const g = glowAt(now - t0); const key = `${g.draw}${g.t.toFixed(3)}`;
+      if (key !== last) { last = key; try { m.setPaintProperty('route-glow', 'line-gradient', glowGradient(g)); } catch { /* style reloading */ } }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); try { src.setData(EMPTY); } catch { /* map gone */ } };
+  }, [glowPath, ready, rev]); // eslint-disable-line
 
   // routes
   useEffect(() => {

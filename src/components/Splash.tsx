@@ -33,38 +33,45 @@ export const Mark = ({ size = 64 }: { size?: number }) => <GenIcon size={size} l
 const TAGLINE = 'RIDE · LINK · RACE';
 const POWERED_BY = 'RoMi';
 
+const NAME = 'Gen3 Connect';
+const GLOWS = Array.from({ length: 7 }, (_, i) => ({
+  x: 8 + Math.random() * 84, y: 6 + Math.random() * 88, s: 140 + Math.random() * 200, d: 0.05 + i * 0.12 + Math.random() * 0.15,
+}));
+
 /**
- * Opening intro, "Route" (plays on every open, ~2.4 s, tap to skip). Built from the app's own look:
- * a glowing orange route draws itself up the screen like a ride on the map, the Gen 3 icon lands where the route ends,
- * "Gen3 Connect" and the tagline rise in, then everything gently zooms and fades into the app.
- * Only opacity / transform / stroke animations, no skews or masks, so it looks the same on every iPhone.
+ * Opening intro, "Glow" (~2.3 s, tap to skip). Orange lights bloom at random spots on a dark screen, the Gen 3 icon
+ * floats up in the middle with a soft ring wave, "Gen3 Connect" rises letter by letter and a short orange route streaks
+ * under it. Then the dark layer closes into the icon like an iris and the map underneath settles into place.
+ * Only opacity / transform / clip-path animate, so it stays smooth on every iPhone.
  */
 export function Splash({ onDone }: { onDone: () => void }) {
   const [leaving, setLeaving] = useState(false);
   // the app re-renders often while starting (location, sign-in, bike); keep the timers running through that
   const done = useRef(onDone); done.current = onDone;
   useEffect(() => {
+    const html = document.documentElement; html.classList.add('intro-on');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const t1 = setTimeout(() => setLeaving(true), reduce ? 700 : 2000);
-    const t2 = setTimeout(() => done.current(), reduce ? 900 : 2450);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
+    const t1 = setTimeout(() => setLeaving(true), reduce ? 700 : 1750);
+    const t2 = setTimeout(() => done.current(), reduce ? 900 : 2350);
+    return () => { clearTimeout(t1); clearTimeout(t2); html.classList.remove('intro-on'); };
   }, []);
-  const skip = () => { if (leaving) return; setLeaving(true); setTimeout(() => done.current(), 420); };
+  useEffect(() => { if (leaving) document.documentElement.classList.remove('intro-on'); }, [leaving]);
+  const skip = () => { if (leaving) return; setLeaving(true); setTimeout(() => done.current(), 560); };
 
   return (
-    <div className={`rt-intro ${leaving ? 'leave' : ''}`} onClick={skip} role="dialog" aria-label="Gen3 Connect intro">
-      {/* the route: from the bottom-left corner, sweeping up to where the icon lands */}
-      <svg className="rt-route" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <path className="rt-glow" pathLength={1} d="M40 900 C 34 700, 28 470, 52 382 S 104 341, 142 341" />
-        <path className="rt-line" pathLength={1} d="M40 900 C 34 700, 28 470, 52 382 S 104 341, 142 341" />
-        <circle className="rt-start" cx="37" cy="790" r="9" />
-      </svg>
-      <div className="rt-core">
-        <div className="rt-icon"><GenIcon size={108} /></div>
-        <div className="rt-name">Gen3 <span>Connect</span></div>
-        <div className="rt-tag">{TAGLINE}</div>
+    <div className={`gl-intro ${leaving ? 'leave' : ''}`} onClick={skip} role="dialog" aria-label="Gen3 Connect intro">
+      <div className="gl-glows" aria-hidden="true">
+        {GLOWS.map((g, i) => <span key={i} style={{ left: `${g.x}%`, top: `${g.y}%`, width: g.s, height: g.s, animationDelay: `${g.d}s` }} />)}
       </div>
-      <div className="rt-by">POWERED BY <b>{POWERED_BY}</b></div>
+      <div className="gl-core">
+        <div className="gl-icon"><i /><i /><GenIcon size={104} /></div>
+        <div className="gl-name" aria-label={NAME}>
+          {NAME.split('').map((c, i) => <span key={i} className={i >= 5 ? 'acc' : ''} style={{ animationDelay: `${0.5 + i * 0.035}s` }}>{c === ' ' ? '\u00a0' : c}</span>)}
+        </div>
+        <svg className="gl-route" viewBox="0 0 200 14" aria-hidden="true"><path pathLength={1} d="M4 10 C 50 10, 70 4, 110 4 S 170 9, 196 6" /><circle r="3.2" /></svg>
+        <div className="gl-tag">{TAGLINE}</div>
+      </div>
+      <div className="gl-by">POWERED BY <b>{POWERED_BY}</b></div>
     </div>
   );
 }

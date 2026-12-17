@@ -9,6 +9,7 @@ import { Page, PageHeader } from '../components/Header';
 import { Fold, FoldGroup } from '../components/Fold';
 import { hasMapsKey, mapsKeySource, MAPS_KEY, MAP_ID, setRuntimeMapsKey } from '../lib/maps/loader';
 import { firebaseConfigured } from '../lib/auth/firebase';
+import { GlowField } from '../components/GlowField';
 import { engine, ENGINE_LABEL } from '../lib/maps/engine';
 import { getRenderer, setRenderer, diag } from '../lib/maps/tileProtocol';
 
@@ -33,6 +34,7 @@ export default function Settings() {
 
   return (
     <>
+      <GlowField count={5} className="gf-page" />
       <PageHeader title="Profile & settings" back />
       <Page>
         <section className="rise flex flex-col items-center pb-2 pt-1 text-center">
