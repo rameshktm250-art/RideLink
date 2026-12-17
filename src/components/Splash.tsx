@@ -30,19 +30,15 @@ export function GenIcon({ size = 64, label = true, rounded = true }: { size?: nu
 export const Mark = ({ size = 64 }: { size?: number }) => <GenIcon size={size} label={false} />;
 
 /** Fixed intro text. Not configurable anywhere in the app. */
-const TAGLINE = 'RIDE · LINK · RACE';
 const POWERED_BY = 'RoMi';
 
-const NAME = 'Gen3 Connect';
-const GLOWS = Array.from({ length: 7 }, (_, i) => ({
-  x: 8 + Math.random() * 84, y: 6 + Math.random() * 88, s: 140 + Math.random() * 200, d: 0.05 + i * 0.12 + Math.random() * 0.15,
-}));
+const GLOWS = Array.from({ length: 6 }, () => ({ x: 8 + Math.random() * 84, y: 8 + Math.random() * 84, s: 150 + Math.random() * 190, d: 1.05 + Math.random() * 0.35 }));
 
 /**
- * Opening intro, "Glow" (~2.3 s, tap to skip). Orange lights bloom at random spots on a dark screen, the Gen 3 icon
- * floats up in the middle with a soft ring wave, "Gen3 Connect" rises letter by letter and a short orange route streaks
- * under it. Then the dark layer closes into the icon like an iris and the map underneath settles into place.
- * Only opacity / transform / clip-path animate, so it stays smooth on every iPhone.
+ * Opening intro, "Ready" (~1.9 s, tap to skip). Fast kinetic type on black: RIDE, LINK », RACE snap in one under the
+ * other, the orange chevrons slide in, then the words glitch and slam together and the Gen 3 icon punches out of
+ * them with an orange flash. The black closes into the icon like an iris and the map settles in underneath.
+ * Our own words and logo (no outside footage). Only opacity / transform / filter / clip-path animate.
  */
 export function Splash({ onDone }: { onDone: () => void }) {
   const [leaving, setLeaving] = useState(false);
@@ -51,27 +47,26 @@ export function Splash({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     const html = document.documentElement; html.classList.add('intro-on');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const t1 = setTimeout(() => setLeaving(true), reduce ? 700 : 1750);
-    const t2 = setTimeout(() => done.current(), reduce ? 900 : 2350);
+    const t1 = setTimeout(() => setLeaving(true), reduce ? 600 : 1500);
+    const t2 = setTimeout(() => done.current(), reduce ? 800 : 2000);
     return () => { clearTimeout(t1); clearTimeout(t2); html.classList.remove('intro-on'); };
   }, []);
   useEffect(() => { if (leaving) document.documentElement.classList.remove('intro-on'); }, [leaving]);
-  const skip = () => { if (leaving) return; setLeaving(true); setTimeout(() => done.current(), 560); };
+  const skip = () => { if (leaving) return; setLeaving(true); setTimeout(() => done.current(), 500); };
 
   return (
-    <div className={`gl-intro ${leaving ? 'leave' : ''}`} onClick={skip} role="dialog" aria-label="Gen3 Connect intro">
-      <div className="gl-glows" aria-hidden="true">
+    <div className={`rd-intro ${leaving ? 'leave' : ''}`} onClick={skip} role="dialog" aria-label="Gen3 Connect intro">
+      <div className="rd-glows" aria-hidden="true">
         {GLOWS.map((g, i) => <span key={i} style={{ left: `${g.x}%`, top: `${g.y}%`, width: g.s, height: g.s, animationDelay: `${g.d}s` }} />)}
       </div>
-      <div className="gl-core">
-        <div className="gl-icon"><i /><i /><GenIcon size={104} /></div>
-        <div className="gl-name" aria-label={NAME}>
-          {NAME.split('').map((c, i) => <span key={i} className={i >= 5 ? 'acc' : ''} style={{ animationDelay: `${0.5 + i * 0.035}s` }}>{c === ' ' ? '\u00a0' : c}</span>)}
-        </div>
-        <svg className="gl-route" viewBox="0 0 200 14" aria-hidden="true"><path pathLength={1} d="M4 10 C 50 10, 70 4, 110 4 S 170 9, 196 6" /><circle r="3.2" /></svg>
-        <div className="gl-tag">{TAGLINE}</div>
+      <div className="rd-words" aria-hidden="true">
+        <b className="w1">RIDE</b>
+        <b className="w2">LINK<i>»</i></b>
+        <b className="w3">RACE</b>
       </div>
-      <div className="gl-by">POWERED BY <b>{POWERED_BY}</b></div>
+      <div className="rd-flash" aria-hidden="true" />
+      <div className="rd-logo"><GenIcon size={112} /><div className="rd-name">Gen3 <span>Connect</span></div></div>
+      <div className="rd-by">POWERED BY <b>{POWERED_BY}</b></div>
     </div>
   );
 }

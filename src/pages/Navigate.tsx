@@ -480,7 +480,7 @@ export default function Navigate() {
       {toast && <div className="pop absolute inset-x-0 top-1/3 z-30 mx-auto w-fit rounded-full bg-black/85 px-4 py-2 text-sm font-semibold text-white">{toast}</div>}
 
       {/* ───────── bottom sheet ───────── */}
-      <Sheet className={preview && route && snap === 'peek' ? 'floatcard ghost' : navigating || preview ? 'floatcard' : snap === 'peek' && pins.length === 0 ? 'floaty' : ''} snap={snap} onSnap={setSnap} peek={sheetPeek} half={preview ? 0.64 : 0.5} header={navigating ? navHeader : preview ? previewHeader : idleHeader} safeBottom={false} dock={!navigating}>
+      <Sheet className={preview && route && snap === 'peek' ? 'floatcard ghost' : navigating || preview ? 'floatcard' : snap === 'peek' && pins.length === 0 ? 'floaty' : ''} snap={snap} onSnap={setSnap} peek={sheetPeek} half={preview ? 0.64 : 0.5} header={navigating ? navHeader : preview ? previewHeader : idleHeader} safeBottom={false} dock={!navigating && !(preview && route && snap === 'peek')}>
         {/* IDLE */}
         {!navigating && !preview && (
           <div className="space-y-4">

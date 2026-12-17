@@ -4,7 +4,7 @@ type Blob = { id: number; x: number; y: number; s: number; d: number; delay: num
 let seq = 0;
 const make = (first = false): Blob => ({
   id: ++seq, x: 5 + Math.random() * 90, y: 4 + Math.random() * 92, s: 150 + Math.random() * 170,
-  d: 3.2 + Math.random() * 2.6, delay: first ? Math.random() * 2.2 : Math.random() * 0.8,
+  d: 1.8 + Math.random() * 4.4, delay: first ? Math.random() * 1.6 : Math.random() * 1.2,
 });
 
 /**

@@ -859,11 +859,11 @@ button[role="tab"]:active { transform: scale(.95); }
 
 /* ── random orange glows behind a page (About story, Settings) ── */
 .glowfield { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.glowfield.gf-page { position: fixed; }
+.glowfield.gf-page { position: fixed; z-index: -1; }
 .glowfield span { position: absolute; border-radius: 50%; transform: translate(-50%, -50%) scale(.6); opacity: 0;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--accent) 18%, transparent) 55%, transparent);
   filter: blur(6px); animation: gfpulse 4s ease-in-out both; will-change: opacity, transform; }
-@keyframes gfpulse { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.55); } 45% { opacity: .85; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.15); } }
+@keyframes gfpulse { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 50% { opacity: .8; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.75); } }
 .about > .about-track { position: relative; z-index: 1; }
 .about > .about-dots { z-index: 1; }
 
@@ -926,3 +926,56 @@ html.intro-on .pill-bar { transform: translateY(140%); opacity: 0; }
 .ft-to i { background: var(--accent); box-shadow: 0 0 9px var(--accent); }
 .ft-to b { font-weight: 700; font-size: 14px; }
 .ft-to small { font-size: 11px; color: var(--muted); }
+
+/* ── rider menu E: bike hero, 4 shortcuts, the rest under More ── */
+.pm-wrap { padding-left: 12px; }
+.pm-panel.pmE { width: 100%; max-width: 420px; padding: 0 0 8px; overflow-x: hidden; }
+.pme-hero { position: relative; overflow: hidden; margin: 0; padding: 16px 14px 12px; border-radius: 24px 24px 0 0 !important;
+  background: radial-gradient(120% 130% at 85% 0%, color-mix(in srgb, var(--accent) 50%, transparent), transparent 62%), linear-gradient(160deg, color-mix(in srgb, var(--panel2) 80%, #fff 6%), var(--panel)) !important; }
+.pme-hero .glowfield span { filter: blur(10px); }
+.pme-tft { flex: none; font: 700 10.5px var(--font); padding: 3px 9px; border-radius: 10px; background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
+.pme-tft.on { background: rgba(34,197,94,.18); color: #4ade80; }
+.pme-q4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px 12px 4px; }
+.pme-q4 button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 11px 2px; border-radius: 16px; background: var(--panel2); font: 600 11px var(--font); animation: rowIn .34s cubic-bezier(.2,.9,.25,1) both; }
+.pme-q4 button svg { color: var(--accent); }
+.pme-q4 button.on { background: color-mix(in srgb, var(--accent) 16%, var(--panel2)); box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 35%, transparent); }
+.pmE .pm-group { margin: 6px 12px 0; padding-top: 0; border-top: 0; }
+.pme-more { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 11px 14px; border-radius: 14px; background: color-mix(in srgb, var(--panel2) 70%, transparent); font: 600 12.5px var(--font); }
+
+/* ── intro "Ready": fast stacked words → glitch slam → Gen 3 icon → iris into the map ── */
+.rd-intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: hidden; background: #000; color: #fff; font-family: var(--font);
+  clip-path: circle(150% at 50% 46%); -webkit-clip-path: circle(150% at 50% 46%);
+  transition: clip-path .5s cubic-bezier(.7,0,.25,1), -webkit-clip-path .5s cubic-bezier(.7,0,.25,1), opacity .2s .38s; }
+.rd-intro.leave { clip-path: circle(0% at 50% 46%); -webkit-clip-path: circle(0% at 50% 46%); opacity: 0; pointer-events: none; }
+.rd-intro > * { grid-area: 1 / 1; }
+.rd-glows { position: absolute; inset: 0; pointer-events: none; }
+.rd-glows span { position: absolute; border-radius: 50%; opacity: 0; transform: translate(-50%, -50%) scale(.4); filter: blur(8px);
+  background: radial-gradient(closest-side, rgba(255,106,0,.6), rgba(255,106,0,.16) 55%, transparent); animation: glBloom 1.1s ease-out both; }
+.rd-words { display: flex; flex-direction: column; align-items: flex-start; animation: rdSlam .26s .86s cubic-bezier(.7,0,.3,1) forwards; }
+.rd-words b { display: block; font: 800 58px/0.92 var(--font); letter-spacing: -.035em; transform: scaleY(1.12); opacity: 0; color: #f2f2f2; }
+.rd-words .w1 { animation: rdIn .14s .08s cubic-bezier(.2,1,.3,1) forwards; }
+.rd-words .w2 { animation: rdIn .14s .27s cubic-bezier(.2,1,.3,1) forwards; }
+.rd-words .w3 { animation: rdIn .14s .5s cubic-bezier(.2,1,.3,1) forwards; }
+.rd-words i { display: inline-block; font-style: normal; color: var(--accent, #ff6a00); margin-left: 6px; opacity: 0; transform: translateX(-24px);
+  text-shadow: 0 0 18px rgba(255,106,0,.7); animation: rdChev .18s .4s cubic-bezier(.2,1,.3,1) forwards; }
+@keyframes rdIn { 0% { opacity: 0; transform: translateX(-26px) scaleY(1.12); filter: blur(6px); } 100% { opacity: 1; transform: scaleY(1.12); filter: none; } }
+@keyframes rdChev { to { opacity: 1; transform: none; } }
+/* glitch + slam: the words jitter sideways with blur, then squash into the centre */
+@keyframes rdSlam {
+  0% { transform: none; filter: none; opacity: 1; }
+  25% { transform: translateX(18px) skewX(-8deg); filter: blur(2px); }
+  45% { transform: translateX(-14px) skewX(6deg); filter: blur(3px); opacity: .9; }
+  70% { transform: translateX(6px) scale(1.25, .55); filter: blur(5px); opacity: .7; }
+  100% { transform: scale(.2, .1); filter: blur(10px); opacity: 0; } }
+.rd-flash { width: 180px; height: 180px; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, rgba(255,190,120,.95), rgba(255,106,0,.55) 45%, transparent);
+  animation: rdFlash .5s 1.04s ease-out both; }
+@keyframes rdFlash { 0% { opacity: 0; transform: scale(.3); } 25% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(2.6); } }
+.rd-logo { display: flex; flex-direction: column; align-items: center; opacity: 0; transform: scale(.4); animation: rdPunch .38s 1.06s cubic-bezier(.2,1.5,.35,1) forwards; }
+.rd-logo > svg { border-radius: 26px; box-shadow: 0 0 40px rgba(255,106,0,.55), 0 12px 30px rgba(0,0,0,.7); }
+.rd-name { margin-top: 16px; font: 800 26px var(--font); letter-spacing: -.01em; }
+.rd-name span { color: var(--accent, #ff6a00); }
+@keyframes rdPunch { 0% { opacity: 0; transform: scale(.4); filter: blur(6px); } 100% { opacity: 1; transform: none; filter: none; } }
+.rd-intro.leave .rd-logo { transition: transform .45s cubic-bezier(.7,0,.25,1); transform: scale(.55); }
+.rd-by { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 30px); text-align: center; font-size: 10.5px; font-weight: 600; letter-spacing: .3em; color: #77777f; opacity: 0; animation: rtFade .3s 1.15s ease forwards; }
+.rd-by b { color: var(--accent, #ff6a00); font-weight: 800; letter-spacing: .12em; }
+@media (prefers-reduced-motion: reduce) { .rd-intro *, .rd-intro { animation-duration: .01s !important; animation-delay: 0s !important; } }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { GlowField } from '../GlowField';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../Icon';
@@ -38,6 +39,7 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
   const bikesCol = useCollection<Bike>('bikes');
   const [picker, setPicker] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const bikeModel = bike ? modelById(bike.modelId) : undefined;
   const conn = useConnectivity();
   const fix = useNav((n) => n.fixQuality);
@@ -57,7 +59,7 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
     setOrigin('94% 112%');
   }, [open]);
   const close = () => { setClosing(true); setTimeout(() => { setClosing(false); onClose(); }, 230); };
-  useEffect(() => { if (open) { setName(rider?.name ?? ''); setSaved(false); setEditing(false); } }, [open, rider?.id]); // eslint-disable-line
+  useEffect(() => { if (open) { setName(rider?.name ?? ''); setSaved(false); setEditing(false); setMore(false); } }, [open, rider?.id]); // eslint-disable-line
   if (!open) return null;
   const save = () => { if (!rider || !name.trim()) return; upsert({ ...rider, name: name.trim() }); st.set('riderName', name.trim()); setSaved(true); setTimeout(() => setEditing(false), 450); };
   const to = (path: string) => { onClose(); go(path); };
@@ -74,10 +76,11 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
 
   return createPortal(
     <div className={`pm-wrap ${closing ? 'closing' : ''}`} onClick={close}>
-      <div className={`pm-panel pm-grow ${closing ? 'shrink' : ''}`} style={{ transformOrigin: origin }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Account">
-        <div className="pm-group !mt-0 !p-1.5">
-          <div className="flex items-center gap-3">
-            <PhotoAvatar r={rider ? { ...rider, name: name || rider.name } : undefined} size={46} onPhoto={(photo) => rider && upsert({ ...rider, photo })} />
+      <div className={`pm-panel pmE pm-grow ${closing ? 'shrink' : ''}`} style={{ transformOrigin: origin }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Account">
+        <div className="pm-group pme-hero !mt-0">
+          <GlowField count={3} />
+          <div className="relative flex items-center gap-3">
+            <PhotoAvatar r={rider ? { ...rider, name: name || rider.name } : undefined} size={54} onPhoto={(photo) => rider && upsert({ ...rider, photo })} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-[16px] font-bold leading-tight">{rider?.name || 'Rider'}</div>
               {bike ? (
@@ -90,12 +93,13 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
             </div>
             <button className="press grid h-8 w-8 shrink-0 place-items-center self-start text-muted" onClick={() => setEditing((v) => !v)} aria-expanded={editing} aria-label="Edit profile"><Icon name={editing ? 'chevronUp' : 'edit'} size={16} /></button>
           </div>
-          <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="relative mt-2 flex items-center gap-2">
+            <span className={`pme-tft ${dash === 'ready' ? 'on' : ''}`}>● TFT {dash === 'ready' ? 'connected' : dashLabel[0].toLowerCase()}</span>
             <StatusStrip />
             <span className="truncate text-[11px] text-muted">{statusWords}</span>
           </div>
           {editing && (
-            <div className="mt-3 space-y-3 border-t border-line pt-3">
+            <div className="relative mt-3 space-y-3 border-t border-line pt-3">
               <label className="block space-y-1"><span className="label">Your name</span>
                 <div className="flex gap-2">
                   <input className="input flex-1" value={name} maxLength={28} placeholder="Name shown on the map" onChange={(e) => { setName(e.target.value); setSaved(false); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
@@ -118,19 +122,19 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
           )}
         </div>
 
-        <div className="pm-group">
-          <Row icon="user" label="Your profile & riders" accent onClick={() => to('/settings')} />
-          <button className="pm-row press" onClick={() => to('/garage')}>
-            <span className="pm-ic"><Icon name="bike" size={18} /></span><span className="flex-1 text-left">My bike (Garage)</span>
-            {bike && <span className="text-xs font-semibold text-muted">{bikeModel?.short ?? ''}</span>}
-            <Icon name="chevronRight" size={15} className="text-muted" />
-          </button>
-          <Row icon="bluetooth" label="Dashboard (TFT)" accent right={dashLabel[0]} rightCls={dashLabel[1]} onClick={() => to('/connect')} />
+        <div className="pme-q4">
+          {([['bike', 'Garage', '/garage'], ['bluetooth', 'TFT', '/connect'], ['timeline', 'Timeline', '/rides'], ['pin', 'Places', '/places']] as const).map(([ic, label, path], i) => (
+            <button key={path} className={`press ${ic === 'bluetooth' && dash === 'ready' ? 'on' : ''}`} style={{ animationDelay: `${80 + i * 40}ms` }} onClick={() => to(path)}><Icon name={ic as any} size={20} />{label}</button>
+          ))}
         </div>
 
         <div className="pm-group">
-          <Row icon="timeline" label="Your timeline" onClick={() => to('/rides')} />
-          <Row icon="pin" label="Saved places" onClick={() => to('/places')} />
+          <button className="pme-more press" onClick={() => setMore((v) => !v)} aria-expanded={more}>
+            <span>More · map, offline, theme, settings</span>
+            <Icon name="chevronDown" size={16} className={`text-muted transition-transform duration-300 ${more ? 'rotate-180' : ''}`} />
+          </button>
+          <Expand open={more}>
+          <Row icon="user" label="Your profile & riders" onClick={() => to('/settings')} />
           <Row icon="map" label="Map type" right={styleName} onClick={() => { onClose(); onMapType?.(); }} />
           <Row icon="download" label="Offline maps" right={st.useOffline === false ? 'Off' : 'On'} onClick={() => to('/offline')} />
           <Row icon="info" label="About Gen3 Connect" onClick={() => to('/about')} />
@@ -158,6 +162,7 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
           <Row icon="cog" label="Settings" onClick={() => to('/settings')} />
           <Row icon="help" label="Help & how to connect" onClick={() => to('/connect')} />
           {mode !== 'local' && <Row icon="close" label="Sign out" onClick={() => { onClose(); void signOut(); }} />}
+          </Expand>
         </div>
         <BikePicker open={picker} modelId={bike?.modelId ?? 'duke250-gen3'} colour={bike?.colour} onClose={() => setPicker(false)}
           onPick={(v) => { if (bike) bikesCol.upsert({ ...bike, modelId: v.modelId, colour: v.colour }); }} />

@@ -24,6 +24,7 @@ startRadio(); startLiveActivity();
 void startUpdates();
 import { useEffect, useState } from 'react';
 import { Splash } from './components/Splash';
+import { GlowField } from './components/GlowField';
 import { useIsDark } from './lib/theme';
 import { OdometerSync } from './components/OdometerSync';
 import { startAutoDash } from './lib/ble/autoDash';
@@ -114,6 +115,7 @@ export default function App() {
       {/* the map stays alive under every other tab: coming back to it no longer rebuilds (reloads) the whole map */}
       <div className={`map-keep ${loc.pathname === '/' ? '' : 'away'}`} aria-hidden={loc.pathname !== '/'}><NavigatePage /></div>
       {loc.pathname !== '/' && <div key={loc.pathname} className={`page-anim ${dir.current}`}>
+      {loc.pathname !== '/about' && <GlowField count={5} className="gf-page" />}
       <Routes location={loc}>
         <Route path="/" element={null} />
         <Route path="/garage" element={<Garage />} />
