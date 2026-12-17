@@ -788,3 +788,52 @@ button[role="tab"]:active { transform: scale(.95); }
 .about-dots button { width: 7px; height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 50%, transparent); transition: width .3s var(--spring), background .3s; }
 .about-dots button.on { width: 22px; background: var(--accent); }
 .as-name > span { white-space: nowrap; }
+/* cascade menus */
+.fold-group { display: flex; flex-direction: column; gap: 8px; }
+.fold { border-radius: 20px; background: var(--panel); transition: box-shadow .3s; }
+.fold.on { box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 22%, transparent); }
+.fold-h { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; font: 600 14.5px var(--font); }
+.fold-b { padding: 0 14px 12px; }
+.fold-b > .card, .fold-b .card { background: var(--panel2); }
+.expand { transition: grid-template-rows .3s var(--ease), opacity .22s; }
+/* bar: sliding lens + download fill */
+.pill-bar { position: relative; gap: 4px; padding: 0 6px; touch-action: pan-y; }
+.pill-bar > li { position: relative; z-index: 1; }
+.pill-i { width: 44px; min-width: 44px; padding: 0; }
+.pill-i.on { background: none !important; animation: none; }
+.pill-lens { position: absolute !important; z-index: 0 !important; left: 6px; top: 6px; width: 44px; height: 44px; border-radius: 22px; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 34%, transparent) 0%, color-mix(in srgb, var(--accent) 12%, transparent) 58%, transparent 74%);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 28%, transparent); transition: transform .5s cubic-bezier(.25,1.35,.4,1); will-change: transform; }
+.pill-lens.dragging { transition: transform .06s linear; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 44%, transparent) 0%, color-mix(in srgb, var(--accent) 16%, transparent) 62%, transparent 76%); }
+.pill-i { transition: color .3s ease, transform .3s var(--spring); }
+.pill-i.on svg { animation: glowBlink .7s ease-out both; }
+.pill-fill { position: absolute !important; z-index: 0 !important; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden; }
+.pill-fill::before { content: ""; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--dl)); transition: transform .6s var(--ease);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 10%, transparent), color-mix(in srgb, var(--accent) 34%, transparent)); }
+.pill-bar.dl { box-shadow: 0 10px 28px rgba(0,0,0,.4), 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 45%, transparent); animation: dlGlow 1.6s ease-in-out infinite; }
+@keyframes dlGlow { 50% { box-shadow: 0 10px 28px rgba(0,0,0,.4), 0 0 0 1.5px color-mix(in srgb, var(--accent) 80%, transparent), 0 0 30px color-mix(in srgb, var(--accent) 65%, transparent); } }
+.pill-bar.ok { animation: okGlow 2.6s ease-out both; }
+@keyframes okGlow { 0%, 60% { box-shadow: 0 0 0 1.5px #4ade80, 0 0 26px rgba(74,222,128,.6); } 100% { box-shadow: 0 10px 28px rgba(0,0,0,.4); } }
+.pill-bar.warn { animation: warnGlow 2.6s ease-out both; }
+@keyframes warnGlow { 0%, 60% { box-shadow: 0 0 0 1.5px #f59e0b, 0 0 22px rgba(245,158,11,.55); } 100% { box-shadow: 0 10px 28px rgba(0,0,0,.4); } }
+@media (prefers-reduced-motion: reduce) { .pill-lens, .pill-fill::before { transition: none; } .pill-bar.dl { animation: none; } }
+/* pages slide like iOS: quick, no skew */
+@keyframes pageFwd { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes pageBack { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.page-anim { animation-duration: .3s !important; }
+.tsheet { transition: transform .3s var(--spring); }
+.tsheet-drag { margin: -10px -16px 0; padding: 10px 16px 2px; touch-action: none; cursor: grab; }
+.tsheet.leave { transform: translateY(110%) !important; transition: transform .22s cubic-bezier(.4,0,1,1) !important; }
+.tsheet-dim.leave { opacity: 0; transition: opacity .22s; }
+.kabout-hero { border-radius: 24px; padding: 18px; margin-bottom: 10px; background: radial-gradient(100% 90% at 80% 10%, #ff7a1a, #7a2e00 55%, var(--panel)); color: #fff; animation: rise .4s var(--spring) both; }
+.kabout-hero b { display: block; font: 800 21px var(--font-display); } .kabout-hero span { font: 500 12px var(--font); color: #ffe0c7; }
+.kseg button { font-size: 12.5px; }
+/* compact account card: narrow, right side, short rows, map stays visible */
+.pm-wrap { background: rgba(0,0,0,.18); justify-content: flex-end; padding-right: 12px; }
+.pm-panel { width: min(310px, 86vw); max-width: 310px; padding: 12px 10px 8px; max-height: min(60dvh, 520px); border-radius: 24px; }
+.pm-row { padding: 7px 4px; gap: 10px; font-size: 13.5px; }
+.pm-ic { width: 28px; height: 28px; border-radius: 9px; }
+.pm-ic svg { width: 16px; height: 16px; }
+.pm-panel .bike-chip { font-size: 11px; padding: 3px 8px 3px 5px; }
+.pm-panel .pm-group { margin-top: 4px; }
+.pm-panel > div:first-child button { font-size: 13px !important; }

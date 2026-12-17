@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { installOfmProtocol, loadOfmStyle } from '../lib/maps/tileProtocol';
@@ -17,6 +18,8 @@ export function AreaPicker({ center, dark, onPick, onClose }: { center: LatLng; 
     installOfmProtocol();
     const m = new maplibregl.Map({ container: el.current, style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': dark ? '#1b1d22' : '#ece8df' } }] }, center: [center.lng, center.lat], zoom: 10.5, attributionControl: false, pixelRatio: Math.min(devicePixelRatio || 1, 2), dragRotate: false, pitchWithRotate: false });
     map.current = m;
+    // sized after the sheet is on screen; without this the canvas could stay 0×0 (black)
+    requestAnimationFrame(() => m.resize()); setTimeout(() => m.resize(), 350);
     void loadOfmStyle(dark ? STYLE.dark : STYLE.light).then((st) => m.setStyle(st)).catch(() => { /* offline: background only */ });
     const upd = () => { const b = boxBounds(); if (b) setKm(Math.round((b.e - b.w) * 111 * Math.cos(((b.n + b.s) / 2) * Math.PI / 180))); };
     m.on('move', upd); m.on('load', upd);
@@ -28,7 +31,7 @@ export function AreaPicker({ center, dark, onPick, onClose }: { center: LatLng; 
     const nw = m.unproject([r.left - o.left, r.top - o.top]), se = m.unproject([r.right - o.left, r.bottom - o.top]);
     return { w: nw.lng, n: nw.lat, e: se.lng, s: se.lat };
   };
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[3000] bg-bg">
       <div ref={el} className="absolute inset-0" />
       <div className="pointer-events-none absolute inset-0 grid place-items-center">
@@ -41,6 +44,5 @@ export function AreaPicker({ center, dark, onPick, onClose }: { center: LatLng; 
       <div className="absolute inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+18px)]">
         <button className="start-big press !min-h-[52px] !text-[15px]" onClick={() => { const b = boxBounds(); if (b) onPick(b); }}>Use this area</button>
       </div>
-    </div>
-  );
+    </div>, document.body);
 }

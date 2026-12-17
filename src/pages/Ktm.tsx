@@ -6,10 +6,10 @@ import { useSettings } from '../state/settings';
 import { haversine } from '../lib/geo';
 import { Icon } from '../components/Icon';
 import { useKtmShops, refreshGoogleShops, mergeShops, score } from '../lib/ktm/google';
-import { createPortal } from 'react-dom';
+import { DragSheet } from '../components/DragSheet';
 
-type Seg = 'riders' | 'bikes' | 'dealers';
-const SEGS: { k: Seg; label: string }[] = [{ k: 'riders', label: 'Riders' }, { k: 'bikes', label: 'Bikes' }, { k: 'dealers', label: 'Dealers' }];
+type Seg = 'about' | 'riders' | 'bikes' | 'dealers';
+const SEGS: { k: Seg; label: string }[] = [{ k: 'about', label: 'About' }, { k: 'riders', label: 'Riders' }, { k: 'bikes', label: 'Bikes' }, { k: 'dealers', label: 'Dealers' }];
 
 /** Drawn bike, shown until (or if) the real DPMC photo cannot load */
 export function BikeArt({ className, style }: { className?: string; style?: React.CSSProperties }) {
@@ -43,7 +43,7 @@ export function BikePhoto({ bike, className, style }: { bike: KtmBike; className
 }
 
 export default function Ktm() {
-  const [seg, setSeg] = useState<Seg>(() => (sessionStorage.getItem('rl.ktmSeg') as Seg) || 'bikes');
+  const [seg, setSeg] = useState<Seg>(() => (sessionStorage.getItem('rl.ktmSeg') as Seg) || 'about');
   useEffect(() => { sessionStorage.setItem('rl.ktmSeg', seg); }, [seg]);
   useEffect(() => { void refreshKtm(); }, []);
   const idx = SEGS.findIndex((s) => s.k === seg);
@@ -51,14 +51,34 @@ export default function Ktm() {
     <div className="kpage">
       <div className="ktop"><h1>KTM <b>Lanka</b></h1></div>
       <div className="kseg" role="tablist">
-        <span className="kseg-glow" style={{ transform: `translateX(${idx * 100}%)` }} />
+        <span className="kseg-glow" style={{ width: `calc((100% - 6px) / ${SEGS.length})`, transform: `translateX(${idx * 100}%)` }} />
         {SEGS.map((s) => <button key={s.k} role="tab" aria-selected={seg === s.k} className={seg === s.k ? 'on' : ''} onClick={() => setSeg(s.k)}>{s.label}</button>)}
       </div>
       <div key={seg} className="kfade">
+        {seg === 'about' && <AboutTab />}
         {seg === 'riders' && <Riders />}
         {seg === 'bikes' && <Bikes />}
         {seg === 'dealers' && <Dealers />}
       </div>
+    </div>
+  );
+}
+
+function AboutTab() {
+  const go = useNavigate();
+  const cards: [string, string, string][] = [
+    ['🏍️', 'Built by a rider, for riders', 'Made in Galle by a KTM Duke 250 rider who wanted turn-by-turn arrows on the bike\'s own TFT, free, without a gadget.'],
+    ['🧭', 'Why it exists', 'Eyes on the road, not on a phone: arrows on the dash, Sri Lankan roads, offline maps where there is no signal.'],
+    ['🤝', 'A home for KTM riders here', 'Bikes and DPMC prices, dealers and service shops, and group rides with other riders.'],
+  ];
+  return (
+    <div>
+      <div className="kabout-hero"><b>Gen3 Connect</b><span>Turn-by-turn on your KTM Gen 3 TFT · made in Galle</span></div>
+      {cards.map(([e, t, d], i) => (
+        <div key={t} className="kcard !items-start" style={{ animationDelay: `${i * 50}ms` }}><div className="kic">{e}</div><div className="min-w-0 flex-1"><b>{t}</b><span className="!whitespace-normal leading-snug">{d}</span></div></div>
+      ))}
+      <button className="kbtn acc press mt-1 w-full" onClick={() => go('/about')}>Read the full story</button>
+      <p className="mt-3 text-center text-[10.5px] leading-relaxed text-muted">Map data © OpenStreetMap contributors · OpenFreeMap · Valhalla · Google Maps. Prices and dealers from DPMC. Independent app, not made by or connected with KTM or DPMC.</p>
     </div>
   );
 }
@@ -96,10 +116,8 @@ function GroupRide({ open, onClose }: { open: boolean; onClose: () => void }) {
     if (navigator.share) { try { await navigator.share({ text: t }); onClose(); return; } catch { /* cancelled */ return; } }
     window.open(`https://wa.me/?text=${encodeURIComponent(t)}`, '_blank'); onClose();
   };
-  return createPortal(
-    <div className="tsheet-dim" onClick={onClose}>
-      <div className="tsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Plan a group ride">
-        <div className="tsheet-grab" />
+  return (
+    <DragSheet onClose={onClose} label="Plan a group ride">
         <div className="tsheet-title">Plan a <b>group ride</b></div>
         <label className="as-name"><span>Date</span><input type="date" value={f.date} onChange={set('date')} /></label>
         <label className="as-name !mt-2"><span>Start time</span><input type="time" value={f.time} onChange={set('time')} /></label>
@@ -108,8 +126,8 @@ function GroupRide({ open, onClose }: { open: boolean; onClose: () => void }) {
         <label className="as-name !mt-2"><span>Note</span><input value={f.note} onChange={set('note')} placeholder="Full tank, rain gear" /></label>
         <button className="gobtn press mt-3 w-full" onClick={post}><Icon name="share" size={17} /> Share ride invite</button>
         <p className="mt-2 text-center text-[11px] text-muted">Sends it to WhatsApp or any app. Posting inside Gen3 Connect comes with the community server.</p>
-      </div>
-    </div>, document.body);
+    </DragSheet>
+  );
 }
 
 function Bikes() {

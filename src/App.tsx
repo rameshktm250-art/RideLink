@@ -47,11 +47,11 @@ export default function App() {
     let hiddenAt = 0;
     const away = () => { if (!hiddenAt) hiddenAt = Date.now(); };
     const back = () => {
-      if (hiddenAt && Date.now() - hiddenAt > 1200 && useNav.getState().mode !== 'navigating') setIntro(true);
+      if (hiddenAt && Date.now() - hiddenAt > 5 * 60_000 && useNav.getState().mode !== 'navigating') setIntro(true);
       hiddenAt = 0;
     };
     const vis = () => (document.visibilityState === 'hidden' ? away() : back());
-    const show = (e: PageTransitionEvent) => { if (e.persisted) setIntro(true); };
+    const show = (e: PageTransitionEvent) => { if (e.persisted && hiddenAt && Date.now() - hiddenAt > 5 * 60_000) setIntro(true); };
     document.addEventListener('visibilitychange', vis);
     window.addEventListener('pagehide', away);
     window.addEventListener('pageshow', show);
@@ -133,7 +133,6 @@ export default function App() {
       </Routes>
       </div>}
       {!navigating && !(previewing && loc.pathname === '/') && !/^\/(ktm\/(bike|shop)|about)/.test(loc.pathname) && <BottomNav />}
-      <OfflineJobPill />
       <EdgeBack />
     </>
   );

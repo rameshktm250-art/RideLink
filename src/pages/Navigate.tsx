@@ -255,23 +255,11 @@ export default function Navigate() {
       <div className="home-bar fl">
         <button className="home-search press" onClick={() => setSearchOpen(true)}><Icon name="search" size={19} className="shrink-0 text-muted" /><span className="shrink-0">Where to?</span>{street && <span className="near" aria-label={`You are on ${street}`}><Icon name="pin" size={12} className="shrink-0 text-accent" /><span>{street}</span></span>}</button>
       </div>
-      <div className={`qmore ${more ? 'open' : ''}`} aria-hidden={!more}>
-        <div className="qrow scroll">
-          {favs.map((f) => qi(f.id, favName(f), ((f.icon as IconName) ?? 'star'), () => choose(f)))}
-          {QUICK.filter((q) => q.k !== 'fuel' && q.k !== 'workshop').map((q) => qi(q.k, `${q.label} nearby`, q.icon, () => showNearby(q.k, q.label), busyKind === q.label))}
-          {qi('share', 'Share my location', 'share', () => void share())}
-          {qi('me', 'Show my location', 'locate', showMe)}
-          {qi('park', parking ? 'Go to my parked bike' : 'Park here', 'parking', parking ? goParking : parkHere)}
-          {qi('rec', nav.recording ? 'Stop recording' : 'Record a ride', nav.recording ? 'clock' : 'play', () => (nav.recording ? nav.stopRecording(true).then(() => setToast('Ride saved to Timeline')) : nav.startRecording()))}
-          <button className="qi add press" onClick={() => setAdding(true)} aria-label="Add a shortcut"><Icon name="star" size={17} /></button>
-        </div>
-      </div>
       <div className="qrow">
         {qi('home', home ? 'Ride home' : 'Set home', 'home', () => goHome('home'))}
         {qi('work', work ? 'Ride to work' : 'Set work', 'work', () => goHome('work'))}
         {qi('fuel', 'Fuel nearby', 'fuel', () => showNearby('fuel', 'Fuel'), busyKind === 'Fuel')}
         {qi('wrench', 'Service / workshop nearby', 'wrench', () => showNearby('workshop', 'Workshop'), busyKind === 'Workshop')}
-        <button className={`qi press ${more ? 'x' : 'add'}`} onClick={() => setMore((m) => !m)} aria-label={more ? 'Hide more' : 'More places and tools'} aria-expanded={more}><Icon name={more ? 'close' : 'plus'} size={18} /></button>
         <button className="home-avatar qav press" onClick={() => setAccount(true)} aria-label="Account"><Avatar r={active.rider} size={40} /></button>
       </div>
     </div>

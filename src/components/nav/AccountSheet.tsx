@@ -75,15 +75,11 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
   return createPortal(
     <div className={`pm-wrap ${closing ? 'closing' : ''}`} onClick={close}>
       <div className={`pm-panel pm-grow ${closing ? 'shrink' : ''}`} style={{ transformOrigin: origin }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Account">
-        <div className="flex items-center justify-end px-1 pb-2">
-          <button className="press px-2 py-1 text-[15px] font-bold text-accent" onClick={close}>Done</button>
-        </div>
-
-        <div className="pm-group !p-3">
+        <div className="pm-group !mt-0 !p-1.5">
           <div className="flex items-center gap-3">
-            <PhotoAvatar r={rider ? { ...rider, name: name || rider.name } : undefined} size={64} onPhoto={(photo) => rider && upsert({ ...rider, photo })} />
+            <PhotoAvatar r={rider ? { ...rider, name: name || rider.name } : undefined} size={46} onPhoto={(photo) => rider && upsert({ ...rider, photo })} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[19px] font-bold leading-tight">{rider?.name || 'Rider'}</div>
+              <div className="truncate text-[16px] font-bold leading-tight">{rider?.name || 'Rider'}</div>
               {bike ? (
                 <button className="bike-chip press mt-1.5" onClick={() => setPicker(true)} aria-label="Change bike model and colour">
                   <ColourDot hex={bike.colour} size={15} />
@@ -92,9 +88,9 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
                 </button>
               ) : <button className="bike-chip press mt-1.5" onClick={() => to('/garage')}>+ Add your bike</button>}
             </div>
-            <button className="press grid h-9 w-9 shrink-0 place-items-center self-start text-muted" onClick={() => setEditing((v) => !v)} aria-expanded={editing} aria-label="Edit profile"><Icon name={editing ? 'chevronUp' : 'chevronDown'} size={22} /></button>
+            <button className="press grid h-8 w-8 shrink-0 place-items-center self-start text-muted" onClick={() => setEditing((v) => !v)} aria-expanded={editing} aria-label="Edit profile"><Icon name={editing ? 'chevronUp' : 'edit'} size={16} /></button>
           </div>
-          <div className="mt-3 flex items-center justify-between gap-2">
+          <div className="mt-2 flex items-center justify-between gap-2">
             <StatusStrip />
             <span className="truncate text-[11px] text-muted">{statusWords}</span>
           </div>

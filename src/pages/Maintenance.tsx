@@ -1,3 +1,4 @@
+import { Icon } from '../components/Icon';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useCollection } from '../state/data';
@@ -10,7 +11,10 @@ import { useSettings } from '../state/settings';
 const iso = () => new Date().toISOString().slice(0, 10);
 const TYPES: MaintType[] = ['oil', 'chain', 'tyre', 'brake', 'coolant', 'service', 'other'];
 
+const TABS = ['Reminders', 'Fuel', 'Service'] as const;
+
 export default function Maintenance() {
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Reminders');
   const [qs] = useSearchParams();
   const bikes = useCollection<Bike>('bikes');
   const items = useCollection<MaintItem>('maintItems');
@@ -44,13 +48,18 @@ export default function Maintenance() {
         {bikes.items.length > 1 && (
           <div className="no-scrollbar flex gap-2 overflow-x-auto">{bikes.items.map((b) => <a key={b.id} href={`#/maintenance?bike=${b.id}`} className={`chip ${b.id === bike.id ? '!border-accent text-accent' : ''}`}>{b.nickname}</a>)}</div>
         )}
-        <div className="card flex items-center justify-between p-3 text-sm">
-          <span>Odometer is entered manually: no verified interface exposes it to this app.</span>
-          <input className="input !min-h-10 !w-28" type="number" inputMode="numeric" value={bike.odometerKm} onChange={(e) => bikes.upsert({ ...bike, odometerKm: +e.target.value })} aria-label="Odometer" />
-          <span className="text-[10px] text-muted">counts up by itself while you ride</span>
+        <div className="card flex items-center gap-3 p-3">
+          <span className="pm-ic"><Icon name="gauge" size={17} /></span>
+          <span className="flex-1"><b className="block text-[14px]">Odometer</b><span className="block text-[11px] text-muted">Counts up by itself while you ride</span></span>
+          <input className="input !min-h-10 !w-28 text-right" type="number" inputMode="numeric" value={bike.odometerKm} onChange={(e) => bikes.upsert({ ...bike, odometerKm: +e.target.value })} aria-label="Odometer" />
         </div>
+        <div className="kseg !mb-1" role="tablist">
+          <span className="kseg-glow" style={{ transform: `translateX(${TABS.indexOf(tab) * 100}%)` }} />
+          {TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}{t === 'Reminders' && dueCount > 0 ? ` · ${dueCount}` : ''}</button>)}
+        </div>
+        <div key={tab} className="kfade space-y-3">
 
-        <section className="space-y-2">
+        {tab === 'Reminders' && <section className="space-y-2">
           <div className="flex items-center justify-between"><div className="label">Reminders {dueCount > 0 && <span className="ml-1 text-red-400">· {dueCount} due</span>}</div>
             {notify && 'Notification' in window && Notification.permission === 'default' && <button className="text-xs text-accent underline" onClick={askNotify}>Enable alerts</button>}</div>
           {mine.length === 0 && <button className="btn btn-primary w-full" onClick={seed}>Add standard reminders (oil, chain, tyres…)</button>}
@@ -70,9 +79,9 @@ export default function Maintenance() {
               </div>
             );
           })}
-        </section>
+        </section>}
 
-        <section className="card space-y-3 p-4">
+        {tab === 'Fuel' && <section className="card space-y-3 p-4">
           <div className="font-bold">Fuel log</div>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-panel2 p-2"><div className="label">km / L</div><div className="display text-xl">{stats.kmPerL ? stats.kmPerL.toFixed(1) : '—'}</div></div>
@@ -91,9 +100,9 @@ export default function Maintenance() {
             setFuelForm({ litres: '', cost: '', odo: '' });
           }}>Add fill-up</button>
           <p className="text-xs text-muted">km/L needs at least two fill-ups; each fill is measured against the distance since the previous one.</p>
-        </section>
+        </section>}
 
-        <section className="card space-y-3 p-4">
+        {tab === 'Service' && <section className="card space-y-3 p-4">
           <div className="font-bold">Service & tyre history</div>
           <div className="flex gap-2">
             <select className="input !w-28" value={rec.type} onChange={(e) => setRec({ ...rec, type: e.target.value as MaintType })}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
@@ -110,7 +119,8 @@ export default function Maintenance() {
               </div>
             ))}
           </div>
-        </section>
+        </section>}
+        </div>
       </Page>
     </>
   );

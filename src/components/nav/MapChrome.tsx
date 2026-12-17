@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { createPortal } from 'react-dom';
+import { DragSheet } from '../DragSheet';
 import type { Maneuver } from '../../lib/nav/types';
 import type { LatLng } from '../../lib/geo';
 import { haversine } from '../../lib/geo';
@@ -350,10 +351,8 @@ export type ToolTile = { key: string; label: string; sub?: string; icon: React.R
 /** Half sheet with big tiles (2 per row): one tap each, easy with gloves. */
 export function ToolsSheet({ open, onClose, title, accent, tiles }: { open: boolean; onClose: () => void; title: string; accent: string; tiles: ToolTile[] }) {
   if (!open) return null;
-  return createPortal(
-    <div className="tsheet-dim" onClick={onClose}>
-      <div className="tsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`${title} ${accent}`}>
-        <div className="tsheet-grab" />
+  return (
+    <DragSheet onClose={onClose} label={`${title} ${accent}`}>
         <div className="tsheet-title">{title} <b>{accent}</b></div>
         <div className="tsheet-grid">
           {tiles.map((t, i) => (
@@ -364,6 +363,6 @@ export function ToolsSheet({ open, onClose, title, accent, tiles }: { open: bool
             </button>
           ))}
         </div>
-      </div>
-    </div>, document.body);
+    </DragSheet>
+  );
 }

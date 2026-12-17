@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon';
 import { useSettings, type WidgetId } from '../state/settings';
 import { useAuth } from '../lib/auth/AuthContext';
 import { Page, PageHeader } from '../components/Header';
+import { Fold, FoldGroup } from '../components/Fold';
 import { hasMapsKey, mapsKeySource, MAPS_KEY, MAP_ID, setRuntimeMapsKey } from '../lib/maps/loader';
 import { firebaseConfigured } from '../lib/auth/firebase';
 import { engine, ENGINE_LABEL } from '../lib/maps/engine';
@@ -40,9 +41,14 @@ export default function Settings() {
           <div className="text-xs text-muted">{user?.email ?? ''}{user?.email ? ' · ' : ''}{mode === 'local' ? 'saved on this phone' : 'synced to your account'}</div>
           <button className="btn press mt-3 !min-h-10 px-5 text-sm" onClick={signOut}>{mode === 'local' ? 'Leave local mode' : 'Log out'}</button>
         </section>
+        <div className="grid grid-cols-3 gap-2">
+          <Link to="/offline" className="kcard press !m-0 !flex-col !items-start !gap-1 !p-3"><Icon name="download" size={19} className="text-accent" /><b>Offline maps</b><span>{s.useOffline === false ? 'Off' : 'On'}</span></Link>
+          <Link to="/updates" className="kcard press !m-0 !flex-col !items-start !gap-1 !p-3"><Icon name="refresh" size={19} className="text-accent" /><b>Updates</b><span>App version</span></Link>
+          <Link to="/data" className="kcard press !m-0 !flex-col !items-start !gap-1 !p-3"><Icon name="cloud" size={19} className="text-accent" /><b>Backup</b><span>iCloud / Drive</span></Link>
+        </div>
+        <FoldGroup>
 
-        <section className="card space-y-3 p-4">
-          <div className="label">Maps & routing engine</div>
+        <Fold title="Maps & routing" icon="map"><div className="space-y-3 p-4">
           <div className="grid gap-2">
             {([['osm', 'OpenStreetMap', 'Free, no key, no card. Motorcycle routes, search, nearby places. No live traffic.'],
                ['google', 'Google Maps', 'Needs your own API key (Google requires a billing card). Live traffic.'],
@@ -92,25 +98,19 @@ export default function Settings() {
             </div>
           )}
           <p className="text-[11px] text-muted">OpenStreetMap mode uses free community services: OpenFreeMap tiles, Valhalla routing (FOSSGIS), Photon search and Overpass. Map data © OpenStreetMap contributors.</p>
-        </section>
-
-        <Link to="/data" className="om-card press !flex"><Icon name="cloud" size={19} className="text-sky-400" /><span className="flex-1 text-[14.5px] font-semibold">Back up to iCloud / Google Drive</span><span className="text-xs font-semibold text-muted">›</span></Link>
-        <Link to="/updates" className="om-card press !flex"><Icon name="refresh" size={19} className="text-accent" /><span className="flex-1 text-[14.5px] font-semibold">App updates</span><span className="text-xs font-semibold text-muted">›</span></Link>
-        <Link to="/offline" className="om-card press !flex"><Icon name="download" size={19} className="text-accent" /><span className="flex-1 text-[14.5px] font-semibold">Offline maps</span><span className="text-xs font-semibold text-muted">{s.useOffline === false ? 'Off' : 'On'} ›</span></Link>
+        </div></Fold>
         {crashLog().length > 0 && (
-          <details className="card p-4 text-xs">
-            <summary className="label cursor-pointer">Restart report ({crashLog().length}) · screenshot this for support</summary>
+          <Fold title={`Restart report (${crashLog().length})`} icon="info" hint="Screenshot this for support"><div className="text-xs">
             {crashLog().map((c, i) => (
               <div key={i} className="mt-2 rounded-xl bg-panel2 p-2"><div className="font-bold">{new Date(c.t).toLocaleString()} · map: {c.renderer}</div>
                 <div className="mt-1 space-y-0.5 font-mono text-[10px] text-muted">{c.trail.map((l, k) => <div key={k}>{l}</div>)}</div></div>))}
-          </details>
+          </div></Fold>
         )}
 
 
-        <a href="#/garage" className="card block p-4"><div className="label">Rider profiles</div><div className="text-sm text-muted">Create riders, pick who is riding and set emergency details → Garage</div></a>
+        <Fold title="Rider profiles" icon="user"><a href="#/garage" className="block py-1 text-sm text-muted">Create riders, pick who is riding and set emergency details → <b className="text-accent">Garage</b></a></Fold>
 
-        <section className="card divide-y divide-line px-4">
-          <div className="pt-3 label">Speed & engine gauges</div>
+        <Fold title="Speed & gauges" icon="gauge"><div className="divide-y divide-line px-4">
           <Row label="Speed bar scale" hint="Full bar at this speed"><select className="input !w-28" value={s.speedScaleKmh} onChange={(e) => s.set('speedScaleKmh', +e.target.value)}>{[100, 120, 140, 160, 180, 200].map((r) => <option key={r} value={r}>{r} km/h</option>)}</select></Row>
           <Row label="Speed alert" hint={s.speedAlertKmh ? `Speed turns orange and you hear a warning above ${s.speedAlertKmh} km/h` : 'Off'}>
             <div className="flex items-center gap-2"><input type="range" min={0} max={140} step={5} value={s.speedAlertKmh} onChange={(e) => s.set('speedAlertKmh', +e.target.value)} className="w-28 accent-orange-500" aria-label="Speed alert threshold" /><span className="display w-10 text-right text-lg">{s.speedAlertKmh || 'Off'}</span></div>
@@ -133,53 +133,50 @@ export default function Settings() {
           </Row>
           <Row label="Tachometer scale"><select className="input !w-28" value={s.rpmMax} onChange={(e) => s.set('rpmMax', +e.target.value)}>{[10000, 11000, 12000, 13000, 14000].map((r) => <option key={r} value={r}>{(r / 1000)}k</option>)}</select></Row>
           <div className="py-3 text-xs text-muted">RPM and gear come live from your bike through the dashboard link, if the bike streams them (this channel is exploratory, so not every bike or firmware may send it). During a test ride they are simulated and marked SIM.</div>
-        </section>
+        </div></Fold>
 
-        <section className="card divide-y divide-line px-4">
-          <div className="pt-3 label">Motorcycle routing · Sri Lanka</div>
+        <Fold title="Routing" icon="route"><div className="divide-y divide-line px-4">
           <Row label="Go straight to navigation" hint="Tapping a place or Go starts turn-by-turn at once on the fastest route. Off: see the route preview first."><Toggle label="Go straight to navigation" on={s.directNav} set={(v) => s.set('directNav', v)} /></Row>
           {s.engine === 'google' && <Row label="Motorcycle (two-wheeler) routes" hint="Google supports two-wheeler routing in Sri Lanka"><Toggle label="Two-wheeler routing" on={s.preferTwoWheeler} set={(v) => s.set('preferTwoWheeler', v)} /></Row>}
           <Row label="Block expressways" hint="Routes touching E-roads are never shown or sent to the dash"><span className="badge bg-sky-950 text-sky-300">Always on</span></Row>
           <Row label="Avoid toll roads" hint="Sri Lankan tolls are on the expressways"><Toggle label="Avoid tolls" on={s.avoidTolls} set={(v) => s.set('avoidTolls', v)} /></Row>
           <Row label="Avoid highways"><Toggle label="Avoid highways" on={s.avoidHighways} set={(v) => s.set('avoidHighways', v)} /></Row>
           {s.engine === 'google' && <Row label="Live traffic" hint="Traffic-aware ETA and coloured route"><Toggle label="Live traffic" on={s.trafficAware} set={(v) => s.set('trafficAware', v)} /></Row>}
-        </section>
+        </div></Fold>
 
-        <section className="card p-4">
-          <div className="label">Accent colour</div>
+        <Fold title="Accent colour" icon="sun"><div className="p-4">
           <div className="mt-3 flex flex-wrap gap-3">
             {ACCENTS.map((c) => <button key={c} className={`press h-10 w-10 rounded-full border-2 ${s.accent === c ? 'scale-110 border-fg' : 'border-transparent'}`} style={{ background: c }} onClick={() => s.set('accent', c)} aria-label={`Accent ${c}`} />)}
           </div>
-        </section>
+        </div></Fold>
 
-        <section className="card divide-y divide-line px-4">
+        <Fold title="Look & sound" icon="sun"><div className="divide-y divide-line px-4">
           <Row label="Theme" hint={s.theme === 'auto' ? 'Dark after sunset, light after sunrise' : undefined}>
             <select className="input !w-32" value={s.theme} onChange={(e) => s.set('theme', e.target.value as any)}><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
           </Row>
           <Row label="Units"><select className="input !w-32" value={s.units} onChange={(e) => s.set('units', e.target.value as any)}><option value="metric">Metric</option><option value="imperial">Imperial</option></select></Row>
           <Row label="Voice guidance"><Toggle label="Voice guidance" on={s.voice} set={(v) => s.set('voice', v)} /></Row>
           <Row label="Search region" hint="2-letter country code bias (Sri Lanka = lk)"><input className="input !w-20 text-center uppercase" maxLength={2} value={s.region} onChange={(e) => s.set('region', e.target.value.toLowerCase())} /></Row>
-        </section>
+        </div></Fold>
 
-        <section className="card divide-y divide-line px-4">
-          <div className="pt-3 label">Navigation widgets</div>
+        <Fold title="Navigation widgets" icon="info"><div className="divide-y divide-line px-4">
           {widgets.map(([id, l]) => <Row key={id} label={l}><Toggle label={l} on={s.widgets[id]} set={() => s.toggleWidget(id)} /></Row>)}
-        </section>
+        </div></Fold>
 
-        <section className="card divide-y divide-line px-4">
-          <div className="pt-3 label">Rider safety</div>
+        <Fold title="Rider safety" icon="shield"><div className="divide-y divide-line px-4">
           <Row label="Lock controls while moving" hint="Above ~15 km/h only End is available"><Toggle label="Safety lock" on={s.safetyLock} set={(v) => s.set('safetyLock', v)} /></Row>
           <Row label="Maintenance alerts"><Toggle label="Maintenance alerts" on={s.notifyMaintenance} set={(v) => s.set('notifyMaintenance', v)} /></Row>
-        </section>
+        </div></Fold>
 
         {prompt && <button className="btn btn-primary w-full" onClick={() => { prompt.prompt(); setPrompt(null); }}>Install app on this phone</button>}
 
-        <section className="card space-y-2 p-4 text-xs text-muted">
+        <Fold title="About this build" icon="info"><div className="space-y-2 p-4 text-xs text-muted">
           <div className="font-bold text-fg">Build status</div>
           <div>Map engine: {ENGINE_LABEL[engine()]}</div>
           <div>Cloud accounts: {firebaseConfigured ? 'configured' : 'not configured → on-device storage'}</div>
           <Link to="/maintenance" className="text-accent underline">Open service & fuel log</Link>
-        </section>
+        </div></Fold>
+        </FoldGroup>
 
         <p className="px-2 text-center text-xs text-muted">Gen3 Connect is a free, independent project. It is not affiliated with, endorsed by or connected to KTM AG or any motorcycle maker. Do not operate the phone while riding; set up the route and pair Bluetooth while parked.</p>
       </Page>

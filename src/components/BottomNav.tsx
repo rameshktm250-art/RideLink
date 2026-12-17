@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useOfflineJob } from '../lib/maps/offlineJob';
 
 export const tabs = [
   { to: '/', label: 'Map', d: 'M6 21c0-6 3-9 9-9V7l5 5-5 5v-3' },
@@ -10,55 +11,77 @@ export const tabs = [
   { to: '/connect', label: 'TFT', d: 'M3.5 6.5a2.5 2.5 0 012.5-2.5h12a2.5 2.5 0 012.5 2.5v8a2.5 2.5 0 01-2.5 2.5H6a2.5 2.5 0 01-2.5-2.5zM8 13a4 4 0 018 0M12 13l2-2M9 21h6' },
 ];
 
-/** KTM community: a helmet with an orange visor */
 const Helmet = () => (
   <svg width="25" height="25" viewBox="0 0 24 24"><path d="M3 15a9 9 0 0118 0v2H3z" fill="currentColor" /><path d="M12 8a5 5 0 015 5h-6z" fill="var(--pill-bg)" /></svg>
 );
+const CELL = 48; // 44 px button + 4 px gap
 
 /**
- * Small floating glass bar, icons only (mockup). The selected icon glows orange with no frame and blinks once.
- * Tap the bar and the selected tab stretches to show its name for a moment. It shrinks a little while you drag the map.
+ * Floating glass bar (icons only). One glowing orange "lens" slides between tabs with a spring, like Apple Music /
+ * Photos; drag a finger along the bar and the lens follows, let go and it springs to the nearest tab.
+ * While an offline map downloads the bar itself fills up with an orange glow; green flash when done.
  */
 export function BottomNav() {
   const { pathname } = useLocation();
-  const idx = (tabs.findIndex((t) => (t.to === '/' ? pathname === '/' : pathname.startsWith(t.to)) || (t.to === '/garage' && /^\/(rides|maintenance)/.test(pathname))));
-  const [named, setNamed] = useState(false);
   const go = useNavigate();
-  // slide a finger left/right along the bar to move to the next / previous tab
-  const sw = useRef<{ x: number; y: number } | null>(null);
-  const onTouchStart = (e: React.TouchEvent) => { const t = e.touches[0]; sw.current = { x: t.clientX, y: t.clientY }; };
-  const onTouchEnd = (e: React.TouchEvent) => {
-    const s0 = sw.current; sw.current = null; if (!s0) return;
-    const t = e.changedTouches[0]; const dx = t.clientX - s0.x, dy = t.clientY - s0.y;
-    if (Math.abs(dx) < 36 || Math.abs(dy) > 40) return;
-    const next = Math.min(tabs.length - 1, Math.max(0, (idx < 0 ? 0 : idx) + (dx < 0 ? 1 : -1)));
-    if (next !== idx) { try { navigator.vibrate?.(8); } catch { /* */ } go(tabs[next].to); }
-  };
+  const idx = tabs.findIndex((t) => (t.to === '/' ? pathname === '/' : pathname.startsWith(t.to)) || (t.to === '/garage' && /^\/(rides|maintenance)/.test(pathname)));
+  const [drag, setDrag] = useState<number | null>(null);
   const [small, setSmall] = useState(false);
-  const t1 = useRef<number | undefined>(undefined);
   const t2 = useRef<number | undefined>(undefined);
-  const showName = () => { setNamed(true); window.clearTimeout(t1.current); t1.current = window.setTimeout(() => setNamed(false), 1500); };
-  useEffect(() => { showName(); return () => window.clearTimeout(t1.current); }, [pathname]);
-  // shrink while the map is being dragged, come back when you let go
+  const start = useRef<{ x: number; at: number; moved: boolean } | null>(null);
+  const job = useOfflineJob();
+  const pct = job.running && job.prog ? job.prog.done / Math.max(1, job.prog.total) : job.running ? 0 : null;
+  const [flash, setFlash] = useState<'' | 'ok' | 'warn'>('');
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (job.running) { wasRunning.current = true; return; }
+    if (!wasRunning.current) return;
+    wasRunning.current = false;
+    setFlash(job.ok ? 'ok' : 'warn');
+    const t = setTimeout(() => setFlash(''), 2600);
+    return () => clearTimeout(t);
+  }, [job.running, job.ok]);
+
+  // shrink a little while the map is being dragged, come back when you let go
   useEffect(() => {
     const down = (e: PointerEvent) => { if ((e.target as HTMLElement)?.closest?.('canvas, .gm-style, .maplibregl-map')) { window.clearTimeout(t2.current); setSmall(true); } };
-    const up = () => { window.clearTimeout(t2.current); t2.current = window.setTimeout(() => setSmall(false), 500); };
+    const up = () => { window.clearTimeout(t2.current); t2.current = window.setTimeout(() => setSmall(false), 450); };
     document.addEventListener('pointerdown', down, true);
     document.addEventListener('pointerup', up, true);
     document.addEventListener('pointercancel', up, true);
     return () => { document.removeEventListener('pointerdown', down, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', up, true); };
   }, []);
 
+  const onTouchStart = (e: React.TouchEvent) => { start.current = { x: e.touches[0].clientX, at: Math.max(0, idx), moved: false }; };
+  const onTouchMove = (e: React.TouchEvent) => {
+    const s = start.current; if (!s) return;
+    const dx = e.touches[0].clientX - s.x;
+    if (!s.moved && Math.abs(dx) < 8) return;
+    s.moved = true;
+    setDrag(Math.min(tabs.length - 1, Math.max(0, s.at + dx / CELL)));
+  };
+  const onTouchEnd = () => {
+    const s = start.current;
+    if (!s || drag == null) { setDrag(null); return; }
+    const next = Math.round(drag);
+    setDrag(null);
+    setTimeout(() => { start.current = null; }, 0);
+    if (next !== idx) { try { navigator.vibrate?.(8); } catch { /* */ } go(tabs[next].to); }
+  };
+  const lens = drag ?? idx;
+
   return (
     <nav className="dock" aria-label="Main">
-      <ul className={`pill-bar ${small ? 'small' : ''}`} onClick={showName} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <ul className={`pill-bar ${small ? 'small' : ''} ${pct != null ? 'dl' : ''} ${flash}`} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
+        style={{ ['--dl' as string]: pct ?? 0 }}>
+        {pct != null && <li className="pill-fill" aria-label={`Downloading offline map ${Math.floor(pct * 100)}%`} role="status" />}
+        {idx >= 0 && <li className={`pill-lens ${drag != null ? 'dragging' : ''}`} style={{ transform: `translateX(${lens * CELL}px)` }} aria-hidden />}
         {tabs.map((t, i) => {
           const on = i === idx;
           return (
             <li key={t.to}>
-              <NavLink to={t.to} end={t.to === '/'} aria-label={t.label} className={`pill-i ${on ? 'on' : ''} ${on && named ? 'wide' : ''}`}>
+              <NavLink to={t.to} end={t.to === '/'} aria-label={t.label} className={`pill-i ${on ? 'on' : ''}`} onClick={(e) => { if (start.current?.moved) e.preventDefault(); }}>
                 {t.d ? <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 2.3 : 1.9} strokeLinecap="round" strokeLinejoin="round"><path d={t.d} /></svg> : <Helmet />}
-                <span className="pill-lbl">{t.label}</span>
               </NavLink>
             </li>
           );

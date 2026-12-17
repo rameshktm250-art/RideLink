@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { DragSheet } from '../DragSheet';
 import { SearchBox } from '../SearchBox';
 import { Icon, type IconName } from '../Icon';
 import type { Place } from '../../lib/nav/types';
@@ -21,10 +21,8 @@ export function AddShortcut({ open, onClose, bias, onSave }: { open: boolean; on
     onSave({ id: `fav-${uid()}`, name: place.name, address: place.address, location: place.location, kind: 'favourite', ts: Date.now(), label: name.trim() || undefined, icon });
     onClose();
   };
-  return createPortal(
-    <div className="tsheet-dim" onClick={onClose}>
-      <div className="tsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Add a shortcut">
-        <div className="tsheet-grab" />
+  return (
+    <DragSheet onClose={onClose} label="Add a shortcut">
         <div className="tsheet-title">Add a <b>shortcut</b></div>
         {!place ? (
           <SearchBox bias={bias} placeholder="Search a place (mechanic, friend, café…)" onPick={(p) => { setPlace(p); setName(p.name.split(',')[0]); }} />
@@ -41,6 +39,6 @@ export function AddShortcut({ open, onClose, bias, onSave }: { open: boolean; on
         </div>
         <label className="as-name"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="My mechanic" maxLength={24} /></label>
         <button className="gobtn press mt-3 w-full disabled:opacity-40" disabled={!place} onClick={save}>Add to my icons</button>
-      </div>
-    </div>, document.body);
+    </DragSheet>
+  );
 }
