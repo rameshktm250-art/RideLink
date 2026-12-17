@@ -2,8 +2,10 @@ import { create } from 'zustand';
 import bundled from './ktm-lk.json';
 
 export type KtmBike = { id: string; name: string; cat: string; cc: number; ps: number; nm: number; dash: string; price: number; gen?: string; features: string[]; image: string; url: string };
-export type KtmDealer = { id: string; name: string; address: string; phone: string; tags: string[]; lat: number; lng: number };
-export type KtmData = { updated: string; source: string; bikes: KtmBike[]; dealers: KtmDealer[] };
+export type KtmDealer = { id: string; name: string; address: string; phone: string; tags: string[]; lat: number; lng: number; district?: string; province?: string;
+  /** from Google: */ rating?: number; reviews?: number; hours?: string[]; openNow?: boolean; photo?: string; recommended?: boolean; source?: 'dpmc' | 'google'; note?: string; mapsUrl?: string };
+export type KtmRecommended = { name: string; query: string; note?: string };
+export type KtmData = { updated: string; source: string; bikes: KtmBike[]; dealers: KtmDealer[]; recommended?: KtmRecommended[] };
 
 /** A GitHub job checks DPMC's site every day and saves any new price, model or photo to this file. */
 export const KTM_DATA_URL = 'https://raw.githubusercontent.com/rameshktm250-art/RideLink/main/src/lib/ktm/ktm-lk.json';

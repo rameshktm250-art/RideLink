@@ -16,7 +16,8 @@ import Offline from './pages/Offline';
 import { EdgeBack } from './components/EdgeBack';
 import Updates from './pages/Updates';
 import DataBackup from './pages/DataBackup';
-import Ktm, { KtmBike } from './pages/Ktm';
+import Ktm, { KtmBike, KtmShop } from './pages/Ktm';
+import About from './pages/About';
 import { startUpdates } from './lib/native/updates';
 import { startRadio } from './lib/native/radio';
 startRadio(); startLiveActivity();
@@ -110,14 +111,18 @@ export default function App() {
       <OdometerSync />
       {liteNote && <div className="pop fixed inset-x-4 z-[80] mx-auto max-w-md rounded-2xl bg-black/90 px-4 py-3 text-center text-sm text-white" style={{ top: 'calc(env(safe-area-inset-top) + 70px)' }} onClick={() => setLiteNote(false)}>
         The phone closed the 3D map to save memory, so Gen3 Connect switched to the light map to keep running. Your route is back. (Settings → Map style to change.)</div>}
-      <div key={loc.pathname} className={`page-anim ${dir.current}`}>
+      {/* the map stays alive under every other tab: coming back to it no longer rebuilds (reloads) the whole map */}
+      <div className={`map-keep ${loc.pathname === '/' ? '' : 'away'}`} aria-hidden={loc.pathname !== '/'}><NavigatePage /></div>
+      {loc.pathname !== '/' && <div key={loc.pathname} className={`page-anim ${dir.current}`}>
       <Routes location={loc}>
-        <Route path="/" element={<NavigatePage />} />
+        <Route path="/" element={null} />
         <Route path="/garage" element={<Garage />} />
         <Route path="/connect" element={<Connect />} />
         <Route path="/places" element={<Places />} />
         <Route path="/ktm" element={<Ktm />} />
         <Route path="/ktm/bike/:id" element={<KtmBike />} />
+        <Route path="/ktm/shop/:id" element={<KtmShop />} />
+        <Route path="/about" element={<About />} />
         <Route path="/rides" element={<Rides />} />
         <Route path="/maintenance" element={<Maintenance />} />
         <Route path="/settings" element={<Settings />} />
@@ -126,8 +131,8 @@ export default function App() {
         <Route path="/data" element={<DataBackup />} />
         <Route path="*" element={<Redirect to="/" replace />} />
       </Routes>
-      </div>
-      {!navigating && !(previewing && loc.pathname === '/') && !loc.pathname.startsWith('/ktm/bike') && <BottomNav />}
+      </div>}
+      {!navigating && !(previewing && loc.pathname === '/') && !/^\/(ktm\/(bike|shop)|about)/.test(loc.pathname) && <BottomNav />}
       <OfflineJobPill />
       <EdgeBack />
     </>

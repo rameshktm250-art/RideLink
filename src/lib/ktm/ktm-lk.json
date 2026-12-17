@@ -74,23 +74,27 @@
         "Sales"
       ],
       "lat": 6.0535,
-      "lng": 80.221
+      "lng": 80.221,
+      "district": "Galle",
+      "province": "Southern"
     },
     {
       "id": "ktm-peliyagoda",
       "name": "KTM Peliyagoda",
       "address": "No. 389, Negombo Road, Peliyagoda",
-      "phone": "0114700600",
+      "phone": "0770778051",
       "tags": [
         "Showroom",
         "Sales"
       ],
       "lat": 6.969,
-      "lng": 79.886
+      "lng": 79.886,
+      "district": "Gampaha",
+      "province": "Western"
     },
     {
       "id": "dpmc-matara",
-      "name": "DPMC outlet · Matara",
+      "name": "DPMC outlet \u00b7 Matara",
       "address": "Thalaramba, Kamburugamuwa, Matara",
       "phone": "0414700600",
       "tags": [
@@ -98,106 +102,133 @@
         "Parts"
       ],
       "lat": 5.9439,
-      "lng": 80.4963
+      "lng": 80.4963,
+      "district": "Matara",
+      "province": "Southern"
     },
     {
       "id": "dpmc-maligawatta",
-      "name": "DPMC outlet · Maligawatta",
+      "name": "DPMC outlet \u00b7 Maligawatta",
       "address": "No. 251, Sri Saddharma Mawatha, Colombo 10",
       "phone": "0114700410",
       "tags": [
         "Parts"
       ],
       "lat": 6.939,
-      "lng": 79.87
+      "lng": 79.87,
+      "district": "Colombo",
+      "province": "Western"
     },
     {
       "id": "dpmc-madapatha",
-      "name": "DPMC outlet · Madapatha",
+      "name": "DPMC outlet \u00b7 Madapatha",
       "address": "Facilities Complex 1, Jamburaliya, Madapatha, Piliyandala",
       "phone": "0114700600",
       "tags": [
         "Parts"
       ],
       "lat": 6.784,
-      "lng": 79.929
+      "lng": 79.929,
+      "district": "Colombo",
+      "province": "Western"
     },
     {
       "id": "dpmc-negombo",
-      "name": "DPMC outlet · Negombo",
+      "name": "DPMC outlet \u00b7 Negombo",
       "address": "No. 394, Colombo Road, Negombo",
       "phone": "0314783207",
       "tags": [
         "Parts"
       ],
       "lat": 7.196,
-      "lng": 79.87
+      "lng": 79.87,
+      "district": "Gampaha",
+      "province": "Western"
     },
     {
       "id": "dpmc-yakkala",
-      "name": "DPMC outlet · Yakkala",
+      "name": "DPMC outlet \u00b7 Yakkala",
       "address": "No. 83, Kandy Road, Yakkala",
       "phone": "0334700600",
       "tags": [
         "Parts"
       ],
       "lat": 7.087,
-      "lng": 80.031
+      "lng": 80.031,
+      "district": "Gampaha",
+      "province": "Western"
     },
     {
       "id": "dpmc-ratnapura",
-      "name": "DPMC outlet · Ratnapura",
+      "name": "DPMC outlet \u00b7 Ratnapura",
       "address": "No. 222/2, Colombo Road, Ratnapura",
       "phone": "0457700603",
       "tags": [
         "Parts"
       ],
       "lat": 6.692,
-      "lng": 80.388
+      "lng": 80.388,
+      "district": "Ratnapura",
+      "province": "Sabaragamuwa"
     },
     {
       "id": "dpmc-kandy",
-      "name": "DPMC outlet · Kandy",
+      "name": "DPMC outlet \u00b7 Kandy",
       "address": "No. 249/B, Katugastota Road, Kandy",
       "phone": "0814784051",
       "tags": [
         "Parts"
       ],
       "lat": 7.305,
-      "lng": 80.631
+      "lng": 80.631,
+      "district": "Kandy",
+      "province": "Central"
     },
     {
       "id": "dpmc-kurunegala",
-      "name": "DPMC outlet · Kurunegala",
+      "name": "DPMC outlet \u00b7 Kurunegala",
       "address": "Puttalam Road, Kurunegala",
       "phone": "0334700600",
       "tags": [
         "Parts"
       ],
       "lat": 7.487,
-      "lng": 80.356
+      "lng": 80.356,
+      "district": "Kurunegala",
+      "province": "North Western"
     },
     {
       "id": "dpmc-jaffna",
-      "name": "DPMC outlet · Jaffna",
+      "name": "DPMC outlet \u00b7 Jaffna",
       "address": "No. 61, Palaly Road, Jaffna",
       "phone": "0214927015",
       "tags": [
         "Parts"
       ],
       "lat": 9.678,
-      "lng": 80.02
+      "lng": 80.02,
+      "district": "Jaffna",
+      "province": "Northern"
     },
     {
       "id": "dpmc-kokuvil",
-      "name": "DPMC outlet · Kokuvil",
+      "name": "DPMC outlet \u00b7 Kokuvil",
       "address": "No. 405, Brown Road, Kokuvil East",
       "phone": "0214700601",
       "tags": [
         "Parts"
       ],
       "lat": 9.69,
-      "lng": 80.009
+      "lng": 80.009,
+      "district": "Jaffna",
+      "province": "Northern"
+    }
+  ],
+  "recommended": [
+    {
+      "name": "EFI Bike House",
+      "query": "EFI Bike House Sri Lanka",
+      "note": "KTM service \u00b7 parts \u00b7 EFI tuning"
     }
   ]
 }

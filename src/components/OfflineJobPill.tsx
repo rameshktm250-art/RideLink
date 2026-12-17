@@ -6,7 +6,8 @@ export function OfflineJobPill() {
   const job = useOfflineJob();
   const loc = useLocation();
   const go = useNavigate();
-  if (loc.pathname === '/offline') return null;
+  // on the map the download shows as a ring around the ••• button instead (never over other buttons)
+  if (loc.pathname === '/offline' || loc.pathname === '/') return null;
   if (!job.running && !job.msg) return null;
   const pct = job.prog ? Math.floor((job.prog.done / Math.max(1, job.prog.total)) * 100) : 0;
   return (

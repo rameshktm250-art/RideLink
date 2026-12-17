@@ -1,3 +1,4 @@
+import { useConnectivity } from '../lib/native/connectivity';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useIsDark } from '../lib/theme';
 import type { LatLng } from '../lib/geo';
@@ -50,7 +51,9 @@ const dot = (color: string, size = 18) => {
 export function MapView(p: Props) {
   const isDark = useIsDark();
   useSettings((s) => s.engine); // re-render on engine change
-  const e = engine();
+  // no signal + a downloaded offline map: Google can't draw anything, so show the free map from the saved tiles
+  const offlineSwap = useConnectivity((c) => !c.online && c.packs.some((pk) => pk.complete));
+  const e = engine() === 'google' && offlineSwap ? 'osm' : engine();
   const [renderer, setR] = useState<Renderer>(getRenderer);
   const [failNote, setFailNote] = useState('');
   const [gen, setGen] = useState(0);

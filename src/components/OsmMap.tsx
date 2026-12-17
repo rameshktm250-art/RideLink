@@ -102,15 +102,13 @@ export default function OsmMap(p: OsmMapProps) {
     try {
       m = new maplibregl.Map({
         container: el.current, style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': p.dark ? '#1b1d22' : '#ece8df' } }] },
-        center: ll(p.position ?? DEFAULT_CENTRE), zoom: 14, attributionControl: { compact: true, customAttribution: '© OpenStreetMap contributors · OpenFreeMap' },
+        center: ll(p.position ?? DEFAULT_CENTRE), zoom: 14, attributionControl: false, // credits are on the About page (7F)
         pitchWithRotate: true, dragRotate: true, fadeDuration: 150,
         // memory: a 3x iPhone canvas is ~2.3x the pixels of 2x and was enough for iOS to close the web view
         pixelRatio: Math.min(window.devicePixelRatio || 1, 2), maxTileCacheSize: 40, maxPitch: 60, renderWorldCopies: false, refreshExpiredTiles: false, canvasContextAttributes: { antialias: false, powerPreference: 'low-power' } as any,
       });
     } catch (e: any) { setErr(e?.message ?? 'WebGL is not available'); cb.current.onFail?.(`WebGL: ${e?.message ?? e}`); return; }
     map.current = m;
-    // keep the map credit as a small (i) that opens on tap, so it never sits over the floating buttons
-    m.once('load', () => m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
     // only real finger/mouse gestures carry originalEvent; our own easeTo calls do not
     const userMove = (e: any) => { if (e?.originalEvent && !freeCam.current) { freeCam.current = true; cb.current.onFreeCamera?.(true); } };
     m.on('rotate', () => turnMarker());

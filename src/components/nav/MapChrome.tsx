@@ -235,8 +235,10 @@ export function MapSwitch({ google, onSwitch }: { google: boolean; onSwitch: () 
 
 // ───────────── home map: compact floating menus (Dec 2026 mockup) ─────────────
 /** One round button that opens a short list of round buttons with labels (up or down). Tap outside to close. */
-export function FloatMenu({ open, onOpen, icon, label, items, dir, accent, style }: {
+export function FloatMenu({ open, onOpen, icon, label, items, dir, accent, style, ring }: {
   open: boolean; onOpen: (o: boolean) => void; icon: React.ReactNode; label: string; dir: 'up' | 'down'; accent?: boolean;
+  /** progress ring around the button (0–1), e.g. an offline map downloading; 1 = done (glows); -1 = stopped / needs a look (amber) */
+  ring?: number | null;
   items: { key: string; label: string; icon: React.ReactNode; on?: boolean; onClick: () => void }[];
   style: React.CSSProperties;
 }) {
@@ -250,8 +252,14 @@ export function FloatMenu({ open, onOpen, icon, label, items, dir, accent, style
             <span className={`fm-ic ${it.on ? 'on' : ''}`}>{it.icon}</span>
           </button>
         ))}
-        <button className={`fm-btn press ${accent ? 'acc' : ''} ${open ? 'open' : ''}`} onClick={() => onOpen(!open)} aria-expanded={open} aria-label={open ? `Close ${label}` : label}>
+        <button className={`fm-btn press relative ${accent ? 'acc' : ''} ${open ? 'open' : ''}`} onClick={() => onOpen(!open)} aria-expanded={open} aria-label={open ? `Close ${label}` : ring != null ? `${label}, offline map ${ring < 0 ? 'stopped' : ring >= 1 ? 'ready' : `${Math.floor(ring * 100)}%`}` : label}>
           {open ? <Icon name="close" size={21} /> : icon}
+          {ring != null && !open && (
+            <svg className={`fm-ring ${ring < 0 ? 'warn' : ring >= 1 ? 'done' : ''}`} viewBox="0 0 54 54" aria-hidden>
+              <circle cx="27" cy="27" r="25" className="track" />
+              <circle cx="27" cy="27" r="25" className="bar" style={{ strokeDashoffset: ring < 0 ? 0 : 157.1 * (1 - Math.min(1, Math.max(0.02, ring))) }} />
+            </svg>
+          )}
         </button>
       </div>
     </>
@@ -317,4 +325,45 @@ export function MusicBubble() {
       <span className="eq"><i /><i /><i /></span>
     </button>
   );
+}
+
+/** ••• button. Ring: orange while an offline map downloads, green when an offline area is ready, amber if a download stopped. */
+export function DotsFab({ onClick, ring, ready, style, label = 'Map tools' }: { onClick: () => void; ring?: number | null; ready?: boolean; style: React.CSSProperties; label?: string }) {
+  const warn = ring != null && ring < 0;
+  const full = ring == null && ready;
+  const val = warn ? 1 : ring != null ? Math.min(1, Math.max(0.02, ring)) : full ? 1 : 0;
+  return (
+    <button className="mfab press absolute z-20" style={style} onClick={onClick}
+      aria-label={`${label}${ring != null && ring >= 0 && ring < 1 ? `, offline map ${Math.floor(ring * 100)}%` : full ? ', offline map ready' : warn ? ', offline download stopped' : ''}`}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+      {(ring != null || full) && (
+        <svg className={`fm-ring ${warn ? 'warn' : full ? 'ok' : ring! >= 1 ? 'done' : ''}`} viewBox="0 0 54 54" aria-hidden>
+          <circle cx="27" cy="27" r="25" className="track" />
+          <circle cx="27" cy="27" r="25" className="bar" style={{ strokeDashoffset: 157.1 * (1 - val) }} />
+        </svg>
+      )}
+    </button>
+  );
+}
+
+export type ToolTile = { key: string; label: string; sub?: string; icon: React.ReactNode; on?: boolean; onClick: () => void };
+/** Half sheet with big tiles (2 per row): one tap each, easy with gloves. */
+export function ToolsSheet({ open, onClose, title, accent, tiles }: { open: boolean; onClose: () => void; title: string; accent: string; tiles: ToolTile[] }) {
+  if (!open) return null;
+  return createPortal(
+    <div className="tsheet-dim" onClick={onClose}>
+      <div className="tsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`${title} ${accent}`}>
+        <div className="tsheet-grab" />
+        <div className="tsheet-title">{title} <b>{accent}</b></div>
+        <div className="tsheet-grid">
+          {tiles.map((t, i) => (
+            <button key={t.key} className={`tsheet-tile press ${t.on ? 'on' : ''}`} style={{ animationDelay: `${i * 25}ms` }} onClick={() => { onClose(); t.onClick(); }}>
+              <span className="tsheet-ic">{t.icon}</span>
+              <span className="tsheet-l">{t.label}</span>
+              {t.sub && <span className="tsheet-s">{t.sub}</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>, document.body);
 }

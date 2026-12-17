@@ -53,9 +53,8 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
   useEffect(() => {
     if (!open) return;
     setClosing(false);
-    const r = document.querySelector('[aria-label="Account"]:not([role="dialog"])')?.getBoundingClientRect();
-    const top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0) + 8;
-    if (r) setOrigin(`${r.left + r.width / 2}px ${r.top + r.height / 2 - top}px`);
+    // the card sits just above your photo (bottom right): grow out of it
+    setOrigin('94% 112%');
   }, [open]);
   const close = () => { setClosing(true); setTimeout(() => { setClosing(false); onClose(); }, 230); };
   useEffect(() => { if (open) { setName(rider?.name ?? ''); setSaved(false); setEditing(false); } }, [open, rider?.id]); // eslint-disable-line
@@ -66,9 +65,10 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
   const styleName = { default: 'Default', satellite: 'Satellite', terrain: 'Terrain' }[st.mapStyle ?? 'default'];
   const Row = ({ icon, label, right, rightCls = 'text-muted', onClick, accent }: { icon: string; label: string; right?: string; rightCls?: string; onClick: () => void; accent?: boolean }) => (
     <button className="pm-row press" onClick={onClick}>
-      <Icon name={icon as any} size={22} className={accent ? 'text-accent' : ''} />
+      <span className="pm-ic"><Icon name={icon as any} size={18} /></span>
       <span className="flex-1 text-left">{label}</span>
       {right && <span className={`text-xs font-semibold ${rightCls}`}>{right}</span>}
+      <Icon name="chevronRight" size={15} className="text-muted" />
     </button>
   );
 
@@ -125,8 +125,9 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
         <div className="pm-group">
           <Row icon="user" label="Your profile & riders" accent onClick={() => to('/settings')} />
           <button className="pm-row press" onClick={() => to('/garage')}>
-            <Icon name="bike" size={22} className="text-accent" /><span className="flex-1 text-left">My bike (Garage)</span>
+            <span className="pm-ic"><Icon name="bike" size={18} /></span><span className="flex-1 text-left">My bike (Garage)</span>
             {bike && <span className="text-xs font-semibold text-muted">{bikeModel?.short ?? ''}</span>}
+            <Icon name="chevronRight" size={15} className="text-muted" />
           </button>
           <Row icon="bluetooth" label="Dashboard (TFT)" accent right={dashLabel[0]} rightCls={dashLabel[1]} onClick={() => to('/connect')} />
         </div>
@@ -136,8 +137,9 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
           <Row icon="pin" label="Saved places" onClick={() => to('/places')} />
           <Row icon="map" label="Map type" right={styleName} onClick={() => { onClose(); onMapType?.(); }} />
           <Row icon="download" label="Offline maps" right={st.useOffline === false ? 'Off' : 'On'} onClick={() => to('/offline')} />
+          <Row icon="info" label="About Gen3 Connect" onClick={() => to('/about')} />
           <button className="pm-row press" onClick={() => setThemeOpen((v) => !v)} aria-expanded={themeOpen}>
-            <Icon name="sun" size={22} />
+            <span className="pm-ic"><Icon name="sun" size={18} /></span>
             <span className="flex-1 text-left">Theme</span>
             <span className="text-xs font-semibold text-muted">{st.theme === 'auto' ? 'Auto' : st.theme === 'light' ? 'Light' : 'Dark'}</span>
             <Icon name="chevronDown" size={16} className={`text-muted transition-transform duration-300 ${themeOpen ? 'rotate-180' : ''}`} />

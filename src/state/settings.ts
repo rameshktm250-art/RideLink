@@ -8,6 +8,8 @@ interface Settings {
   theme: 'auto' | 'dark' | 'light';
   units: Units;
   voice: boolean;
+  /** tapping a place / Go now starts turn-by-turn at once (fastest route), no preview step */
+  directNav: boolean;
   preferTwoWheeler: boolean;
   avoidHighways: boolean;
   avoidTolls: boolean;
@@ -61,7 +63,7 @@ interface Settings {
 
 const KEY = 'rl.settings';
 const defaults = {
-  theme: 'auto' as Settings['theme'], units: 'metric' as Units, voice: true, preferTwoWheeler: true,
+  theme: 'auto' as Settings['theme'], units: 'metric' as Units, voice: true, directNav: false, preferTwoWheeler: true,
   avoidHighways: true, avoidTolls: true, avoidFerries: false, region: 'lk',
   bikeLegalOnly: true, trafficAware: true, trafficLayer: false, mapType: 'roadmap' as const, mapStyle: 'default' as Settings['mapStyle'], buildings3d: true, showPois: true, noBikeRoads: true, routeSource: 'osm' as Settings['routeSource'], useOffline: true, offlineWifiOnly: false, accent: '#ff6600', activeBikeId: '', v: 5, engine: 'osm' as const, rpmMax: 12000, redlineRpm: 10000, riderName: '', activeRiderId: '', speedScaleKmh: 160, autoRecord: true,
   widgets: { eta: true, remaining: true, speed: true, tft: false },

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import { useKtm, refreshKtm, lkr, updatedLabel, type KtmBike, type KtmDealer } from '../lib/ktm/data';
 import { useNav } from '../state/nav';
+import { useSettings } from '../state/settings';
 import { haversine } from '../lib/geo';
 import { Icon } from '../components/Icon';
+import { useKtmShops, refreshGoogleShops, mergeShops, score } from '../lib/ktm/google';
+import { createPortal } from 'react-dom';
 
 type Seg = 'riders' | 'bikes' | 'dealers';
 const SEGS: { k: Seg; label: string }[] = [{ k: 'riders', label: 'Riders' }, { k: 'bikes', label: 'Bikes' }, { k: 'dealers', label: 'Dealers' }];
@@ -26,14 +27,17 @@ export function BikeArt({ className, style }: { className?: string; style?: Reac
   );
 }
 
-/** The real DPMC photo of the model; the drawing stays only if the photo cannot load (no internet) */
+/** The real DPMC photo of the model: our daily copy online, the copy inside the app offline, the drawing as a last resort */
 export function BikePhoto({ bike, className, style }: { bike: KtmBike; className?: string; style?: React.CSSProperties }) {
-  const [ok, setOk] = useState<boolean | null>(null);
+  const srcs = [bike.image, `${import.meta.env.BASE_URL}ktm-photos/${bike.id}.png`];
+  const [i, setI] = useState(0);
+  const [ok, setOk] = useState(false);
+  if (i >= srcs.length) return <BikeArt className={className} style={style} />;
   return (
     <>
-      {ok !== true && <BikeArt className={className} style={style} />}
-      <img src={bike.image} alt={`KTM ${bike.name}`} className={className} style={{ ...style, objectFit: 'contain', display: ok === true ? undefined : 'none' }}
-        onLoad={() => setOk(true)} onError={() => setOk(false)} loading="lazy" />
+      {!ok && <BikeArt className={className} style={{ ...style, opacity: 0.35 }} />}
+      <img key={srcs[i]} src={srcs[i]} alt={`KTM ${bike.name}`} className={`${className ?? ''} kphoto ${ok ? 'in' : ''}`} style={{ ...style, objectFit: 'contain', ...(ok ? {} : { position: 'absolute', opacity: 0 }) }}
+        onLoad={() => setOk(true)} onError={() => { setOk(false); setI((n) => n + 1); }} decoding="async" />
     </>
   );
 }
@@ -60,20 +64,52 @@ export default function Ktm() {
 }
 
 function Riders() {
+  const [plan, setPlan] = useState(false);
   return (
     <div className="space-y-3">
       <div className="kcard kride">
         <div className="kdate"><b>{new Date().getDate()}</b><span>{new Date().toLocaleDateString('en-GB', { weekday: 'short' }).toUpperCase()}</span></div>
         <div className="min-w-0 flex-1"><b>Group rides</b><span>Plan a ride and other KTM riders can join</span></div>
-        <span className="kgo dim"><Icon name="plus" size={17} /></span>
+        <button className="kgo press" onClick={() => setPlan(true)} aria-label="Plan a group ride"><Icon name="plus" size={17} /></button>
       </div>
       <div className="kcard kempty">
         <div className="kempty-ic"><Icon name="user" size={26} /></div>
         <b>Riders community is almost here</b>
-        <span>Photo posts, likes, comments, group rides and a bike badge on every profile. It goes live as soon as the community server (Firebase) is switched on.</span>
+        <span>Photo posts, likes, comments and a bike badge on every profile go live when the community server (Firebase) is switched on. Group rides already work: plan one and share it.</span>
       </div>
+      <GroupRide open={plan} onClose={() => setPlan(false)} />
     </div>
   );
+}
+
+function GroupRide({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const [f, setF] = useState({ date: tomorrow, time: '06:00', meet: '', to: '', note: '' });
+  if (!open) return null;
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  const text = () => {
+    const d = new Date(`${f.date}T${f.time}`);
+    return `🏍️ KTM group ride\n📅 ${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })} · ${d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}\n📍 Meet at: ${f.meet || '—'}\n🏁 Ride to: ${f.to || '—'}${f.note ? `\n📝 ${f.note}` : ''}\n\nPlanned with Gen3 Connect`;
+  };
+  const post = async () => {
+    const t = text();
+    if (navigator.share) { try { await navigator.share({ text: t }); onClose(); return; } catch { /* cancelled */ return; } }
+    window.open(`https://wa.me/?text=${encodeURIComponent(t)}`, '_blank'); onClose();
+  };
+  return createPortal(
+    <div className="tsheet-dim" onClick={onClose}>
+      <div className="tsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Plan a group ride">
+        <div className="tsheet-grab" />
+        <div className="tsheet-title">Plan a <b>group ride</b></div>
+        <label className="as-name"><span>Date</span><input type="date" value={f.date} onChange={set('date')} /></label>
+        <label className="as-name !mt-2"><span>Start time</span><input type="time" value={f.time} onChange={set('time')} /></label>
+        <label className="as-name !mt-2"><span>Meet at</span><input value={f.meet} onChange={set('meet')} placeholder="Galle Lighthouse" /></label>
+        <label className="as-name !mt-2"><span>Ride to</span><input value={f.to} onChange={set('to')} placeholder="Ella" /></label>
+        <label className="as-name !mt-2"><span>Note</span><input value={f.note} onChange={set('note')} placeholder="Full tank, rain gear" /></label>
+        <button className="gobtn press mt-3 w-full" onClick={post}><Icon name="share" size={17} /> Share ride invite</button>
+        <p className="mt-2 text-center text-[11px] text-muted">Sends it to WhatsApp or any app. Posting inside Gen3 Connect comes with the community server.</p>
+      </div>
+    </div>, document.body);
 }
 
 function Bikes() {
@@ -135,64 +171,114 @@ function nearest(list: KtmDealer[], pos: { lat: number; lng: number } | null) {
 }
 
 const TAG: Record<string, string> = { Service: 't2', Parts: 't3', Sales: 't1', Showroom: 't1' };
-const PIN: Record<string, string> = { Service: '#3b82f6', Parts: '#a855f7', Sales: '#ff6a00', Showroom: '#ff6a00' };
+
+/** Plan a route to a shop; with "Go now" (or the direct-navigation setting) riding starts straight away. */
+export function rideTo(d: KtmDealer, now: boolean, go: (to: string) => void) {
+  const place = { id: `ktm-${d.id}`, name: d.name, address: d.address, location: { lat: d.lat, lng: d.lng } };
+  void useNav.getState().plan(place).then(() => { if (now) { const n = useNav.getState(); if (n.routes.length) n.start(); } });
+  go('/');
+}
+const stars = (r?: number) => (r ? `${'★'.repeat(Math.round(r))}${'☆'.repeat(5 - Math.round(r))} ${r.toFixed(1)}` : '');
+const dist = (km: number | null) => (km == null ? '' : km < 10 ? `${km.toFixed(1)} km` : `${Math.round(km)} km`);
+
+export function useShops() {
+  const { data } = useKtm();
+  const g = useKtmShops();
+  const pos = useNav((n) => n.position);
+  useEffect(() => { void refreshGoogleShops(pos, data.recommended); }, [!!pos]); // eslint-disable-line
+  const all = useMemo(() => {
+    const merged = mergeShops(data.dealers, g.shops);
+    // recommended shop from DPMC list or Google: flag by name
+    for (const r of data.recommended ?? []) for (const d of merged) if (d.name.toLowerCase().includes(r.name.toLowerCase())) { d.recommended = true; d.note = d.note ?? r.note; }
+    return merged.map((d) => ({ d, km: pos ? haversine(pos, d) / 1000 : null as number | null }));
+  }, [data, g.shops, pos]);
+  return { all, status: g.status, pos };
+}
 
 function Dealers() {
-  const { data } = useKtm();
-  const pos = useNav((n) => n.position);
+  const { all, status } = useShops();
   const go = useNavigate();
-  const [f, setF] = useState<'All' | 'Sales' | 'Service' | 'Parts'>('All');
-  const list = nearest(data.dealers.filter((d) => f === 'All' || d.tags.includes(f) || (f === 'Sales' && d.tags.includes('Showroom'))), pos);
-  const ride = (d: KtmDealer) => { void useNav.getState().plan({ id: `ktm-${d.id}`, name: d.name, address: d.address, location: { lat: d.lat, lng: d.lng } }); go('/'); };
+  const st = useSettings();
+  const [q, setQ] = useState('');
+  const [prov, setProv] = useState('');
+  const [dist_, setDist] = useState('');
+  const provinces = [...new Set(all.map((x) => x.d.province).filter(Boolean))].sort() as string[];
+  const districts = [...new Set(all.filter((x) => !prov || x.d.province === prov).map((x) => x.d.district).filter(Boolean))].sort() as string[];
+  const ql = q.trim().toLowerCase();
+  const list = all.filter(({ d }) => (!prov || d.province === prov) && (!dist_ || d.district === dist_) && (!ql || `${d.name} ${d.address} ${d.district ?? ''} ${d.province ?? ''}`.toLowerCase().includes(ql)))
+    .sort((a, b) => score(b.d) - score(a.d) || (a.km ?? 0) - (b.km ?? 0));
+  const top = list.find((x) => x.d.recommended);
+  const rest = list.filter((x) => x !== top);
+  const open = (d: KtmDealer) => { useKtmShops.setState({}); sessionStorage.setItem('rl.ktmShop', JSON.stringify(d)); go(`/ktm/shop/${encodeURIComponent(d.id)}`); };
   return (
     <div>
-      <div className="kchips">{(['All', 'Sales', 'Service', 'Parts'] as const).map((k) => <button key={k} className={`press ${f === k ? 'on' : ''}`} onClick={() => setF(k)}>{k}</button>)}</div>
-      <DealerMap list={list.slice(0, 6).map((x) => x.d)} pos={pos} />
-      {list.map(({ d, km }, i) => (
-        <div key={d.id} className="kcard kdeal" style={{ animationDelay: `${i * 35}ms` }}>
-          <div className="kic">{d.tags.includes('Service') ? '🔧' : '🏬'}</div>
-          <div className="min-w-0 flex-1">
-            <b>{d.name}</b><span>{d.address}</span>
-            <div className="ktags">{d.tags.map((t) => <em key={t} className={TAG[t] ?? 't1'}>{t}</em>)}</div>
+      <label className="ksearch"><Icon name="search" size={18} className="text-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search town, district or shop" /></label>
+      <div className="ksel">
+        <label><span>Province</span><select value={prov} onChange={(e) => { setProv(e.target.value); setDist(''); }}><option value="">All</option>{provinces.map((p) => <option key={p}>{p}</option>)}</select></label>
+        <label><span>District</span><select value={dist_} onChange={(e) => setDist(e.target.value)}><option value="">All</option>{districts.map((p) => <option key={p}>{p}</option>)}</select></label>
+      </div>
+      {top && (
+        <div className="krec" onClick={() => open(top.d)} role="button">
+          <span className="krec-tag">#1 RECOMMENDED</span>
+          <div className="flex items-center gap-3 pt-3">
+            <div className="kic">🔧</div>
+            <div className="min-w-0 flex-1"><b className="block truncate text-[16px]">{top.d.name}</b><span className="block truncate text-[11.5px] text-[#cfd0d6]">{top.d.note ?? top.d.tags.join(' · ')}</span>{top.d.rating && <span className="kstar">{stars(top.d.rating)}{top.d.reviews ? ` · ${top.d.reviews}` : ''}</span>}</div>
+            {top.km != null && <span className="kkm">{dist(top.km)}</span>}
           </div>
-          {km != null && <div className="kkm">{km < 10 ? km.toFixed(1) : Math.round(km)} km</div>}
-          <div className="flex flex-col gap-1.5">
-            <button className={`kgo press ${i === 0 ? '' : 'dim'}`} onClick={() => ride(d)} aria-label={`Ride to ${d.name}`}><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg></button>
-            <a className="kgo dim press" href={`tel:${d.phone}`} aria-label={`Call ${d.name}`}><Icon name="phone" size={15} /></a>
+          <div className="mt-2.5 flex gap-2" onClick={(e) => e.stopPropagation()}>
+            {top.d.phone ? <a className="kbtn press !h-10 !text-[13px]" href={`tel:${top.d.phone}`}><Icon name="phone" size={15} />Call</a> : <span className="kbtn !h-10 !text-[12px] opacity-60">No phone listed</span>}
+            <button className="kbtn acc press !h-10 !text-[13px]" onClick={() => rideTo(top.d, true, go)}><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg>Go now</button>
           </div>
         </div>
+      )}
+      {rest.map(({ d, km }, i) => (
+        <div key={d.id} className="kcard kdeal press" onClick={() => open(d)} role="button" style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}>
+          <span className="krank">#{i + (top ? 2 : 1)}</span>
+          <div className="min-w-0 flex-1">
+            <b>{d.name}</b><span>{[d.district, d.address].filter(Boolean).join(' · ')}</span>
+            <div className="ktags">{d.rating ? <em className="kstar !p-0">{stars(d.rating)}</em> : null}{d.tags.map((t) => <em key={t} className={TAG[t] ?? 't1'}>{t}</em>)}</div>
+          </div>
+          {km != null && <div className="kkm">{dist(km)}</div>}
+          <button className={`kgo press ${i === 0 && !top ? '' : 'dim'}`} onClick={(e) => { e.stopPropagation(); rideTo(d, st.directNav, go); }} aria-label={`Ride to ${d.name}`}><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg></button>
+        </div>
       ))}
-      <p className="mt-2 text-center text-[11px] text-muted">From DPMC's KTM network list. Check opening hours by phone.</p>
+      {list.length === 0 && <div className="kcard kempty"><b>No shops match</b><span>Try another district or clear the search.</span></div>}
+      <p className="mt-2 text-center text-[11px] text-muted">{status === 'loading' ? 'Getting shops, phones and ratings from Google…' : status === 'nokey' ? 'Add your Google key (Settings → Maps) to see every KTM shop with ratings and opening hours.' : status === 'error' ? 'Google shop details could not load; showing DPMC\'s KTM list.' : 'KTM network from DPMC + shops, ratings and hours from Google.'}</p>
     </div>
   );
 }
 
-function DealerMap({ list, pos }: { list: KtmDealer[]; pos: { lat: number; lng: number } | null }) {
-  const el = useRef<HTMLDivElement>(null);
-  const map = useRef<L.Map | null>(null);
-  const layer = useRef<L.LayerGroup | null>(null);
-  useEffect(() => {
-    if (!el.current || map.current) return;
-    map.current = L.map(el.current, { zoomControl: false, attributionControl: false, dragging: true, scrollWheelZoom: false });
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 18 }).addTo(map.current);
-    layer.current = L.layerGroup().addTo(map.current);
-    return () => { map.current?.remove(); map.current = null; };
-  }, []);
-  useEffect(() => {
-    const m = map.current, g = layer.current; if (!m || !g) return;
-    g.clearLayers();
-    const pts: L.LatLngExpression[] = [];
-    list.forEach((d) => {
-      const c = PIN[d.tags.find((t) => t === 'Sales' || t === 'Showroom') ?? d.tags[0]] ?? '#ff6a00';
-      L.marker([d.lat, d.lng], { icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 26], html: `<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${c};box-shadow:0 0 12px ${c}"></div>` }) }).addTo(g);
-      pts.push([d.lat, d.lng]);
-    });
-    if (pos) {
-      L.marker([pos.lat, pos.lng], { icon: L.divIcon({ className: '', iconSize: [18, 18], iconAnchor: [9, 9], html: '<div style="width:18px;height:18px;border-radius:50%;background:#fff;border:4px solid #ff6a00;box-shadow:0 0 0 7px rgba(255,106,0,.22)"></div>' }) }).addTo(g);
-      pts.unshift([pos.lat, pos.lng]);
-    }
-    if (pts.length) m.fitBounds(L.latLngBounds(pts.slice(0, pos ? 3 : 4)), { padding: [26, 26], maxZoom: 13 });
-    else m.setView([7.2, 80.4], 7);
-  }, [list, pos]);
-  return <div ref={el} className="kmap" />;
+/** One shop: photo, rating, phone, hours, Go now / Preview route */
+export function KtmShop() {
+  const go = useNavigate();
+  const { id } = useParams();
+  const { all } = useShops();
+  const found = all.find((x) => x.d.id === decodeURIComponent(id ?? ''));
+  const saved = (() => { try { return JSON.parse(sessionStorage.getItem('rl.ktmShop') || 'null') as KtmDealer | null; } catch { return null; } })();
+  const d = found?.d ?? saved;
+  const km = found?.km ?? null;
+  if (!d) return <div className="kpage"><p className="mt-20 text-center text-muted">Shop not found.</p></div>;
+  const today = d.hours?.[(new Date().getDay() + 6) % 7];
+  return (
+    <div className="kpage">
+      <button className="ibtn press mb-3" onClick={() => go(-1)} aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+      <div className="kshop-photo">{d.photo ? <img src={d.photo} alt="" /> : <span className="text-[44px]">🔧</span>}</div>
+      <div className="mt-3 flex items-start justify-between gap-3">
+        <div className="min-w-0"><h2 className="text-[22px] font-extrabold leading-tight">{d.name}</h2>{d.rating && <div className="kstar">{stars(d.rating)}{d.reviews ? ` · ${d.reviews} Google reviews` : ''}</div>}{d.recommended && <span className="krec-tag !static mt-1 inline-block !rounded-lg">RECOMMENDED</span>}</div>
+        {today && <span className="kopen">{today.split(': ').slice(1).join(': ') || today}</span>}
+      </div>
+      <div className="grp mt-3">
+        {d.phone && <a className="li" href={`tel:${d.phone}`}><i>📞</i>{d.phone.replace(/^(\d{3})(\d{3})(\d+)$/, '$1 $2 $3')}<em>Call</em></a>}
+        {d.phone && <a className="li" href={`https://wa.me/94${d.phone.replace(/^0/, '')}`}><i>💬</i>WhatsApp<em>Message</em></a>}
+        <div className="li"><i>📍</i><span className="min-w-0 flex-1 truncate">{d.address}</span><em>{dist(km)}</em></div>
+        {d.hours?.length ? <div className="li !items-start"><i>🕘</i><span className="flex-1 text-[12.5px] font-medium leading-relaxed">{d.hours.map((h) => <span key={h} className="block">{h}</span>)}</span></div> : null}
+        <div className="li"><i>🛠️</i>{d.tags.join(', ')}<em>{d.district ?? ''}</em></div>
+      </div>
+      <div className="mt-3 flex gap-2.5">
+        <button className="kbtn press" onClick={() => rideTo(d, false, go)}>Preview route</button>
+        <button className="kbtn acc press" onClick={() => rideTo(d, true, go)}><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg>Go now</button>
+      </div>
+      {d.mapsUrl && <a className="mt-3 block text-center text-[12px] text-muted underline" href={d.mapsUrl}>Open in Google Maps</a>}
+    </div>
+  );
 }

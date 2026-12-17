@@ -137,6 +137,7 @@ export default function Settings() {
 
         <section className="card divide-y divide-line px-4">
           <div className="pt-3 label">Motorcycle routing · Sri Lanka</div>
+          <Row label="Go straight to navigation" hint="Tapping a place or Go starts turn-by-turn at once on the fastest route. Off: see the route preview first."><Toggle label="Go straight to navigation" on={s.directNav} set={(v) => s.set('directNav', v)} /></Row>
           {s.engine === 'google' && <Row label="Motorcycle (two-wheeler) routes" hint="Google supports two-wheeler routing in Sri Lanka"><Toggle label="Two-wheeler routing" on={s.preferTwoWheeler} set={(v) => s.set('preferTwoWheeler', v)} /></Row>}
           <Row label="Block expressways" hint="Routes touching E-roads are never shown or sent to the dash"><span className="badge bg-sky-950 text-sky-300">Always on</span></Row>
           <Row label="Avoid toll roads" hint="Sri Lankan tolls are on the expressways"><Toggle label="Avoid tolls" on={s.avoidTolls} set={(v) => s.set('avoidTolls', v)} /></Row>

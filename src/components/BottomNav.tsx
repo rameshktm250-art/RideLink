@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import type React from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 export const tabs = [
   { to: '/', label: 'Map', d: 'M6 21c0-6 3-9 9-9V7l5 5-5 5v-3' },
@@ -22,6 +23,17 @@ export function BottomNav() {
   const { pathname } = useLocation();
   const idx = (tabs.findIndex((t) => (t.to === '/' ? pathname === '/' : pathname.startsWith(t.to)) || (t.to === '/garage' && /^\/(rides|maintenance)/.test(pathname))));
   const [named, setNamed] = useState(false);
+  const go = useNavigate();
+  // slide a finger left/right along the bar to move to the next / previous tab
+  const sw = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => { const t = e.touches[0]; sw.current = { x: t.clientX, y: t.clientY }; };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const s0 = sw.current; sw.current = null; if (!s0) return;
+    const t = e.changedTouches[0]; const dx = t.clientX - s0.x, dy = t.clientY - s0.y;
+    if (Math.abs(dx) < 36 || Math.abs(dy) > 40) return;
+    const next = Math.min(tabs.length - 1, Math.max(0, (idx < 0 ? 0 : idx) + (dx < 0 ? 1 : -1)));
+    if (next !== idx) { try { navigator.vibrate?.(8); } catch { /* */ } go(tabs[next].to); }
+  };
   const [small, setSmall] = useState(false);
   const t1 = useRef<number | undefined>(undefined);
   const t2 = useRef<number | undefined>(undefined);
@@ -39,7 +51,7 @@ export function BottomNav() {
 
   return (
     <nav className="dock" aria-label="Main">
-      <ul className={`pill-bar ${small ? 'small' : ''}`} onClick={showName}>
+      <ul className={`pill-bar ${small ? 'small' : ''}`} onClick={showName} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {tabs.map((t, i) => {
           const on = i === idx;
           return (
