@@ -1,3 +1,4 @@
+import { startLiveActivity } from './lib/native/liveActivity';
 import { OfflineJobPill } from './components/OfflineJobPill';
 import { Navigate as Redirect, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useRef } from 'react';
@@ -17,7 +18,7 @@ import Updates from './pages/Updates';
 import DataBackup from './pages/DataBackup';
 import { startUpdates } from './lib/native/updates';
 import { startRadio } from './lib/native/radio';
-startRadio();
+startRadio(); startLiveActivity();
 void startUpdates();
 import { useEffect, useState } from 'react';
 import { Splash } from './components/Splash';

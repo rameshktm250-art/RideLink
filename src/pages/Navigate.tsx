@@ -1,7 +1,7 @@
 import type { Route } from '../lib/nav/types';
 import { hasMapsKey } from '../lib/maps/loader';
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate as useRouterNavigate } from 'react-router-dom';
 import { useNav } from '../state/nav';
 import { useSettings } from '../state/settings';
 import { useCollection } from '../state/data';
@@ -36,7 +36,8 @@ import { useIsDark } from '../lib/theme';
 import { AccountButton, AccountSheet, MapTypeSheet, PasteHelp } from '../components/nav/AccountSheet';
 import { RideWeatherCard, RideWeatherChip } from '../components/nav/RideWeather';
 import { StatusStrip } from '../components/nav/StatusStrip';
-import { NorthFab, MusicFab, SoundFab, MusicPicker, WazeBanner, MapSwitch, useCurrentStreet } from '../components/nav/MapChrome';
+import { NorthFab, MusicFab, SoundFab, MusicPicker, WazeBanner, MapSwitch, useCurrentStreet, FloatMenu, MusicMini, MusicGlyph, musicTap } from '../components/nav/MapChrome';
+import { tabs as menuTabs } from '../components/BottomNav';
 import { hasMapsKey as hasGoogleKey } from '../lib/maps/loader';
 
 interface Contact { id: string; name: string; phone: string }
@@ -186,6 +187,8 @@ export default function Navigate() {
     if (r === 'copied') setToast('Copied. Paste it in WhatsApp or SMS');
     if (r === 'failed') setToast('Could not share on this phone');
   };
+  // Share button on the Lock Screen / Dynamic Island Live Activity
+  useEffect(() => { const f = () => void share(); window.addEventListener('rl:share-trip', f); return () => window.removeEventListener('rl:share-trip', f); }); // eslint-disable-line
 
   const isFav = !!nav.destination && places.items.some((p) => p.kind === 'favourite' && p.location.lat === nav.destination!.location.lat && p.location.lng === nav.destination!.location.lng);
   const toggleFav = () => {
@@ -211,6 +214,10 @@ export default function Navigate() {
   const btState: 'off' | 'bike' | 'dash' = dashLinked ? 'dash' : ble.state === 'connected' ? 'bike' : 'off';
   // speed card only while riding (mockup home has none)
   const street = useCurrentStreet(nav.position);
+  const sheetTop = snap === 'peek' ? sheetPeek : snap === 'half' ? Math.round(window.innerHeight * 0.5) : window.innerHeight;
+  const [menuOpen, setMenuOpen] = useState<'tools' | 'menu' | null>(null);
+  const go = useRouterNavigate();
+  useEffect(() => { setMenuOpen(null); }, [nav.mode, snap]);
   const NAV_TOP = 'calc(env(safe-area-inset-top) + 164px)';
   const switchMap = () => {
     if (eng === 'google') { st.set('engine', 'osm'); setToast('Free map (OpenStreetMap)'); return; }
@@ -277,7 +284,7 @@ export default function Navigate() {
   );
 
   return (
-    <div className="fixed inset-x-0 top-0" style={{ bottom: 0 }} onPointerDownCapture={() => { void askCompass(); }}>
+    <div className="fixed inset-x-0 top-0" style={{ bottom: 0, ['--dock-space' as string]: 'env(safe-area-inset-bottom)' }} onPointerDownCapture={() => { void askCompass(); }}>
       <MapView
         routes={nav.routes} selected={nav.selected} onSelectRoute={(i) => { nav.select(i); setOpenRoute(null); }}
         position={nav.position} accuracy={nav.accuracy} heading={heading} destination={nav.destination ?? dropped} droppedPin={!nav.destination && !!dropped} via={nav.via}
@@ -315,12 +322,31 @@ export default function Navigate() {
       </div>
 
       {/* ───────── floating buttons ───────── */}
+      {/* home map (mockup): SOS top-left · tools top-right · orange menu above the sheet. Each has its own spot. */}
       {!navigating && !preview && (
-        <Draggable storageKey="rl.mapSwitchHomePos" resetEvent="rl:speed-reset" defaultStyle={{ left: 16, top: 'calc(env(safe-area-inset-top) + 190px)' }}>
-          <MapSwitch google={eng === 'google'} onSwitch={switchMap} />
-        </Draggable>
+        <>
+          <button className="sos-fab press absolute left-4 z-20" style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }} onClick={() => setSos(true)} aria-label="Emergency SOS"><Icon name="sos" size={20} /></button>
+          <FloatMenu open={menuOpen === 'tools'} onOpen={(o) => setMenuOpen(o ? 'tools' : null)} label="Map tools" dir="down" icon={<Icon name="layers" size={21} />}
+            style={{ right: 16, top: 'calc(env(safe-area-inset-top) + 12px)' }}
+            items={[
+              { key: 'me', label: 'My location', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" className="text-accent"><path d="M12 2l7 19-7-4-7 4z" /></svg>, onClick: showMe },
+              { key: 'type', label: eng === 'google' ? (st.mapType === 'hybrid' ? 'Map view' : 'Satellite view') : 'Map type', icon: <Icon name="layers" size={19} />, onClick: () => (eng === 'google' ? st.set('mapType', st.mapType === 'hybrid' ? 'roadmap' : 'hybrid') : setMapTypeOpen(true)) },
+              { key: 'eng', label: eng === 'google' ? 'Switch to Free map' : 'Switch to Google', icon: <Icon name="map" size={19} />, onClick: switchMap },
+              ...(eng === 'google' ? [{ key: 'traffic', label: st.trafficLayer ? 'Hide traffic' : 'Show traffic', on: st.trafficLayer, icon: <Icon name="traffic" size={19} />, onClick: () => st.set('trafficLayer', !st.trafficLayer) }] : []),
+              { key: 'music', label: 'Music', icon: <MusicGlyph size={22} />, onClick: musicTap },
+            ]} />
+          {snap !== 'full' && (
+            <FloatMenu open={menuOpen === 'menu'} onOpen={(o) => setMenuOpen(o ? 'menu' : null)} label="Menu" dir="up" accent
+              icon={<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg>}
+              style={{ right: 16, bottom: `calc(${sheetTop}px + 14px + env(safe-area-inset-bottom))` }}
+              items={[...menuTabs].reverse().map((t) => ({ key: t.to, label: t.label === 'Connect' ? 'TFT' : t.label === 'Garage' ? 'My bike' : t.label, on: t.to === '/', onClick: () => go(t.to),
+                icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={t.d} /></svg> }))} />
+          )}
+          <MusicMini style={{ top: 'calc(env(safe-area-inset-top) + 68px)' }} />
+        </>
       )}
-      {!navigating ? (
+      {navigating && <MusicMini style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 14}px + env(safe-area-inset-bottom))` }} />}
+      {preview ? (
         <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: preview ? 'calc(env(safe-area-inset-top) + 130px)' : 'calc(env(safe-area-inset-top) + 62px)' }}>
           <button className={`fab press me-fab ${me ? 'on' : ''}`} onClick={showMe} aria-label="Me: show my current location"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg></button>
           {eng === 'google' && <button className={`fab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>}
@@ -328,7 +354,7 @@ export default function Navigate() {
           {eng === 'osm' && <button className="fab press" onClick={() => setMapTypeOpen(true)} aria-label="Map type"><Icon name="layers" /></button>}
           <button className="fab press !bg-red-600 !text-white" onClick={() => setSos(true)} aria-label="Emergency"><Icon name="sos" /></button>
         </div>
-      ) : (
+      ) : navigating ? (
         <>
           <Draggable storageKey="rl.northPos" resetEvent="rl:speed-reset" defaultStyle={{ left: 16, top: NAV_TOP }}>
             <NorthFab rotateDeg={heading ?? 0} onClick={() => setRecenter((n) => n + 1)} />
@@ -346,7 +372,7 @@ export default function Navigate() {
             <MapSwitch google={eng === 'google'} onSwitch={switchMap} />
           </Draggable>
         </>
-      )}
+      ) : null}
 
       {/* re-center: only shows after you move/zoom the map yourself; sits just above the speed card's home spot */}
       {navigating && freeCam && (
@@ -362,8 +388,13 @@ export default function Navigate() {
       )}
 
       {/* compact speed card: orange above your speed alert; tap to cascade open RPM / gear / stats */}
-      {showSpeed && (
-        <Draggable key={navigating ? 'nav' : 'idle'} storageKey={navigating ? 'rl.speedPosNav' : 'rl.speedPos'} resetEvent="rl:speed-reset"
+      {showSpeed && !navigating && snap !== 'full' && (
+        <div className="absolute left-0 z-20" style={{ bottom: `calc(${sheetTop}px + 18px + env(safe-area-inset-bottom))` }}>
+          <SpeedCard speedKmh={nav.liveSpeedKmh} plate={bike?.plate} simple />
+        </div>
+      )}
+      {showSpeed && navigating && (
+        <Draggable key="nav" storageKey={navigating ? 'rl.speedPosNav' : 'rl.speedPos'} resetEvent="rl:speed-reset"
           defaultStyle={navigating ? { left: 0, top: 'calc(env(safe-area-inset-top) + 236px)' } : { right: 12, bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10}px + var(--dock-space))` }}>
           <SpeedCard speedKmh={navigating ? s.speedKmh : nav.liveSpeedKmh} maxKmh={navigating ? nav.maxSpeed : undefined} plate={bike?.plate} simple />
         </Draggable>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 
-const tabs = [
+export const tabs = [
   // one matching set (24 px grid, rounded 2 px strokes, Gen 3 route-to-arrow for Navigate)
   { to: '/', label: 'Navigate', d: 'M6 21c0-5.5 6-5 6-10.5M12 3l5.2 7.4L12 8.6l-5.2 1.8z' },
   { to: '/garage', label: 'Garage', d: 'M5.5 19.5a3 3 0 100-6 3 3 0 000 6zm13 0a3 3 0 100-6 3 3 0 000 6zM3.5 11.5l5.5 1c.9-2.2 2.2-3 4.3-3h2l1.4 2.2-2.6 3.8h-3.6L9 12.5M5.5 16.5l5-1.5M18.5 16.5l-2.4-7.3M14.8 8.4h2.8' },
@@ -20,6 +20,8 @@ const PAD = 6;
  */
 export function BottomNav() {
   const { pathname } = useLocation();
+  // the home map has its own compact orange menu button instead (HomeMenu)
+  const home = pathname === '/';
   const idx = Math.max(0, tabs.findIndex((t) => (t.to === '/' ? pathname === '/' : pathname.startsWith(t.to))));
   const [collapsed, setCollapsed] = useState(false);
   const [vw, setVw] = useState(window.innerWidth);
@@ -50,6 +52,7 @@ export function BottomNav() {
   const width = collapsed ? CELL * 3 + PAD * 2 : full;
   const cell = collapsed ? CELL : (full - PAD * 2) / tabs.length;
 
+  if (home) return null;
   return (
     <nav className="dock" aria-label="Main">
       <div className={`dock-bar ${collapsed ? 'small' : ''}`} style={{ width }}

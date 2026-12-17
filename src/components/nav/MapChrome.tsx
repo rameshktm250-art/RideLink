@@ -1,5 +1,6 @@
 /** Waze-inspired map chrome (Dec 2026 mockups): music, profile, North, sound, turn banner, From/To card. */
 import { useEffect, useRef, useState } from 'react';
+import type React from 'react';
 import { createPortal } from 'react-dom';
 import type { Maneuver } from '../../lib/nav/types';
 import type { LatLng } from '../../lib/geo';
@@ -48,7 +49,7 @@ export function MusicFab() {
   const m = useMusic();
   useEffect(() => { void startMusic(); }, []);
   // first tap: pick your music app. Then: Apple Music plays / pauses right here; other apps open. Hold to change app.
-  const tap = () => { if (!m.app) m.set({ pickerOpen: true }); else if (m.app === 'apple' && m.apple.access === 'granted') void control(m.apple.playing ? 'pause' : 'play'); else void openApp(); };
+  const tap = () => musicTap();
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   return (
     <button className={`wfab press pointer-events-auto ${m.app === 'apple' && m.apple.playing ? 'on' : ''}`} onClick={tap}
@@ -229,5 +230,71 @@ export function MapSwitch({ google, onSwitch }: { google: boolean; onSwitch: () 
       <span className={`ms-tag ${google ? 'g' : ''}`}>{google ? 'GOOGLE' : 'FREE'}</span>
       <span className="ms-swap">⇄</span>
     </button>
+  );
+}
+
+// ───────────── home map: compact floating menus (Dec 2026 mockup) ─────────────
+/** One round button that opens a short list of round buttons with labels (up or down). Tap outside to close. */
+export function FloatMenu({ open, onOpen, icon, label, items, dir, accent, style }: {
+  open: boolean; onOpen: (o: boolean) => void; icon: React.ReactNode; label: string; dir: 'up' | 'down'; accent?: boolean;
+  items: { key: string; label: string; icon: React.ReactNode; on?: boolean; onClick: () => void }[];
+  style: React.CSSProperties;
+}) {
+  return (
+    <>
+      {open && <div className="fm-dim" onClick={() => onOpen(false)} />}
+      <div className={`fm ${dir}`} style={style}>
+        {open && items.map((it, i) => (
+          <button key={it.key} className="fm-item pop press" style={{ animationDelay: `${i * 30}ms` }} onClick={() => { onOpen(false); it.onClick(); }} aria-label={it.label}>
+            <span className="fm-lbl">{it.label}</span>
+            <span className={`fm-ic ${it.on ? 'on' : ''}`}>{it.icon}</span>
+          </button>
+        ))}
+        <button className={`fm-btn press ${accent ? 'acc' : ''} ${open ? 'open' : ''}`} onClick={() => onOpen(!open)} aria-expanded={open} aria-label={open ? `Close ${label}` : label}>
+          {open ? <Icon name="close" size={21} /> : icon}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** The music button: first time pick an app, after that open the floating mini player (stays in Gen3 Connect). */
+export function musicTap() {
+  void startMusic();
+  const m = useMusic.getState();
+  if (!m.app) m.set({ pickerOpen: true });
+  else m.set({ barOpen: !m.barOpen });
+}
+
+/** Compact floating mini player: cover, song, artist, previous / play-pause / next. Never opens the music app. */
+export function MusicMini({ style }: { style: React.CSSProperties }) {
+  const m = useMusic();
+  useEffect(() => { void startMusic(); }, []);
+  useEffect(() => { if (m.barOpen && m.app === 'apple' && m.apple.access !== 'granted') void pickApp('apple'); }, [m.barOpen, m.app]); // eslint-disable-line
+  if (!m.app || !m.barOpen) return null;
+  const info = MUSIC_APPS.find((a) => a.id === m.app)!;
+  const apple = m.app === 'apple';
+  const a = m.apple;
+  const ok = apple && a.access === 'granted';
+  return (
+    <div className="mm pop" style={style} role="dialog" aria-label="Music">
+      <div className="mm-art" style={ok && a.art ? { backgroundImage: `url(${a.art})` } : undefined}>{!(ok && a.art) && <AppIcon app={m.app} size={26} />}</div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[13.5px] font-bold">{ok ? a.title || 'Nothing playing' : apple ? 'Allow Apple Music' : info.name}</div>
+        <div className="truncate text-[11px] opacity-60">{ok ? a.artist || 'Apple Music' : apple ? 'Tap play to allow' : 'iPhone allows controls for Apple Music only'}</div>
+      </div>
+      {ok || apple ? (
+        <div className="mm-ctl">
+          <button className="press" onClick={() => void control('prev')} aria-label="Previous"><Icon name="skipBack" size={18} /></button>
+          <button className="mm-play press" onClick={() => (ok ? void control(a.playing ? 'pause' : 'play') : void pickApp('apple'))} aria-label={a.playing ? 'Pause' : 'Play'}>
+            {a.playing ? <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg> : <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style={{ marginLeft: 2 }}><path d="M6 4l14 8-14 8z" /></svg>}
+          </button>
+          <button className="press" onClick={() => void control('next')} aria-label="Next"><Icon name="skipForward" size={18} /></button>
+        </div>
+      ) : (
+        <button className="press rounded-full bg-white/12 px-3 py-1.5 text-[12px] font-semibold" onClick={() => void openApp()}>Open</button>
+      )}
+      <button className="press -mr-1 px-1 opacity-60" onClick={() => m.set({ barOpen: false })} onContextMenu={(e) => { e.preventDefault(); m.set({ pickerOpen: true }); }} aria-label="Close music"><Icon name="close" size={16} /></button>
+    </div>
   );
 }

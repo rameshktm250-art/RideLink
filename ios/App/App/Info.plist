@@ -43,6 +43,21 @@
 	</array>
 	<key>NSAppleMusicUsageDescription</key>
 	<string>Shows the song playing in Apple Music on the map and lets you pause or skip it while riding.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>gen3connect</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>gen3connect</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

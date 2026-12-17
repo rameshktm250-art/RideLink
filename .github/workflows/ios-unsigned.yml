@@ -54,6 +54,11 @@ jobs:
       - name: Sync web bundle into the iOS project
         run: npx cap sync ios
 
+      - name: Add the Live Activity widget extension
+        run: |
+          gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj --no-document
+          ruby tools/add_live_activity.rb
+
       - name: Resolve Swift packages
         run: xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App
 
@@ -76,6 +81,7 @@ jobs:
           test -n "$APP" || { echo "App.app not found"; find build/Build/Products -maxdepth 3; exit 1; }
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/RideLink.app
+          ls Payload/RideLink.app/PlugIns || { echo "Live Activity extension missing from the app"; exit 1; }
           zip -qry RideLink-unsigned.ipa Payload
           ls -lh RideLink-unsigned.ipa
 
