@@ -83,7 +83,7 @@ export function startLiveActivity() {
 
   // the Live Activity's buttons: Share / Mute / End
   void LA.addListener('action', ({ action }) => {
-    if (action === 'end') useNav.getState().stop(true);
+    if (action === 'end' && useNav.getState().mode === 'navigating') { useNav.getState().stop(true); useNav.setState({ destination: null, via: [], routes: [], error: null, mode: 'idle' }); }
     else if (action === 'mute') { const s = useSettings.getState(); s.set('voice', !s.voice); }
     else if (action === 'share') window.dispatchEvent(new Event('rl:share-trip'));
   }).catch(() => {});

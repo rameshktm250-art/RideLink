@@ -315,6 +315,15 @@ export default function Navigate() {
     </div>
   )) : null;
 
+  // End = one tap: the ride is saved and you are straight back on the normal map (not the route preview,
+  // where Go sits under your thumb and a second tap would start the ride again)
+  const endRide = () => {
+    if (useNav.getState().mode !== 'navigating') return;
+    nav.stop(true);
+    useNav.setState({ destination: null, via: [], routes: [], error: null, mode: 'idle' });
+    setSnap('peek');
+  };
+
   // mockup: arrival time, time + distance left, End. (Voice on/off lives in Settings.)
   const navHeader = (
     <div className="flex items-center gap-3 px-5 pb-3">
@@ -322,7 +331,7 @@ export default function Navigate() {
         <div className="nav-eta">{formatClock(new Date(s.etaMs || Date.now()))}</div>
         <div className="whitespace-nowrap text-[13px] text-muted">{formatDuration(s.remainingDurationS)} · {formatDistance(s.remainingDistanceM, st.units)}</div>
       </div>
-      <button className="nav-end press" onClick={() => nav.stop(true)}>End</button>
+      <button className="nav-end press" onPointerDown={(e) => e.stopPropagation()} onClick={endRide}>End</button>
     </div>
   );
 
