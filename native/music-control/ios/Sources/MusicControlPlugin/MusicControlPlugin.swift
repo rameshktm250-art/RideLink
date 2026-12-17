@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import MediaPlayer
+import AVFoundation
 import Capacitor
 
 /// Music for the map screen:
@@ -17,7 +18,8 @@ public class MusicControlPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "appleState", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestApple", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "appleControl", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "openApp", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "openApp", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "otherAudio", returnType: CAPPluginReturnPromise)
     ]
     private var watching = false
     private static let urls: [String: String] = ["apple": "music://", "spotify": "spotify://", "youtubeMusic": "youtubemusic://"]
@@ -99,5 +101,11 @@ public class MusicControlPlugin: CAPPlugin, CAPBridgedPlugin {
             guard let s = MusicControlPlugin.urls[app], let u = URL(string: s) else { call.reject("Unknown app"); return }
             UIApplication.shared.open(u, options: [:]) { ok in call.resolve(["opened": ok]) }
         }
+    }
+
+    /// Is any other app playing sound right now (Spotify, YouTube Music, Apple Music…)? iOS tells every app this.
+    @objc func otherAudio(_ call: CAPPluginCall) {
+        let session = AVAudioSession.sharedInstance()
+        call.resolve(["playing": session.isOtherAudioPlaying || session.secondaryAudioShouldBeSilencedHint])
     }
 }

@@ -36,7 +36,7 @@ import { useIsDark } from '../lib/theme';
 import { AccountButton, AccountSheet, MapTypeSheet, PasteHelp } from '../components/nav/AccountSheet';
 import { RideWeatherCard, RideWeatherChip } from '../components/nav/RideWeather';
 import { StatusStrip } from '../components/nav/StatusStrip';
-import { NorthFab, MusicFab, SoundFab, MusicPicker, WazeBanner, MapSwitch, useCurrentStreet, FloatMenu, MusicMini, MusicGlyph, musicTap } from '../components/nav/MapChrome';
+import { NorthFab, MusicBubble, SoundFab, MusicPicker, WazeBanner, MapSwitch, useCurrentStreet, FloatMenu, MusicMini, MusicGlyph, musicTap } from '../components/nav/MapChrome';
 import { tabs as menuTabs } from '../components/BottomNav';
 import { hasMapsKey as hasGoogleKey } from '../lib/maps/loader';
 
@@ -342,7 +342,8 @@ export default function Navigate() {
               items={[...menuTabs].reverse().map((t) => ({ key: t.to, label: t.label === 'Connect' ? 'TFT' : t.label === 'Garage' ? 'My bike' : t.label, on: t.to === '/', onClick: () => go(t.to),
                 icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={t.d} /></svg> }))} />
           )}
-          <MusicMini style={{ top: 'calc(env(safe-area-inset-top) + 68px)' }} />
+          <div className="absolute left-4 z-20" style={{ top: 'calc(env(safe-area-inset-top) + 66px)' }}><MusicBubble /></div>
+          <MusicMini style={{ top: 'calc(env(safe-area-inset-top) + 66px)', left: 70 }} />
         </>
       )}
       {navigating && <MusicMini style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 14}px + env(safe-area-inset-bottom))` }} />}
@@ -364,7 +365,7 @@ export default function Navigate() {
           </Draggable>
           <div className="absolute right-4 z-10 flex flex-col gap-2.5" style={{ top: 'calc(env(safe-area-inset-top) + 124px)' }}>
             <button className="wfab press" onClick={() => share()} aria-label="Share your trip"><Icon name="share" size={22} /></button>
-            <MusicFab />
+            <MusicBubble />
             <SoundFab />
             {eng === 'google' && <button className={`wfab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>}
           </div>

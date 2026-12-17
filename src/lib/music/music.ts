@@ -20,6 +20,7 @@ interface Plugin {
   requestApple(): Promise<AppleState>;
   appleControl(o: { action: 'play' | 'pause' | 'next' | 'prev' }): Promise<AppleState>;
   openApp(o: { app: MusicApp }): Promise<{ opened: boolean }>;
+  otherAudio(): Promise<{ playing: boolean }>;
   addListener(e: 'apple', f: (s: AppleState) => void): Promise<PluginListenerHandle>;
 }
 const MC = registerPlugin<Plugin>('MusicControl');
@@ -33,23 +34,38 @@ interface Music {
   barOpen: boolean;
   apple: AppleState;
   pickerOpen: boolean;
+  /** a song is playing in any music app (the music button only shows then) */
+  playing: boolean;
   set(p: Partial<Music>): void;
 }
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } })();
 export const useMusic = create<Music>((set) => ({
-  app: saved.app ?? null, barOpen: saved.barOpen ?? false, installed: {}, apple: { access: 'prompt', playing: false }, pickerOpen: false,
+  app: saved.app ?? null, barOpen: false, installed: {}, apple: { access: 'prompt', playing: false }, pickerOpen: false, playing: false,
   set: (p) => set(p),
 }));
-useMusic.subscribe((m) => { try { localStorage.setItem(KEY, JSON.stringify({ app: m.app, barOpen: m.barOpen })); } catch { /* */ } });
+useMusic.subscribe((m) => { try { localStorage.setItem(KEY, JSON.stringify({ app: m.app })); } catch { /* */ } });
 
 let started = false;
 export async function startMusic() {
   if (started) return; started = true;
   if (!native()) { useMusic.setState({ installed: { apple: true, spotify: true, youtubeMusic: true } }); return; }
+  watchPlaying();
   try { useMusic.setState({ installed: await MC.installed() }); } catch { /* old app build without the plugin */ }
   if (useMusic.getState().app === 'apple') void refreshApple();
   try { await MC.addListener('apple', (a) => useMusic.setState({ apple: a })); } catch { /* */ }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { void MC.installed().then((i) => useMusic.setState({ installed: i })).catch(() => {}); if (useMusic.getState().app === 'apple') void refreshApple(); } });
+}
+/** Watch whether music is playing (every 3 s while Gen3 Connect is on screen) */
+function watchPlaying() {
+  const check = async () => {
+    if (document.hidden) return;
+    let any = false;
+    try { any = (await MC.otherAudio()).playing; } catch { /* older build */ }
+    const apple = useMusic.getState().apple.playing;
+    const playing = any || apple;
+    if (playing !== useMusic.getState().playing) useMusic.setState({ playing, ...(playing ? {} : { barOpen: false }) });
+  };
+  void check(); setInterval(check, 3000);
 }
 export async function refreshApple() { if (!native()) return; try { useMusic.setState({ apple: await MC.appleState() }); } catch { /* */ } }
 

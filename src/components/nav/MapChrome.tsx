@@ -298,3 +298,23 @@ export function MusicMini({ style }: { style: React.CSSProperties }) {
     </div>
   );
 }
+
+/**
+ * Appears by itself only while a song is playing: a small round button with moving orange bars.
+ * Tap it for the compact player; the player tucks itself away again after a few seconds.
+ */
+export function MusicBubble() {
+  const m = useMusic();
+  useEffect(() => { void startMusic(); }, []);
+  useEffect(() => {
+    if (!m.barOpen) return;
+    const t = setTimeout(() => useMusic.setState({ barOpen: false }), 7000);
+    return () => clearTimeout(t);
+  }, [m.barOpen, m.apple.title, m.apple.playing]);
+  if (!m.playing) return null;
+  return (
+    <button className={`mb-fab pop press pointer-events-auto ${m.barOpen ? 'on' : ''}`} onClick={() => (m.app ? m.set({ barOpen: !m.barOpen }) : m.set({ pickerOpen: true }))} aria-label="Music playing: show controls" aria-expanded={m.barOpen}>
+      <span className="eq"><i /><i /><i /></span>
+    </button>
+  );
+}
