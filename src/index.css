@@ -837,3 +837,22 @@ button[role="tab"]:active { transform: scale(.95); }
 .pm-panel .bike-chip { font-size: 11px; padding: 3px 8px 3px 5px; }
 .pm-panel .pm-group { margin-top: 4px; }
 .pm-panel > div:first-child button { font-size: 13px !important; }
+/* route card details */
+.pv { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.pv-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.pv-strip::-webkit-scrollbar { display: none; }
+.pv-pt { flex: 1; min-width: 56px; display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border-radius: 14px; background: var(--panel2); font-size: 12.5px; }
+.pv-pt.wet { box-shadow: 0 0 12px rgba(56,189,248,.35); }
+.pv-k { font: 600 10px var(--font); color: var(--muted); }
+.pv-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 11px; border-radius: 14px; background: var(--panel2); font: 500 12.5px/1.4 var(--font); }
+.pv-ic { font-size: 17px; line-height: 1.2; flex: none; }
+.pv-t { color: color-mix(in srgb, var(--fg) 78%, transparent); } .pv-t b { color: var(--fg); }
+.pv-skel { height: 120px; margin-top: 12px; border-radius: 16px; }
+.fromto small { display: block; font: 500 11px var(--font); color: var(--muted); margin-top: 1px; padding-left: 14px; }
+.area-pick { position: fixed; inset: 0; z-index: 3000; background: var(--bg); }
+.area-pick .leaflet-container { background: #1b1d22; }
+.area-pick.dark-tiles .leaflet-tile-pane { filter: invert(.92) hue-rotate(180deg) brightness(.9) contrast(.9); }
+.about-photo { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px var(--accent), 0 0 30px color-mix(in srgb, var(--accent) 60%, transparent); animation: pop .5s var(--spring) both; }
+.about-si { margin-top: 10px; font: 500 13px/1.6 "Sinhala Sangam MN", "Noto Sans Sinhala", "Iskoola Pota", var(--font); color: color-mix(in srgb, var(--fg) 62%, transparent); max-width: 30rem; }
+.about-si b { display: block; color: var(--fg); font-size: 13.5px; margin-bottom: 2px; }
+.about-track section { overflow-y: auto; justify-content: flex-start; padding-top: calc(env(safe-area-inset-top) + 90px); }

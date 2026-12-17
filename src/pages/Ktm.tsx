@@ -3,13 +3,14 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useKtm, refreshKtm, lkr, updatedLabel, type KtmBike, type KtmDealer } from '../lib/ktm/data';
 import { useNav } from '../state/nav';
 import { useSettings } from '../state/settings';
+import { ABOUT, ABOUT_PHOTO } from '../lib/aboutText';
 import { haversine } from '../lib/geo';
 import { Icon } from '../components/Icon';
 import { useKtmShops, refreshGoogleShops, mergeShops, score } from '../lib/ktm/google';
 import { DragSheet } from '../components/DragSheet';
 
 type Seg = 'about' | 'riders' | 'bikes' | 'dealers';
-const SEGS: { k: Seg; label: string }[] = [{ k: 'about', label: 'About' }, { k: 'riders', label: 'Riders' }, { k: 'bikes', label: 'Bikes' }, { k: 'dealers', label: 'Dealers' }];
+const SEGS: { k: Seg; label: string }[] = [{ k: 'bikes', label: 'Bikes' }, { k: 'dealers', label: 'Dealers' }, { k: 'riders', label: 'Riders' }, { k: 'about', label: 'About' }];
 
 /** Drawn bike, shown until (or if) the real DPMC photo cannot load */
 export function BikeArt({ className, style }: { className?: string; style?: React.CSSProperties }) {
@@ -43,7 +44,7 @@ export function BikePhoto({ bike, className, style }: { bike: KtmBike; className
 }
 
 export default function Ktm() {
-  const [seg, setSeg] = useState<Seg>(() => (sessionStorage.getItem('rl.ktmSeg') as Seg) || 'about');
+  const [seg, setSeg] = useState<Seg>(() => (sessionStorage.getItem('rl.ktmSeg') as Seg) || 'bikes');
   useEffect(() => { sessionStorage.setItem('rl.ktmSeg', seg); }, [seg]);
   useEffect(() => { void refreshKtm(); }, []);
   const idx = SEGS.findIndex((s) => s.k === seg);
@@ -66,19 +67,21 @@ export default function Ktm() {
 
 function AboutTab() {
   const go = useNavigate();
-  const cards: [string, string, string][] = [
-    ['🏍️', 'Built by a rider, for riders', 'Made in Galle by a KTM Duke 250 rider who wanted turn-by-turn arrows on the bike\'s own TFT, free, without a gadget.'],
-    ['🧭', 'Why it exists', 'Eyes on the road, not on a phone: arrows on the dash, Sri Lankan roads, offline maps where there is no signal.'],
-    ['🤝', 'A home for KTM riders here', 'Bikes and DPMC prices, dealers and service shops, and group rides with other riders.'],
-  ];
   return (
     <div>
-      <div className="kabout-hero"><b>Gen3 Connect</b><span>Turn-by-turn on your KTM Gen 3 TFT · made in Galle</span></div>
-      {cards.map(([e, t, d], i) => (
-        <div key={t} className="kcard !items-start" style={{ animationDelay: `${i * 50}ms` }}><div className="kic">{e}</div><div className="min-w-0 flex-1"><b>{t}</b><span className="!whitespace-normal leading-snug">{d}</span></div></div>
+      <div className="kabout-hero flex items-center gap-3">
+        <img src={ABOUT_PHOTO} alt="RoMi" className="h-14 w-14 shrink-0 rounded-full object-cover shadow-[0_0_0_2px_#fff,0_0_16px_rgba(255,106,0,.6)]" />
+        <div className="min-w-0"><b>Gen3 Connect</b><span>A free fan project by RoMi · made in Galle</span></div>
+      </div>
+      {ABOUT.map((t, i) => (
+        <div key={t.key} className="kcard !block" style={{ animationDelay: `${i * 50}ms` }}>
+          <b className="!text-[14.5px]">{t.title}</b>
+          <span className="mt-1 !whitespace-normal leading-snug">{t.en}</span>
+          <div className="about-si !mt-2 !text-left">{t.si}</div>
+        </div>
       ))}
-      <button className="kbtn acc press mt-1 w-full" onClick={() => go('/about')}>Read the full story</button>
-      <p className="mt-3 text-center text-[10.5px] leading-relaxed text-muted">Map data © OpenStreetMap contributors · OpenFreeMap · Valhalla · Google Maps. Prices and dealers from DPMC. Independent app, not made by or connected with KTM or DPMC.</p>
+      <button className="kbtn acc press mt-1 w-full" onClick={() => go('/about')}>Open the story</button>
+      <p className="mt-3 text-center text-[10.5px] leading-relaxed text-muted">Map data © OpenStreetMap contributors · OpenFreeMap · Valhalla · Google Maps. Prices and dealers from DPMC. Independent fan project, not made by or connected with KTM or DPMC.</p>
     </div>
   );
 }

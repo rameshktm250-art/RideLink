@@ -14,6 +14,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { Sheet, Expand, type Snap } from '../components/Sheet';
 import { useOfflineJob } from '../lib/maps/offlineJob';
 import { AddShortcut } from '../components/nav/AddShortcut';
+import { PreviewInfo } from '../components/nav/PreviewInfo';
 import { useConnectivity } from '../lib/native/connectivity';
 import { SearchOverlay } from '../components/nav/SearchOverlay';
 import { RouteCard } from '../components/nav/RouteCard';
@@ -215,7 +216,7 @@ export default function Navigate() {
   const then = route?.steps[s.stepIndex + 2];
   const next = route?.steps[s.stepIndex + 1];
   const thenGap = then && next ? Math.max(0, then.startAlongM - next.startAlongM) : undefined;
-  const sheetPeek = navigating ? 92 : preview ? (route ? 128 : 84) : more ? 180 : 124;
+  const sheetPeek = navigating ? 92 : preview ? (route ? 330 : 84) : more ? 180 : 124;
   // a new route opens the sheet like the mockup: route source, routes and Start all visible
   useEffect(() => { if (preview && nav.routes.length) setSnap('peek'); }, [preview, nav.routes.length]); // eslint-disable-line
   const btState: 'off' | 'bike' | 'dash' = dashLinked ? 'dash' : ble.state === 'connected' ? 'bike' : 'off';
@@ -289,6 +290,7 @@ export default function Navigate() {
           <button className="gobtn press" onClick={(e) => { e.stopPropagation(); void askCompass(); nav.start(); }}><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg> Go</button>
         </div>
       )}
+      {route && snap === 'peek' && <div onPointerDown={(e) => e.stopPropagation()}><PreviewInfo route={route} /></div>}
     </div>
   ) : null;
 
@@ -327,6 +329,7 @@ export default function Navigate() {
               {preview && <button className="fromto press pointer-events-auto w-full" onClick={() => setSearchOpen(true)}>
                 <span><i />Your location</span>
                 <b className="truncate"><i />{nav.destination?.name}</b>
+                {nav.destination?.address && nav.destination.address !== nav.destination.name && <small className="truncate">{nav.destination.address}</small>}
               </button>}
               {/* mockup: just the search bar and your avatar. Paste lives in search; profile, bike and signal in the avatar menu. */}
               <div className="flex items-start gap-2">
