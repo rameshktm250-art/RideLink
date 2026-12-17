@@ -26,7 +26,7 @@ export default function Maintenance() {
   const myRecs = records.items.filter((r) => r.bikeId === bike?.id).sort((a, b) => b.date.localeCompare(a.date));
   const stats = useMemo(() => fuelStats(myFuel), [myFuel]);
 
-  if (!bike) return (<><PageHeader title="Service" sub="Maintenance" /><Page><div className="card p-6 text-center text-sm text-muted">Add a motorcycle in the Garage first.</div></Page></>);
+  if (!bike) return (<><PageHeader title="Service log" back /><Page><div className="card p-6 text-center text-sm text-muted">Add a motorcycle in the Garage first.</div></Page></>);
 
   const seed = () => DEFAULT_ITEMS.forEach((d) => items.upsert({ ...d, id: uid(), bikeId: bike.id, lastDoneKm: bike.odometerKm, lastDoneDate: iso() }));
   const done = (i: MaintItem) => {
@@ -39,7 +39,7 @@ export default function Maintenance() {
 
   return (
     <>
-      <PageHeader title="Service" sub={`${bike.nickname} · ${bike.odometerKm.toLocaleString()} km`} />
+      <PageHeader title="Service log" back sub={`${bike.nickname} · ${bike.odometerKm.toLocaleString()} km`} />
       <Page>
         {bikes.items.length > 1 && (
           <div className="no-scrollbar flex gap-2 overflow-x-auto">{bikes.items.map((b) => <a key={b.id} href={`#/maintenance?bike=${b.id}`} className={`chip ${b.id === bike.id ? '!border-accent text-accent' : ''}`}>{b.nickname}</a>)}</div>

@@ -16,6 +16,7 @@ import Offline from './pages/Offline';
 import { EdgeBack } from './components/EdgeBack';
 import Updates from './pages/Updates';
 import DataBackup from './pages/DataBackup';
+import Ktm, { KtmBike } from './pages/Ktm';
 import { startUpdates } from './lib/native/updates';
 import { startRadio } from './lib/native/radio';
 startRadio(); startLiveActivity();
@@ -35,6 +36,7 @@ export default function App() {
   const trips = useCollection<Trip>('trips');
   const pending = useNav((n) => n.pendingTrip);
   const navigating = useNav((n) => n.mode === 'navigating');
+  const previewing = useNav((n) => n.mode === 'preview');
   // RULE: the intro plays every time the app is opened. Every start of the app plays it, including when iOS
   // closed the app in the background and it starts again (earlier builds skipped it then; that was the bug).
   const [intro, setIntro] = useState(true);
@@ -58,7 +60,7 @@ export default function App() {
   const isDark = useIsDark();
   useEffect(() => { document.documentElement.classList.toggle('dark', isDark); }, [isDark]);
   const loc = useLocation();
-  const ORDER = ['/', '/garage', '/connect', '/places', '/rides', '/settings', '/maintenance'];
+  const ORDER = ['/', '/garage', '/rides', '/maintenance', '/ktm', '/places', '/connect', '/settings'];
   const prev = useRef(loc.pathname);
   const dir = useRef<'fwd' | 'back'>('fwd');
   if (prev.current !== loc.pathname) {
@@ -114,6 +116,8 @@ export default function App() {
         <Route path="/garage" element={<Garage />} />
         <Route path="/connect" element={<Connect />} />
         <Route path="/places" element={<Places />} />
+        <Route path="/ktm" element={<Ktm />} />
+        <Route path="/ktm/bike/:id" element={<KtmBike />} />
         <Route path="/rides" element={<Rides />} />
         <Route path="/maintenance" element={<Maintenance />} />
         <Route path="/settings" element={<Settings />} />
@@ -123,7 +127,7 @@ export default function App() {
         <Route path="*" element={<Redirect to="/" replace />} />
       </Routes>
       </div>
-      {!navigating && <BottomNav />}
+      {!navigating && !(previewing && loc.pathname === '/') && !loc.pathname.startsWith('/ktm/bike') && <BottomNav />}
       <OfflineJobPill />
       <EdgeBack />
     </>

@@ -63,19 +63,20 @@ export default function Places() {
 
   return (
     <>
-      <PageHeader title="Places" sub="Saved & nearby" />
+      <PageHeader title="My places" />
       <Page>
-        <section className="grid grid-cols-2 gap-3">
-          {(['home', 'work'] as const).map((k) => {
+        <div className="label px-1 !font-bold">Favourites · tap to ride</div>
+        <section className="grid grid-cols-2 gap-2.5">
+          {(['home', 'work'] as const).map((k, i) => {
             const p = k === 'home' ? home : work;
             return (
-              <div key={k} className="card space-y-1 p-3">
-                <div className="label">{k}</div>
-                <div className="truncate font-bold">{p ? p.name : 'Not set'}</div>
-                <div className="flex gap-2 pt-1">
-                  {p && <button className="btn !min-h-10 flex-1 !px-2 text-sm" onClick={() => route(p)}>Go</button>}
-                  <button className="btn !min-h-10 flex-1 !px-2 text-sm" onClick={() => setSetting(setting === k ? null : k)}>{p ? 'Change' : 'Set'}</button>
-                </div>
+              <div key={k} className="card rise relative p-3" style={{ animationDelay: `${i * 40}ms` }}>
+                <button className="w-full text-left" onClick={() => (p ? route(p) : setSetting(k))}>
+                  <span className="kic mb-2 !h-10 !w-10 !text-[18px]">{k === 'home' ? '🏠' : '💼'}</span>
+                  <span className="block font-bold capitalize">{k}</span>
+                  <span className="block truncate text-[11.5px] text-muted">{p ? (nav.position ? formatDistance(haversine(nav.position, p.location)) : p.name) : 'Tap to set'}</span>
+                </button>
+                {p && <button className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-lg text-muted" onClick={() => setSetting(setting === k ? null : k)} aria-label={`Change ${k}`}><Icon name="edit" size={15} /></button>}
               </div>
             );
           })}
@@ -105,14 +106,14 @@ export default function Places() {
         </section>
 
         <section className="space-y-2">
-          <div className="flex items-center justify-between"><div className="label">Favourites · tap to ride there</div>
+          <div className="flex items-center justify-between"><div className="label">More favourites</div>
             <button className="qa press !py-1.5" onClick={() => setAdding(true)}><Icon name="plus" size={14} />Add favourite</button></div>
           {favs.length === 0 && <div className="card p-4 text-sm text-muted">Save the places you ride to often (your mechanic, a friend's house, a fuel station) with your own name. Search, paste a Google Maps link, or tap ☆ on a route.</div>}
           <div className="grid grid-cols-2 gap-2">
             {favs.sort((a, b) => a.ts - b.ts).map((f, i) => (
-              <div key={f.id} className="card ktm-cut rise relative overflow-hidden" style={{ animationDelay: `${i * 40}ms` }}>
+              <div key={f.id} className="card rise relative overflow-hidden" style={{ animationDelay: `${i * 40}ms` }}>
                 <button className="w-full p-3 text-left" onClick={() => route(f)}>
-                  <span className="mb-1 grid h-9 w-9 place-items-center rounded-lg bg-accent text-black"><Icon name={(f.icon as IconName) ?? 'star'} size={18} /></span>
+                  <span className="kic mb-2 !h-10 !w-10 text-accent"><Icon name={(f.icon as IconName) ?? 'star'} size={18} /></span>
                   <span className="block truncate font-extrabold">{favName(f)}</span>
                   <span className="block truncate text-[11px] text-muted">{f.label ? f.name : f.address}</span>
                   {nav.position && <span className="block text-[11px] text-accent">{formatDistance(haversine(nav.position, f.location))}</span>}

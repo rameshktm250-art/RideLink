@@ -22,18 +22,18 @@ export default function Login() {
   };
 
   return (
-    <div className="safe-t mx-auto flex min-h-full max-w-md flex-col justify-center gap-6 px-5 py-10">
+    <div className="safe-t mx-auto flex min-h-full max-w-md flex-col justify-center gap-6 px-5 py-10" style={{ background: 'radial-gradient(90% 45% at 50% 22%, rgba(255,106,0,.28), transparent 70%)' }}>
       <div>
-        <div className="mb-4"><GenIcon size={72} /></div>
+        <div className="mb-4 inline-block rounded-[24px] shadow-[0_0_40px_rgba(255,106,0,.55)]"><GenIcon size={84} /></div>
         <h1 className="text-[40px] font-extrabold leading-none">Gen3 <span className="text-accent">Connect</span></h1>
         <p className="mt-2 text-muted">Free navigation and motorcycle toolkit. No subscription, no ads, and no VIN or chassis number needed.</p>
       </div>
 
       {a.cloudAvailable ? (
         <div className="card space-y-4 p-5">
-          <div className="grid grid-cols-3 rounded-xl bg-panel2 p-1 text-sm font-bold">
+          <div className="grid grid-cols-3 rounded-[14px] bg-panel2 p-[3px] text-sm font-semibold">
             {([['in', 'Sign in'], ['up', 'Create'], ['reset', 'Reset']] as const).map(([k, l]) => (
-              <button key={k} onClick={() => { setTab(k); setMsg(null); }} className={`rounded-lg py-2 ${tab === k ? 'bg-accent text-black' : 'text-muted'}`}>{l}</button>
+              <button key={k} onClick={() => { setTab(k); setMsg(null); }} className={`rounded-[11px] py-2 transition-all duration-300 ${tab === k ? 'bg-accent text-white shadow-[0_0_14px_rgba(255,106,0,.5)]' : 'text-muted'}`}>{l}</button>
             ))}
           </div>
           <form className="space-y-3" onSubmit={(e) => {

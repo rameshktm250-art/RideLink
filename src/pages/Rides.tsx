@@ -54,29 +54,29 @@ export default function Rides() {
 
   return (
     <>
-      <PageHeader title="Timeline" sub="Your rides" />
+      <PageHeader title="Ride timeline" back />
       <Page>
         {/* record */}
-        <section className={`card ktm-cut flex items-center gap-3 p-3 ${nav.recording ? '!border-red-500' : ''}`}>
+        <section className={`card flex items-center gap-3 p-3 ${nav.recording ? 'shadow-[0_0_18px_rgba(239,68,68,.45)]' : ''}`}>
           <span className={`grid h-11 w-11 place-items-center rounded-full ${nav.recording ? 'bg-red-600 animate-pulse' : 'bg-accent'} text-black`}><Icon name={nav.recording ? 'clock' : 'play'} size={20} /></span>
           <div className="min-w-0 flex-1">
             <div className="font-extrabold uppercase">{nav.recording ? 'Recording ride…' : 'Record a ride'}</div>
             <div className="text-xs text-muted">{nav.recording ? `Started ${formatClock(new Date(nav.startedAt))} · top ${Math.round(nav.maxSpeed)} km/h` : 'Logs route, time and speed without navigation. Navigation rides are logged automatically.'}</div>
           </div>
           {nav.recording
-            ? <button className="btn btn-danger press ktm-cut !rounded-none" onClick={() => nav.stopRecording(true)}>Stop</button>
-            : <button className="btn btn-primary press ktm-cut !rounded-none" disabled={nav.mode === 'navigating'} onClick={() => nav.startRecording()}>Start</button>}
+            ? <button className="btn btn-danger press" onClick={() => nav.stopRecording(true)}>Stop</button>
+            : <button className="btn btn-primary press" disabled={nav.mode === 'navigating'} onClick={() => nav.startRecording()}>Start</button>}
         </section>
 
-        <div className="flex items-center justify-between gap-2 rounded-lg bg-panel2 px-3 py-2 text-xs">
+        <div className="flex items-center justify-between gap-2 rounded-2xl bg-panel px-3 py-2.5 text-xs">
           <span><b className="uppercase">Auto-record</b> <span className="text-muted">{st.autoRecord ? 'starts when you ride over 15 km/h, stops after 5 min parked' : 'off. Use Start to record'}</span></span>
           <button role="switch" aria-checked={st.autoRecord} aria-label="Auto-record rides" onClick={() => { st.set('autoRecord', !st.autoRecord); setTimeout(() => useNav.getState().syncAutoRecord(), 0); }}
             className={`h-7 w-12 shrink-0 rounded-full p-1 transition-colors ${st.autoRecord ? 'bg-accent' : 'border border-line bg-panel'}`}><span className={`block h-5 w-5 rounded-full bg-white shadow transition-transform duration-300 ${st.autoRecord ? 'translate-x-5' : ''}`} /></button>
         </div>
 
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-panel2 p-1" role="tablist">
+        <div className="grid grid-cols-4 gap-1 rounded-[14px] bg-panel p-[3px]" role="tablist">
           {(['day', 'trips', 'places', 'insights'] as Tab[]).map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-md py-2 text-xs font-extrabold uppercase tracking-wide transition-colors ${tab === t ? 'bg-accent text-black' : 'text-muted'}`}>{t}</button>
+            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-[11px] py-2 text-xs font-semibold capitalize transition-all duration-300 ${tab === t ? 'bg-accent text-white shadow-[0_0_14px_rgba(255,106,0,.5)]' : 'text-muted'}`}>{t}</button>
           ))}
         </div>
 
@@ -87,10 +87,10 @@ export default function Rides() {
             const dt = new Date(t), sel = t === day;
             return (
               <button key={t} role="tab" aria-selected={sel} onClick={() => { setDay(t); setOpen(null); }}
-                className={`press flex w-12 shrink-0 flex-col items-center rounded-lg py-1.5 ${sel ? 'bg-accent text-black' : 'bg-panel2'}`}>
+                className={`press flex w-14 shrink-0 flex-col items-center rounded-[14px] py-1.5 transition-all duration-300 ${sel ? 'bg-[#2e1d10] text-[#ff8a3d] shadow-[0_0_14px_rgba(255,106,0,.45)]' : 'bg-panel'}`}>
                 <span className="text-[10px] font-bold uppercase opacity-70">{dt.toLocaleDateString(undefined, { weekday: 'short' })}</span>
                 <span className="ktm-num text-xl leading-none">{dt.getDate()}</span>
-                <span className={`mt-1 h-1.5 w-1.5 rounded-full ${has.has(dayKey(t)) ? (sel ? 'bg-black' : 'bg-accent') : 'bg-transparent'}`} />
+                <span className={`mt-1 h-1.5 w-1.5 rounded-full ${has.has(dayKey(t)) ? 'bg-accent' : 'bg-transparent'}`} />
               </button>
             );
           })}
@@ -105,7 +105,7 @@ export default function Rides() {
 
         {/* the day on the map */}
         {dayRoutes.length > 0 && (
-          <div className="relative h-64 overflow-hidden rounded-xl border border-line">
+          <div className="relative h-64 overflow-hidden rounded-[22px]">
             <MapView routes={dayRoutes} selected={selIdx} onSelectRoute={(i) => setOpen(dayRoutes[i].id)} position={null} heading={null} destination={null} via={[]} pins={visitPins} following={false} bottomInset={0} />
           </div>
         )}

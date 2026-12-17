@@ -15,7 +15,7 @@ const Row = ({ label, children, hint }: { label: string; children: React.ReactNo
   <div className="flex items-center justify-between gap-3 py-3"><div><div className="font-semibold">{label}</div>{hint && <div className="text-xs text-muted">{hint}</div>}</div>{children}</div>
 );
 const Toggle = ({ on, set, label }: { on: boolean; set: (v: boolean) => void; label: string }) => (
-  <button role="switch" aria-checked={on} aria-label={label} onClick={() => set(!on)} className={`h-8 w-14 rounded-full p-1 transition ${on ? 'bg-accent' : 'bg-panel2'}`}><span className={`block h-6 w-6 rounded-full bg-white transition ${on ? 'translate-x-6' : ''}`} /></button>
+  <button role="switch" aria-checked={on} aria-label={label} onClick={() => set(!on)} className={`h-[26px] w-[44px] shrink-0 rounded-full p-[3px] transition ${on ? 'bg-accent shadow-[0_0_12px_rgba(255,106,0,.5)]' : 'bg-panel2'}`}><span className={`block h-5 w-5 rounded-full bg-white transition ${on ? 'translate-x-[18px]' : ''}`} /></button>
 );
 
 export default function Settings() {
@@ -32,13 +32,13 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="Settings" sub="Preferences" />
+      <PageHeader title="Profile & settings" back />
       <Page>
-        <section className="card p-4">
-          <div className="label">Account</div>
-          <div className="mt-1 font-bold">{user?.name}{user?.email ? ` · ${user.email}` : ''}</div>
-          <div className="text-xs text-muted">{mode === 'local' ? 'Data is stored on this device only.' : 'Synced to your free cloud account.'}</div>
-          <button className="btn mt-3 w-full" onClick={signOut}>{mode === 'local' ? 'Leave local mode' : 'Log out'}</button>
+        <section className="rise flex flex-col items-center pb-2 pt-1 text-center">
+          <div className="home-avatar !h-[78px] !w-[78px]"><div className="grid h-full w-full place-items-center rounded-full bg-panel2 text-[30px] font-extrabold">{(user?.name ?? 'R').slice(0, 1).toUpperCase()}</div></div>
+          <div className="mt-2 text-[19px] font-bold">{user?.name ?? 'Rider'}</div>
+          <div className="text-xs text-muted">{user?.email ?? ''}{user?.email ? ' · ' : ''}{mode === 'local' ? 'saved on this phone' : 'synced to your account'}</div>
+          <button className="btn press mt-3 !min-h-10 px-5 text-sm" onClick={signOut}>{mode === 'local' ? 'Leave local mode' : 'Log out'}</button>
         </section>
 
         <section className="card space-y-3 p-4">
@@ -47,7 +47,7 @@ export default function Settings() {
             {([['osm', 'OpenStreetMap', 'Free, no key, no card. Motorcycle routes, search, nearby places. No live traffic.'],
                ['google', 'Google Maps', 'Needs your own API key (Google requires a billing card). Live traffic.'],
                ['demo', 'Offline demo', 'Synthetic map for testing without internet.']] as const).map(([id, name, hint]) => (
-              <button key={id} className={`press rounded-2xl border p-3 text-left ${s.engine === id ? 'border-accent bg-accent/10' : 'border-line'}`} onClick={() => { s.set('engine', id); setTimeout(() => location.reload(), 150); }}>
+              <button key={id} className={`press rounded-2xl p-3 text-left transition-shadow ${s.engine === id ? 'bg-accent/10 shadow-[0_0_16px_rgba(255,106,0,.4)]' : 'bg-panel2'}`} onClick={() => { s.set('engine', id); setTimeout(() => location.reload(), 150); }}>
                 <div className="flex items-center justify-between font-bold">{name}{s.engine === id && <span className="badge bg-accent text-accentfg">Active</span>}</div>
                 <div className="text-xs text-muted">{hint}</div>
               </button>

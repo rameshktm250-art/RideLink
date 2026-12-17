@@ -1,0 +1,22 @@
+name: KTM Lanka prices (DPMC)
+# Every day: read DPMC's KTM pages and save new prices / photos / models for the app.
+on:
+  schedule:
+    - cron: '47 0 * * *'   # 06:17 Sri Lanka time
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/ktm-scrape.mjs
+      - name: Save if anything changed
+        run: |
+          git config user.name "rameshktm250-art"
+          git config user.email "rameshktm250-art@users.noreply.github.com"
+          git add src/lib/ktm/ktm-lk.json
+          git diff --cached --quiet || git commit -m "KTM Lanka: daily DPMC price check" && git push

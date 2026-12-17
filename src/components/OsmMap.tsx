@@ -109,6 +109,8 @@ export default function OsmMap(p: OsmMapProps) {
       });
     } catch (e: any) { setErr(e?.message ?? 'WebGL is not available'); cb.current.onFail?.(`WebGL: ${e?.message ?? e}`); return; }
     map.current = m;
+    // keep the map credit as a small (i) that opens on tap, so it never sits over the floating buttons
+    m.once('load', () => m.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
     // only real finger/mouse gestures carry originalEvent; our own easeTo calls do not
     const userMove = (e: any) => { if (e?.originalEvent && !freeCam.current) { freeCam.current = true; cb.current.onFreeCamera?.(true); } };
     m.on('rotate', () => turnMarker());

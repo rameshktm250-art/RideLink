@@ -37,8 +37,18 @@ export default function Connect() {
 
   return (
     <>
-      <PageHeader title="Connect" sub="Your KTM dashboard" />
+      <PageHeader title="TFT link" sub="Your KTM dashboard" />
       <Page>
+        {(() => {
+          const ok = dash.state === 'ready';
+          const txt = ok ? `Connected · ${bike?.nickname ?? ble.deviceName ?? 'your KTM'}` : dash.state === 'handshaking' ? 'Linking the dashboard…' : ble.state === 'connected' ? 'Bike found · linking dashboard' : ble.state === 'connecting' || ble.state === 'reconnecting' ? 'Connecting…' : 'Not connected';
+          return (
+            <section className={`tft-hero rise ${ok ? 'on' : ''}`} aria-label={`Dashboard: ${txt}`}>
+              <div className="tft-screen"><svg width="64" height="64" viewBox="0 0 24 24"><path d="M6 21V11a4 4 0 014-4h8M14 3l4 4-4 4" stroke="currentColor" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
+              <div className={`tft-state ${ok ? 'ok' : ''}`}><i />{txt}</div>
+            </section>
+          );
+        })()}
         {!support.supported && (
           <div className="card border-amber-600/50 p-4 text-sm">
             <div className="mb-1 font-bold text-amber-400">Bluetooth isn’t available in this browser</div>

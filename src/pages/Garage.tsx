@@ -32,8 +32,12 @@ export default function Garage() {
 
   return (
     <>
-      <PageHeader title={`Hello ${user?.name?.split(' ')[0] ?? 'Rider'}`} sub="My garage" />
+      <PageHeader title="My garage" sub={`Hello ${user?.name?.split(" ")[0] ?? "Rider"}`} />
       <Page>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Link to="/rides" className="kcard press !m-0"><div className="kic">🏍️</div><div className="min-w-0"><b>Ride timeline</b><span>{trips.items.filter((t) => !t.simulated).length} rides</span></div></Link>
+          <Link to="/maintenance" className="kcard press !m-0"><div className="kic">⛽</div><div className="min-w-0"><b>Service log</b><span>Fuel & service</span></div></Link>
+        </div>
         <RiderProfiles />
         {bikes.items.length === 0 && !adding && (
           <div className="card rise space-y-3 p-6 text-center">
@@ -94,9 +98,9 @@ function BikeCard({ b, i, active, onActivate, save, remove, trips, fuel, cloud }
   };
 
   return (
-    <article className={`card rise overflow-hidden ${active ? 'glow' : ''}`} style={{ animationDelay: `${i * 80}ms` }}>
+    <article className="card rise overflow-hidden" style={{ animationDelay: `${i * 80}ms` }}>
       {/* hero */}
-      <div className="relative h-56 overflow-hidden" style={{ background: `linear-gradient(135deg, ${b.colour ?? '#ff6a00'}55, #000)` }}>
+      <div className="relative h-56 overflow-hidden" style={{ background: 'radial-gradient(120% 90% at 70% 40%, #ff7a1a 0%, #e85a00 38%, #2a1608 78%)' }}>
         {coverUrl ? <img src={coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" onClick={() => setViewer(cover!)} />
           : <button className="absolute inset-x-0 top-0 grid h-[55%] place-items-center pt-6 text-white/80" onClick={() => file.current?.click()}><span className="flex flex-col items-center gap-1"><Icon name="camera" size={34} /><span className="text-xs font-bold">Add bike photos</span></span></button>}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />

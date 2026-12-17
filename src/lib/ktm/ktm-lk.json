@@ -1,0 +1,29 @@
+{
+  "updated": "2026-12-18",
+  "source": "https://www.dpmco.com/en/products/motorcycles/ktm.html",
+  "bikes": [
+    { "id": "duke-250", "name": "Duke 250", "cat": "Naked", "cc": 249, "ps": 31, "nm": 25, "dash": "5\" TFT", "price": 1774950, "gen": "Gen 3",
+      "features": ["Supermoto ABS", "Quickshifter+", "WP suspension", "Bluetooth nav", "LED lights"],
+      "image": "https://www.dpmco.com/public/images/product/ktm-duke-2501.png", "url": "https://www.dpmco.com/en/product/motorcycle/ktm-duke-250-1.html" },
+    { "id": "duke-160", "name": "Duke 160", "cat": "Naked", "cc": 164, "ps": 19, "nm": 15.5, "dash": "LCD", "price": 1399950,
+      "features": ["Light chassis", "WP suspension", "Dual-channel ABS", "LED lights"],
+      "image": "https://www.dpmco.com/public/images/product/ktm-duke-160.png", "url": "https://www.dpmco.com/en/product/motorcycle/ktm-duke-160.html" },
+    { "id": "390-adventure-x", "name": "390 Adventure X", "cat": "Adventure", "cc": 399, "ps": 46, "nm": 39, "dash": "TFT", "price": 2724950,
+      "features": ["Off-road ABS", "Traction control", "Long-travel WP suspension", "LED lights"],
+      "image": "https://www.dpmco.com/public/images/product/ktm-390-adventure-x.png", "url": "https://www.dpmco.com/en/product/motorcycle/ktm-390-adventure-x.html" }
+  ],
+  "dealers": [
+    { "id": "duminda-galle", "name": "Duminda Motors", "address": "No. 14, Election Houses, Kalegana, Galle", "phone": "0714476191", "tags": ["Service", "Parts", "Sales"], "lat": 6.0535, "lng": 80.2210 },
+    { "id": "ktm-peliyagoda", "name": "KTM Peliyagoda", "address": "No. 389, Negombo Road, Peliyagoda", "phone": "0114700600", "tags": ["Showroom", "Sales"], "lat": 6.9690, "lng": 79.8860 },
+    { "id": "dpmc-matara", "name": "DPMC outlet · Matara", "address": "Thalaramba, Kamburugamuwa, Matara", "phone": "0414700600", "tags": ["Sales", "Parts"], "lat": 5.9439, "lng": 80.4963 },
+    { "id": "dpmc-maligawatta", "name": "DPMC outlet · Maligawatta", "address": "No. 251, Sri Saddharma Mawatha, Colombo 10", "phone": "0114700410", "tags": ["Parts"], "lat": 6.9390, "lng": 79.8700 },
+    { "id": "dpmc-madapatha", "name": "DPMC outlet · Madapatha", "address": "Facilities Complex 1, Jamburaliya, Madapatha, Piliyandala", "phone": "0114700600", "tags": ["Parts"], "lat": 6.7840, "lng": 79.9290 },
+    { "id": "dpmc-negombo", "name": "DPMC outlet · Negombo", "address": "No. 394, Colombo Road, Negombo", "phone": "0314783207", "tags": ["Parts"], "lat": 7.1960, "lng": 79.8700 },
+    { "id": "dpmc-yakkala", "name": "DPMC outlet · Yakkala", "address": "No. 83, Kandy Road, Yakkala", "phone": "0334700600", "tags": ["Parts"], "lat": 7.0870, "lng": 80.0310 },
+    { "id": "dpmc-ratnapura", "name": "DPMC outlet · Ratnapura", "address": "No. 222/2, Colombo Road, Ratnapura", "phone": "0457700603", "tags": ["Parts"], "lat": 6.6920, "lng": 80.3880 },
+    { "id": "dpmc-kandy", "name": "DPMC outlet · Kandy", "address": "No. 249/B, Katugastota Road, Kandy", "phone": "0814784051", "tags": ["Parts"], "lat": 7.3050, "lng": 80.6310 },
+    { "id": "dpmc-kurunegala", "name": "DPMC outlet · Kurunegala", "address": "Puttalam Road, Kurunegala", "phone": "0334700600", "tags": ["Parts"], "lat": 7.4870, "lng": 80.3560 },
+    { "id": "dpmc-jaffna", "name": "DPMC outlet · Jaffna", "address": "No. 61, Palaly Road, Jaffna", "phone": "0214927015", "tags": ["Parts"], "lat": 9.6780, "lng": 80.0200 },
+    { "id": "dpmc-kokuvil", "name": "DPMC outlet · Kokuvil", "address": "No. 405, Brown Road, Kokuvil East", "phone": "0214700601", "tags": ["Parts"], "lat": 9.6900, "lng": 80.0090 }
+  ]
+}
