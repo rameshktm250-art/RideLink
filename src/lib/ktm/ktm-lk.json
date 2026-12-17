@@ -19,8 +19,9 @@
         "Bluetooth nav",
         "LED lights"
       ],
-      "image": "https://www.dpmco.com/public/images/product/ktm-duke-2501.png",
-      "url": "https://www.dpmco.com/en/product/motorcycle/ktm-duke-250-1.html"
+      "image": "https://raw.githubusercontent.com/rameshktm250-art/RideLink/main/ktm-photos/duke-250.png",
+      "url": "https://www.dpmco.com/en/product/motorcycle/ktm-duke-250-1.html",
+      "dpmcImage": "https://www.dpmco.com/public/images/product/ktm-duke-2501.png"
     },
     {
       "id": "duke-160",
@@ -37,8 +38,9 @@
         "Dual-channel ABS",
         "LED lights"
       ],
-      "image": "https://www.dpmco.com/public/images/product/ktm-duke-160.png",
-      "url": "https://www.dpmco.com/en/product/motorcycle/ktm-duke-160.html"
+      "image": "https://raw.githubusercontent.com/rameshktm250-art/RideLink/main/ktm-photos/duke-160.png",
+      "url": "https://www.dpmco.com/en/product/motorcycle/ktm-duke-160.html",
+      "dpmcImage": "https://www.dpmco.com/public/images/product/ktm-duke-160.png"
     },
     {
       "id": "390-adventure-x",
@@ -55,8 +57,9 @@
         "Long-travel WP suspension",
         "LED lights"
       ],
-      "image": "https://www.dpmco.com/public/images/product/ktm-390-adventure-x.png",
-      "url": "https://www.dpmco.com/en/product/motorcycle/ktm-390-adventure-x.html"
+      "image": "https://raw.githubusercontent.com/rameshktm250-art/RideLink/main/ktm-photos/390-adventure-x.png",
+      "url": "https://www.dpmco.com/en/product/motorcycle/ktm-390-adventure-x.html",
+      "dpmcImage": "https://www.dpmco.com/public/images/product/ktm-390-adventure-x.png"
     }
   ],
   "dealers": [
