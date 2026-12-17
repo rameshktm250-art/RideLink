@@ -35,7 +35,7 @@ const POWERED_BY = 'RoMi';
 const GLOWS = Array.from({ length: 6 }, () => ({ x: 8 + Math.random() * 84, y: 8 + Math.random() * 84, s: 150 + Math.random() * 190, d: 1.05 + Math.random() * 0.35 }));
 
 /**
- * Opening intro, "Ready" (~1.9 s, tap to skip). Fast kinetic type on black: RIDE, LINK », RACE snap in one under the
+ * Opening intro, "Ready" (~1.9 s, tap to skip). Fast kinetic type on black: GET, SET », RACE snap in one under the
  * other, the orange chevrons slide in, then the words glitch and slam together and the Gen 3 icon punches out of
  * them with an orange flash. The black closes into the icon like an iris and the map settles in underneath.
  * Our own words and logo (no outside footage). Only opacity / transform / filter / clip-path animate.
@@ -60,8 +60,8 @@ export function Splash({ onDone }: { onDone: () => void }) {
         {GLOWS.map((g, i) => <span key={i} style={{ left: `${g.x}%`, top: `${g.y}%`, width: g.s, height: g.s, animationDelay: `${g.d}s` }} />)}
       </div>
       <div className="rd-words" aria-hidden="true">
-        <b className="w1">RIDE</b>
-        <b className="w2">LINK<i>»</i></b>
+        <b className="w1">GET</b>
+        <b className="w2">SET<i>»</i></b>
         <b className="w3">RACE</b>
       </div>
       <div className="rd-flash" aria-hidden="true" />

@@ -979,3 +979,14 @@ html.intro-on .pill-bar { transform: translateY(140%); opacity: 0; }
 .rd-by { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 30px); text-align: center; font-size: 10.5px; font-weight: 600; letter-spacing: .3em; color: #77777f; opacity: 0; animation: rtFade .3s 1.15s ease forwards; }
 .rd-by b { color: var(--accent, #ff6a00); font-weight: 800; letter-spacing: .12em; }
 @media (prefers-reduced-motion: reduce) { .rd-intro *, .rd-intro { animation-duration: .01s !important; animation-delay: 0s !important; } }
+
+/* ── rider menu as a half sheet (like Map tools) with glows behind it ── */
+.tsheet { position: relative; }
+.tsheet > .pms-glow { z-index: 0; }
+.tsheet > .tsheet-drag, .pmS { position: relative; z-index: 1; }
+.pmS .pme-hero { border-radius: 22px !important; padding: 12px 12px 10px; }
+.pmS .pme-q4 { padding: 10px 0 2px; }
+.pmS .pm-group { margin: 8px 0 0; }
+.pmS .pm-row { padding: 8px 4px; gap: 10px; font-size: 13.5px; }
+.pmS .pm-ic { width: 28px; height: 28px; border-radius: 9px; }
+.pmS .bike-chip { font-size: 11.5px; padding: 3px 8px 3px 5px; }

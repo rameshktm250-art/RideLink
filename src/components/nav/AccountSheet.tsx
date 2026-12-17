@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DragSheet } from '../DragSheet';
 import { GlowField } from '../GlowField';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -74,13 +75,15 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
     </button>
   );
 
-  return createPortal(
-    <div className={`pm-wrap ${closing ? 'closing' : ''}`} onClick={close}>
-      <div className={`pm-panel pmE pm-grow ${closing ? 'shrink' : ''}`} style={{ transformOrigin: origin }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Account">
+  // half sheet from the bottom (like Map tools): nothing else on screen is covered, soft glows behind it
+  return (
+    <DragSheet onClose={onClose} label="Account">
+      <GlowField count={5} className="pms-glow" />
+      <div className="pmE pmS">
         <div className="pm-group pme-hero !mt-0">
           <GlowField count={3} />
           <div className="relative flex items-center gap-3">
-            <PhotoAvatar r={rider ? { ...rider, name: name || rider.name } : undefined} size={54} onPhoto={(photo) => rider && upsert({ ...rider, photo })} />
+            <PhotoAvatar r={rider ? { ...rider, name: name || rider.name } : undefined} size={48} onPhoto={(photo) => rider && upsert({ ...rider, photo })} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-[16px] font-bold leading-tight">{rider?.name || 'Rider'}</div>
               {bike ? (
@@ -167,7 +170,8 @@ export function AccountSheet({ open, onClose, onMapType }: { open: boolean; onCl
         <BikePicker open={picker} modelId={bike?.modelId ?? 'duke250-gen3'} colour={bike?.colour} onClose={() => setPicker(false)}
           onPick={(v) => { if (bike) bikesCol.upsert({ ...bike, modelId: v.modelId, colour: v.colour }); }} />
       </div>
-    </div>, document.body);
+    </DragSheet>
+  );
 }
 
 /** Google-style "Map type" sheet: base look + map details. All free; live traffic needs a Google key. */
