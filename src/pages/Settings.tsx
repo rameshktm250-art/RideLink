@@ -51,7 +51,7 @@ export default function Settings() {
         <Fold title="Maps & routing" icon="map"><div className="space-y-3 p-4">
           <div className="grid gap-2">
             {([['osm', 'OpenStreetMap', 'Free, no key, no card. Motorcycle routes, search, nearby places. No live traffic.'],
-               ['google', 'Google Maps', 'Needs your own API key (Google requires a billing card). Live traffic.'],
+               ['google', 'Google Maps', 'Needs your own Google key: the free Maps Demo Key works, no card needed. Live traffic.'],
                ['demo', 'Offline demo', 'Synthetic map for testing without internet.']] as const).map(([id, name, hint]) => (
               <button key={id} className={`press rounded-2xl p-3 text-left transition-shadow ${s.engine === id ? 'bg-accent/10 shadow-[0_0_16px_rgba(255,106,0,.4)]' : 'bg-panel2'}`} onClick={() => { s.set('engine', id); setTimeout(() => location.reload(), 150); }}>
                 <div className="flex items-center justify-between font-bold">{name}{s.engine === id && <span className="badge bg-accent text-accentfg">Active</span>}</div>
