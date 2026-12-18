@@ -1,10 +1,14 @@
-# Builds the Android app (APK) on a free GitHub-hosted Linux runner and publishes it as release android-build-N.
-# Same web app, same TFT/Bluetooth code as the iPhone build; Android versions of the small native plugins live in native/*/android.
-# Signing: add two repository secrets once (Settings → Secrets and variables → Actions):
-#   ANDROID_KEYSTORE_B64       base64 of gen3-release.jks
-#   ANDROID_KEYSTORE_PASSWORD  its password
-# With them every APK is signed with the same key, so new versions install over the old one and keep your data.
-# Without them the build is signed with a throwaway test key (fine for trying it, but uninstall before switching to a release-signed APK).
+# Builds the Android app (APK) on a free GitHub-hosted Linux runner and publishes it as release android-build-N,
+# together with its own in-app update package (web-bundle-android.zip + version-android.json).
+# Same app and same TFT/Bluetooth code as the iPhone build; Android versions of the small native plugins live in native/*/android.
+#
+# Signing: the key is in the repo only ENCRYPTED (android/gen3-release.jks.enc, AES-256). One repository secret unlocks it:
+#   ANDROID_KEYSTORE_PASSWORD  (Settings → Secrets and variables → Actions)
+# Every APK is then signed with the same key, so new versions install over the old one and keep everyone's data.
+# Without the secret the build is signed with a throwaway test key.
+#
+# No Google Maps key goes into the Android app: it is shared with other riders, so it uses the free map
+# (anyone can add their own Google key on their own phone in Settings).
 name: Android APK
 
 on:
@@ -37,43 +41,42 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-      - name: Which web build is this (same numbers as the iPhone builds, for in-app updates)
+      - name: Build web bundle (no Google Maps key)
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          IOS=$(gh release list -R "$GITHUB_REPOSITORY" --limit 50 --json tagName -q '[.[].tagName | select(startswith("ios-build-")) | ltrimstr("ios-build-") | tonumber] | max // 0')
-          NATIVE_LEVEL=$(grep -oE 'NATIVE_LEVEL = [0-9]+' src/lib/native/updates.ts | grep -oE '[0-9]+$')
-          echo "WEB_BUILD=$IOS" >> "$GITHUB_ENV"
-          echo "NATIVE_LEVEL=$NATIVE_LEVEL" >> "$GITHUB_ENV"
-          echo "web build $IOS, native level $NATIVE_LEVEL"
-
-      - name: Build web bundle
-        env:
-          VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
-          VITE_GOOGLE_MAP_ID: ${{ secrets.VITE_GOOGLE_MAP_ID }}
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
-          VITE_BUILD: ${{ env.WEB_BUILD }}
-        run: npm run build
+          VITE_BUILD: ${{ github.run_number }}
+        run: |
+          npm run build
+          MK="${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}"
+          if [ -n "$MK" ] && grep -rqF "$MK" dist; then echo "The Google Maps key ended up in the bundle"; exit 1; fi
+
+      - name: In-app update package (web-bundle-android.zip + version-android.json)
+        run: |
+          NATIVE_LEVEL=$(grep -oE 'NATIVE_LEVEL = [0-9]+' src/lib/native/updates.ts | grep -oE '[0-9]+$')
+          echo "NATIVE_LEVEL=$NATIVE_LEVEL" >> "$GITHUB_ENV"
+          (cd dist && zip -qry ../web-bundle-android.zip .)
+          MSG=$(git log -1 --pretty=%s | head -c 300 | sed 's/"/\\"/g')
+          SUM=$(sha256sum web-bundle-android.zip | cut -d' ' -f1)
+          printf '{"build":%s,"nativeLevel":%s,"checksum":"%s","notes":"%s"}\n' "${{ github.run_number }}" "$NATIVE_LEVEL" "$SUM" "$MSG" > version-android.json
+          cat version-android.json; ls -lh web-bundle-android.zip
 
       - name: Sync into the Android project
         run: npx cap sync android
 
       - name: Signing key
         env:
-          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           KS_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KS_B64" ] && [ -n "$KS_PW" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/gen3-release.jks"
+          if [ -n "$KS_PW" ] && openssl enc -d -aes-256-cbc -pbkdf2 -iter 250000 -in android/gen3-release.jks.enc -out "$RUNNER_TEMP/gen3-release.jks" -pass env:KS_PW; then
             echo "GEN3_KEYSTORE=$RUNNER_TEMP/gen3-release.jks" >> "$GITHUB_ENV"
             echo "GEN3_KEYSTORE_PASSWORD=$KS_PW" >> "$GITHUB_ENV"
             echo "APK_NAME=Gen3-Connect.apk" >> "$GITHUB_ENV"
             echo "SIGNED=release" >> "$GITHUB_ENV"
           else
-            echo "No signing secrets: using a throwaway test key"
+            echo "::warning::No (or wrong) ANDROID_KEYSTORE_PASSWORD secret: signing with a throwaway test key"
             echo "APK_NAME=Gen3-Connect-test.apk" >> "$GITHUB_ENV"
             echo "SIGNED=test" >> "$GITHUB_ENV"
           fi
@@ -99,6 +102,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "android-build-${{ github.run_number }}" "$APK_NAME" \
+          gh release create "android-build-${{ github.run_number }}" "$APK_NAME" web-bundle-android.zip version-android.json \
             --title "Gen3 Connect Android build ${{ github.run_number }}" \
-            --notes "Android APK (${SIGNED} key). Open it on your phone and allow installing from this source. Web build ${WEB_BUILD}. Not affiliated with KTM."
+            --notes "Android APK (${SIGNED} key): open it on your phone and allow installing from this source. Already installed? Open the app → profile → App updates. Free fan-made app, not affiliated with KTM."

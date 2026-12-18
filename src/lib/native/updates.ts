@@ -37,24 +37,24 @@ async function getJson(url: string): Promise<any> {
 export async function checkForUpdate(): Promise<void> {
   useUpdates.setState({ status: 'checking', error: undefined });
   try {
-    const list: any[] = await getJson(`https://api.github.com/repos/${REPO}/releases?per_page=15`);
-    const rel = list.filter((r) => r.assets?.some((a: any) => a.name === 'web-bundle.zip')).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+    const list: any[] = await getJson(`https://api.github.com/repos/${REPO}/releases?per_page=20`);
+    // Android has its own update packages (built without the owner's Google key); iPhone keeps using web-bundle.zip
+    const android = Capacitor.getPlatform() === 'android';
+    const BUNDLE = android ? 'web-bundle-android.zip' : 'web-bundle.zip', META = android ? 'version-android.json' : 'version.json';
+    const rel = list.filter((r) => r.assets?.some((a: any) => a.name === BUNDLE)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
     if (!rel) { useUpdates.setState({ status: 'latest', checkedAt: Date.now() }); return; }
     const asset = (n: string) => rel.assets.find((a: any) => a.name === n)?.browser_download_url as string;
     let meta: any = {};
-    try { meta = await getJson(asset('version.json')); } catch { /* older release */ }
+    try { meta = await getJson(asset(META)); } catch { /* older release */ }
     const remote: Remote = {
       build: Number(meta.build ?? String(rel.tag_name).replace(/\D/g, '')) || 0,
       nativeLevel: Number(meta.nativeLevel ?? 1),
       notes: String(meta.notes ?? rel.body ?? '').slice(0, 600),
       checksum: String(meta.checksum ?? ''),
-      bundleUrl: asset('web-bundle.zip'), ipaUrl: asset('RideLink-unsigned.ipa') ?? asset('Gen3Connect-unsigned.ipa'), publishedAt: rel.published_at ?? rel.created_at,
+      bundleUrl: asset(BUNDLE), ipaUrl: asset('RideLink-unsigned.ipa') ?? asset('Gen3Connect-unsigned.ipa'), publishedAt: rel.published_at ?? rel.created_at,
     };
-    // Android: the newest signed APK lives in its own android-build-N release
-    if (Capacitor.getPlatform() === 'android') {
-      const apk = list.filter((r) => String(r.tag_name).startsWith('android-build-') && r.assets?.some((a: any) => a.name.endsWith('.apk'))).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
-      remote.apkUrl = apk?.assets.find((a: any) => a.name.endsWith('.apk'))?.browser_download_url;
-    }
+    // Android: the APK sits in the same android-build-N release
+    if (android) remote.apkUrl = rel.assets.find((a: any) => a.name === 'Gen3-Connect.apk')?.browser_download_url ?? rel.assets.find((a: any) => a.name.endsWith('.apk'))?.browser_download_url;
     const current = Math.max(WEB_BUILD, Number(localStorage.getItem('rl.appliedBuild') ?? 0));
     const status: Status = remote.build <= current ? 'latest' : remote.nativeLevel > (await installedNativeLevel()) ? 'needs-reinstall' : 'available';
     useUpdates.setState({ status, remote, current, checkedAt: Date.now() });
