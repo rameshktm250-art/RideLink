@@ -38,6 +38,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.7.1",
     "@capacitor/cli": "^8.6.3",
     "@capacitor/ios": "^8.6.3",
     "@tailwindcss/vite": "^4.3.5",

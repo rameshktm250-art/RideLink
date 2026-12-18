@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isAndroid } from '../../lib/native/platform';
 import { DragSheet } from '../DragSheet';
 import { GlowField } from '../GlowField';
 import { createPortal } from 'react-dom';
@@ -245,7 +246,7 @@ export function PasteHelp({ open, onClose, onPaste }: { open: boolean; onClose: 
             <Step n={3}>Tap <b>Paste & go</b> here.</Step>
           </ol>
         </div>
-        <div className="rounded-xl bg-panel2 p-3 text-xs text-muted">iPhone may ask “Allow Paste?”. Tap <b>Allow</b>. To stop it asking: iPhone Settings → Gen3 Connect → Paste from Other Apps → Allow.</div>
+        {!isAndroid && <div className="rounded-xl bg-panel2 p-3 text-xs text-muted">iPhone may ask “Allow Paste?”. Tap <b>Allow</b>. To stop it asking: iPhone Settings → Gen3 Connect → Paste from Other Apps → Allow.</div>}
         <div className="flex gap-2">
           <button className="btn btn-primary press flex-1" onClick={() => { onClose(); onPaste(); }}><Icon name="pin" size={18} /> Paste & go</button>
           <button className="btn press" onClick={onClose}>Close</button>

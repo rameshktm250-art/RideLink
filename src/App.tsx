@@ -110,7 +110,7 @@ export default function App() {
     <>
       {splash}
       <OdometerSync />
-      {liteNote && <div className="pop fixed inset-x-4 z-[80] mx-auto max-w-md rounded-2xl bg-black/90 px-4 py-3 text-center text-sm text-white" style={{ top: 'calc(env(safe-area-inset-top) + 70px)' }} onClick={() => setLiteNote(false)}>
+      {liteNote && <div className="pop fixed inset-x-4 z-[80] mx-auto max-w-md rounded-2xl bg-black/90 px-4 py-3 text-center text-sm text-white" style={{ top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 70px)' }} onClick={() => setLiteNote(false)}>
         The phone closed the 3D map to save memory, so Gen3 Connect switched to the light map to keep running. Your route is back. (Settings → Map style to change.)</div>}
       {/* the map stays alive under every other tab: coming back to it no longer rebuilds (reloads) the whole map */}
       <div className={`map-keep ${loc.pathname === '/' ? '' : 'away'}`} aria-hidden={loc.pathname !== '/'}><NavigatePage /></div>

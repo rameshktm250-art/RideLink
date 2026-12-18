@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PHONE, isAndroid } from '../lib/native/platform';
 import { createPortal } from 'react-dom';
 import { useBle } from '../lib/ble/store';
 import { ktmGen3, useDashLink } from '../lib/ble/dashLink';
@@ -125,8 +126,8 @@ export function ConnectGuide({ open, onClose, onConnect }: { open: boolean; onCl
           <div className="label">First time only</div>
           <ol className="space-y-2.5">
             <Step n={1}>Turn the <b>ignition on</b> (engine can stay off).</Step>
-            <Step n={2}>On the TFT open <b>Settings → Phone pairing</b> (or Connectivity) and pair your iPhone. Tap <b>Pair</b> when the iPhone asks.</Step>
-            <Step n={3}>Close the <b>official KTM app</b>, and in iPhone <b>Settings → KTMconnect → Bluetooth</b> switch it off. The dashboard talks to one app at a time.</Step>
+            <Step n={2}>On the TFT open <b>Settings → Phone pairing</b> (or Connectivity) and pair your {PHONE}. Tap <b>Pair</b> when the {PHONE} asks.</Step>
+            <Step n={3}>Close the <b>official KTM app</b>, and in {isAndroid ? <><b>Settings → Apps → KTMconnect → Permissions → Nearby devices</b> choose Don’t allow.</> : <>iPhone <b>Settings → KTMconnect → Bluetooth</b> switch it off.</>} The dashboard talks to one app at a time.</Step>
           </ol>
         </div>
         <div className="space-y-2">

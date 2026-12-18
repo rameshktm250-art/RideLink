@@ -7,10 +7,12 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { create } from 'zustand';
 
 export type MusicApp = 'apple' | 'spotify' | 'youtubeMusic';
+const ANDROID = Capacitor.getPlatform() === 'android';
 export const MUSIC_APPS: { id: MusicApp; name: string; controls: boolean; note: string }[] = [
-  { id: 'apple', name: 'Apple Music', controls: true, note: 'Play, pause, skip and song name right here' },
-  { id: 'spotify', name: 'Spotify', controls: false, note: 'Opens Spotify · controls here need a Spotify developer key' },
-  { id: 'youtubeMusic', name: 'YouTube Music', controls: false, note: 'Opens the app · YouTube allows no controls from other apps' },
+  ANDROID ? { id: 'apple', name: 'Now playing · any app', controls: true, note: 'YouTube Music, Spotify or any player: play, pause, skip and song name right here' }
+    : { id: 'apple', name: 'Apple Music', controls: true, note: 'Play, pause, skip and song name right here' },
+  { id: 'spotify', name: 'Spotify', controls: false, note: ANDROID ? 'Opens Spotify · pick “Now playing” to control it from here' : 'Opens Spotify · controls here need a Spotify developer key' },
+  { id: 'youtubeMusic', name: 'YouTube Music', controls: false, note: ANDROID ? 'Opens the app · pick “Now playing” to control it from here' : 'Opens the app · YouTube allows no controls from other apps' },
 ];
 
 interface AppleState { access: 'granted' | 'denied' | 'prompt'; playing: boolean; title?: string; artist?: string; art?: string }

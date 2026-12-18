@@ -36,11 +36,11 @@ export function AreaPicker({ center, dark, onPick, onClose }: { center: LatLng; 
       <div className="pointer-events-none absolute inset-0 z-[500] grid place-items-center">
         <div ref={box} className="area-box"><span>{km ? `${km} km wide` : ''}</span></div>
       </div>
-      <div className="absolute inset-x-3 z-[600] flex items-center gap-2 rounded-[18px] bg-panel px-3 py-2.5 shadow-lg" style={{ top: 'calc(env(safe-area-inset-top) + 10px)' }}>
+      <div className="absolute inset-x-3 z-[600] flex items-center gap-2 rounded-[18px] bg-panel px-3 py-2.5 shadow-lg" style={{ top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 10px)' }}>
         <button className="press px-1 text-[24px] leading-none text-accent" onClick={onClose} aria-label="Back">‹</button>
         <div className="text-[13px] font-semibold">Move and zoom the map so the box covers your area</div>
       </div>
-      <div className="absolute inset-x-4 z-[600]" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 18px)' }}>
+      <div className="absolute inset-x-4 z-[600]" style={{ bottom: 'calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom)) + 18px)' }}>
         <button className="gobtn press w-full" onClick={() => { const b = boxBounds(); if (b) onPick(b); }}>Use this area</button>
       </div>
     </div>, document.body);

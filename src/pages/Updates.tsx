@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isAndroid } from '../lib/native/platform';
 import { useNavigate } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
 import { applyUpdate, checkForUpdate, resetToInstalled, useUpdates, WEB_BUILD } from '../lib/native/updates';
@@ -13,7 +14,7 @@ export default function Updates() {
   const when = (t?: number | string) => (t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
   return (
-    <div className="mx-auto max-w-xl px-4 pb-32 pt-[calc(env(safe-area-inset-top)+12px)]">
+    <div className="mx-auto max-w-xl px-4 pb-32 pt-[calc(var(--safe-area-inset-top, env(safe-area-inset-top))+12px)]">
       <div className="flex items-center gap-2 px-1 pb-3">
         <button className="press -ml-1 px-1 text-[26px] leading-none text-accent" onClick={() => go(-1)} aria-label="Back">‹</button>
         <h1 className="text-[19px] font-bold">App updates</h1>
@@ -28,8 +29,10 @@ export default function Updates() {
         {u.status === 'downloading' && <div className="speedbar mx-auto mt-3 max-w-xs"><span className="fill" style={{ transform: `scaleX(${u.progress / 100})` }} /></div>}
         {u.status === 'error' && <div className="mt-2 text-xs text-red-400">{u.error}</div>}
         {u.status === 'needs-reinstall' && (
-          <div className="mt-3 rounded-xl bg-panel2 p-3 text-left text-xs text-muted">This update changes the app's built-in parts (icon, permissions or Bluetooth/GPS plugins), so iPhone needs the new file installed once with Sideloadly. Your data stays.
-            {u.remote?.ipaUrl && <a className="mt-2 block font-semibold text-accent" href={u.remote.ipaUrl}>Download the new .ipa</a>}</div>
+          <div className="mt-3 rounded-xl bg-panel2 p-3 text-left text-xs text-muted">{isAndroid ? <>This update changes the app's built-in parts (permissions or Bluetooth/GPS plugins), so install the new APK once over this one. Your data stays.
+            {u.remote?.apkUrl && <a className="mt-2 block font-semibold text-accent" href={u.remote.apkUrl}>Download the new APK</a>}</>
+            : <>This update changes the app's built-in parts (icon, permissions or Bluetooth/GPS plugins), so iPhone needs the new file installed once with Sideloadly. Your data stays.
+            {u.remote?.ipaUrl && <a className="mt-2 block font-semibold text-accent" href={u.remote.ipaUrl}>Download the new .ipa</a>}</>}</div>
         )}
         {u.status === 'available' && <button className="start-big press mt-4" onClick={() => void applyUpdate()} disabled={!Capacitor.isNativePlatform()}><Icon name="download" size={18} /> Update now</button>}
         {u.status !== 'available' && u.status !== 'downloading' && <button className="btn press mt-4 w-full" onClick={() => void checkForUpdate()} disabled={u.status === 'checking'}><Icon name="refresh" size={17} /> Check for updates</button>}
@@ -41,8 +44,8 @@ export default function Updates() {
 
       <div className="mt-4 space-y-2 px-1 text-[11.5px] leading-relaxed text-muted">
         <p>Updates come straight from the Gen3 Connect GitHub page. Screen and feature changes install here in a few seconds, no PC needed.</p>
-        <p>The free Apple ID 7-day signing still applies: keep Sideloadly's auto-refresh on.</p>
-        {current > WEB_BUILD && <button className="font-semibold text-accent" onClick={() => { if (confirm('Go back to the version you installed with Sideloadly?')) void resetToInstalled(); }}>Go back to the installed version</button>}
+        {!isAndroid && <p>The free Apple ID 7-day signing still applies: keep Sideloadly's auto-refresh on.</p>}
+        {current > WEB_BUILD && <button className="font-semibold text-accent" onClick={() => { if (confirm(isAndroid ? 'Go back to the version you installed?' : 'Go back to the version you installed with Sideloadly?')) void resetToInstalled(); }}>Go back to the installed version</button>}
       </div>
     </div>
   );

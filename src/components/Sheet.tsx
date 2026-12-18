@@ -35,7 +35,7 @@ export function Sheet({ snap, onSnap, peek, half = 0.5, full = 0.88, children, h
   };
 
   return (
-    <section className={`sheet ${safeBottom ? 'safe-b' : ''} ${className}`} style={{ height: dock ? `calc(${h}px + var(--dock-space))` : safeBottom ? `calc(${h}px + env(safe-area-inset-bottom))` : h, paddingBottom: dock ? 'var(--dock-space)' : undefined, maxHeight: 'calc(100% - env(safe-area-inset-top) - 64px)', transition: drag == null ? undefined : 'none' }} data-snap={snap}>
+    <section className={`sheet ${safeBottom ? 'safe-b' : ''} ${className}`} style={{ height: dock ? `calc(${h}px + var(--dock-space))` : safeBottom ? `calc(${h}px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))` : h, paddingBottom: dock ? 'var(--dock-space)' : undefined, maxHeight: 'calc(100% - var(--safe-area-inset-top, env(safe-area-inset-top)) - 64px)', transition: drag == null ? undefined : 'none' }} data-snap={snap}>
       <div className="touch-none select-none pt-2" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
         role="button" aria-label={snap === 'full' ? 'Collapse panel' : 'Expand panel'} tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSnap(ORDER[(ORDER.indexOf(snap) + 1) % 3]); }}>

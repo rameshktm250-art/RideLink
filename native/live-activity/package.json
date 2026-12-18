@@ -4,7 +4,22 @@
   "description": "Local Capacitor plugin: starts / updates / ends the Gen3 Connect navigation Live Activity (Lock Screen + Dynamic Island).",
   "main": "index.js",
   "license": "MIT",
-  "files": ["ios/Sources/", "Package.swift", "index.js"],
-  "capacitor": { "ios": { "src": "ios" } },
-  "peerDependencies": { "@capacitor/core": "^8.0.0" }
+  "files": [
+    "Package.swift",
+    "android/build.gradle",
+    "android/src/",
+    "index.js",
+    "ios/Sources/"
+  ],
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    },
+    "android": {
+      "src": "android"
+    }
+  },
+  "peerDependencies": {
+    "@capacitor/core": "^8.0.0"
+  }
 }

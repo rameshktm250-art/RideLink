@@ -4,7 +4,22 @@
   "description": "Tiny local Capacitor plugin: which music apps are installed, and Apple Music now playing + controls (iOS).",
   "main": "index.js",
   "license": "MIT",
-  "files": ["ios/Sources/", "Package.swift", "index.js"],
-  "capacitor": { "ios": { "src": "ios" } },
-  "peerDependencies": { "@capacitor/core": "^8.0.0" }
+  "files": [
+    "Package.swift",
+    "android/build.gradle",
+    "android/src/",
+    "index.js",
+    "ios/Sources/"
+  ],
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    },
+    "android": {
+      "src": "android"
+    }
+  },
+  "peerDependencies": {
+    "@capacitor/core": "^8.0.0"
+  }
 }

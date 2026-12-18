@@ -29,7 +29,7 @@ export async function autocomplete(input: string, bias?: LatLng, region = 'lk'):
   const pasted = parseLocationText(input);
   if (pasted) return [{ placeId: pasted.id, main: pasted.name, secondary: pasted.address, place: pasted }];
   if (isGoogleMapsLink(input)) {
-    if (!Capacitor.isNativePlatform()) throw new Error('Google Maps share links open only in the iPhone app. Paste the coordinates instead.');
+    if (!Capacitor.isNativePlatform()) throw new Error('Google Maps share links open only in the Gen3 Connect app. Paste the coordinates instead.');
     // free geocoder as a last resort when Google's link carries only the name + address
     const geocode = async (q: string) => { const r = await photonSearch(q, bias, region).catch(() => [] as Suggestion[]); return r[0]?.place ?? (await nominatimSearch(q, bias, region).catch(() => [] as Suggestion[]))[0]?.place ?? null; };
     let p: Place | null = null, why = '';

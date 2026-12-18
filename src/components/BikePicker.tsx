@@ -18,7 +18,7 @@ export function BikePicker({ open, modelId, colour, onClose, onPick }: {
           <span className="text-[17px] font-bold">Your bike</span>
           <button className="press grid h-9 w-9 place-items-center rounded-full text-muted" onClick={onClose} aria-label="Close bike picker">✕</button>
         </div>
-        <div className="max-h-[78dvh] overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+16px)]">
+        <div className="max-h-[78dvh] overflow-y-auto pb-[calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom))+16px)]">
           {groups.map((g) => {
             const list = MODELS.filter((x) => x.group === g);
             if (!list.length) return null;

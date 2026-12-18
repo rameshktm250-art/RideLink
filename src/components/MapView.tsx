@@ -76,7 +76,7 @@ export function MapView(p: Props) {
           {renderer === 'vector' ? <OsmMap key={gen} {...p} dark={isDark} onFail={fallback} /> : <SimpleMap {...p} dark={isDark} />}
         </Suspense>
         {failNote && (
-          <div className="pop pointer-events-none absolute left-3 right-[76px] z-[600] rounded-2xl bg-black/85 px-4 py-2 text-center text-xs text-white/85" style={{ top: 'calc(env(safe-area-inset-top) + 130px)' }}>
+          <div className="pop pointer-events-none absolute left-3 right-[76px] z-[600] rounded-2xl bg-black/85 px-4 py-2 text-center text-xs text-white/85" style={{ top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 130px)' }}>
             Showing the simple map for now (3D couldn't start: {failNote}). The 3D map comes back next time you open the app.
           </div>
         )}

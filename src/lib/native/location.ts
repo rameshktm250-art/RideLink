@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { registerPlugin } from '@capacitor/core';
 import type { BackgroundGeolocationPlugin, Location } from '@capacitor-community/background-geolocation';
 import { isNative } from './platform';
@@ -27,7 +28,7 @@ export async function startBackgroundFixes(onFix: (f: Fix) => void, onError: (ms
     watcherId = await BG.addWatcher(
       { backgroundTitle: 'Gen3 Connect', backgroundMessage: opts.message ?? 'Navigating', requestPermissions: true, stale: false, distanceFilter: filter },
       (loc: Location | undefined, err) => {
-        if (err) { onError(err.code === 'NOT_AUTHORIZED' ? 'Location permission is off. Set Location to “Always” for Gen3 Connect in iOS Settings.' : err.message); return; }
+        if (err) { onError(err.code === 'NOT_AUTHORIZED' ? (Capacitor.getPlatform() === 'android' ? 'Location permission is off. Settings → Apps → Gen3 Connect → Location → Allow all the time.' : 'Location permission is off. Set Location to “Always” for Gen3 Connect in iOS Settings.') : err.message); return; }
         if (!loc) return;
         onFix({ pos: { lat: loc.latitude, lng: loc.longitude }, speed: loc.speed, heading: loc.bearing, accuracy: loc.accuracy, t: loc.time ?? Date.now() });
       },

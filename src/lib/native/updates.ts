@@ -14,7 +14,7 @@ export const WEB_BUILD = Number(import.meta.env.VITE_BUILD ?? 0) || 0;
 /** bump when a build needs a new IPA (native plugins, icon, permissions) */
 export const NATIVE_LEVEL = 5; // 4: Live Activity widget + plugin (build 56)
 
-export interface Remote { build: number; nativeLevel: number; notes: string; bundleUrl: string; ipaUrl: string; publishedAt: string; checksum: string }
+export interface Remote { build: number; nativeLevel: number; notes: string; bundleUrl: string; ipaUrl: string; apkUrl?: string; publishedAt: string; checksum: string }
 type Status = 'idle' | 'checking' | 'latest' | 'available' | 'needs-reinstall' | 'downloading' | 'ready' | 'error';
 export const useUpdates = create<{ status: Status; remote?: Remote; error?: string; progress: number; current: number; checkedAt?: number }>(() => ({ status: 'idle', progress: 0, current: WEB_BUILD }));
 
@@ -50,6 +50,11 @@ export async function checkForUpdate(): Promise<void> {
       checksum: String(meta.checksum ?? ''),
       bundleUrl: asset('web-bundle.zip'), ipaUrl: asset('RideLink-unsigned.ipa') ?? asset('Gen3Connect-unsigned.ipa'), publishedAt: rel.published_at ?? rel.created_at,
     };
+    // Android: the newest signed APK lives in its own android-build-N release
+    if (Capacitor.getPlatform() === 'android') {
+      const apk = list.filter((r) => String(r.tag_name).startsWith('android-build-') && r.assets?.some((a: any) => a.name.endsWith('.apk'))).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+      remote.apkUrl = apk?.assets.find((a: any) => a.name.endsWith('.apk'))?.browser_download_url;
+    }
     const current = Math.max(WEB_BUILD, Number(localStorage.getItem('rl.appliedBuild') ?? 0));
     const status: Status = remote.build <= current ? 'latest' : remote.nativeLevel > (await installedNativeLevel()) ? 'needs-reinstall' : 'available';
     useUpdates.setState({ status, remote, current, checkedAt: Date.now() });

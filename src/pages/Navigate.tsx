@@ -238,7 +238,7 @@ export default function Navigate() {
   // the map stays alive behind other tabs: close its pop-ups when you leave it, so they never show over another page
   const where = useLocation().pathname;
   useEffect(() => { if (where !== '/') { setAccount(false); setMenuOpen(null); setAdding(false); setSearchOpen(false); setMapTypeOpen(false); setSos(false); } }, [where]); // eslint-disable-line
-  const NAV_TOP = 'calc(env(safe-area-inset-top) + 164px)';
+  const NAV_TOP = 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 164px)';
   const [showWx, setShowWx] = useState(false);
   const job = useOfflineJob();
   const dlRing = job.running ? (job.prog ? job.prog.done / Math.max(1, job.prog.total) : 0) : job.msg ? (job.ok ? 1 : -1) : null;
@@ -351,7 +351,7 @@ export default function Navigate() {
             <>
               <WazeBanner maneuver={s.nextManeuver} distanceM={s.distanceToTurnM} instruction={s.nextInstruction} road={s.nextRoad} rerouting={s.status === 'rerouting'}
                 then={then?.maneuver} thenGapM={thenGap} units={st.units} onDash={dashLinked} />
-              <div style={{ height: 'calc(env(safe-area-inset-top) + 98px)' }} />
+              <div style={{ height: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 98px)' }} />
               {nav.error && <div className="pop pointer-events-auto rounded-2xl bg-black/85 px-3 py-2 text-xs text-amber-200" role="status">{nav.error}</div>}
             </>
           ) : (
@@ -375,22 +375,22 @@ export default function Navigate() {
       {/* home map (mockup): SOS top-left · tools top-right · orange menu above the sheet. Each has its own spot. */}
       {!navigating && !preview && (
         <>
-          <button className="sos-fab press absolute left-4 z-20" style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }} onClick={() => setSos(true)} aria-label="Emergency SOS"><Icon name="sos" size={20} /></button>
-          <button className="mfab press absolute right-4 z-20" style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }} onClick={showMe} aria-label="Show my location"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className="text-accent"><path d="M12 2l7 19-7-4-7 4z" /></svg></button>
-          <DotsFab style={{ right: 16, top: 'calc(env(safe-area-inset-top) + 70px)' }} onClick={() => setMenuOpen('tools')} ring={dlRing} ready={offReady} />
+          <button className="sos-fab press absolute left-4 z-20" style={{ top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 12px)' }} onClick={() => setSos(true)} aria-label="Emergency SOS"><Icon name="sos" size={20} /></button>
+          <button className="mfab press absolute right-4 z-20" style={{ top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 12px)' }} onClick={showMe} aria-label="Show my location"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className="text-accent"><path d="M12 2l7 19-7-4-7 4z" /></svg></button>
+          <DotsFab style={{ right: 16, top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 70px)' }} onClick={() => setMenuOpen('tools')} ring={dlRing} ready={offReady} />
           <ToolsSheet open={menuOpen === 'tools' && !navigating} onClose={() => setMenuOpen(null)} title="Map" accent="tools" tiles={[
             { key: 'type', label: 'Map layers', sub: eng === 'google' ? (st.mapType === 'hybrid' ? 'Satellite' : 'Streets') : 'Streets / satellite', icon: <Icon name="layers" size={19} />, onClick: () => (eng === 'google' ? st.set('mapType', st.mapType === 'hybrid' ? 'roadmap' : 'hybrid') : setMapTypeOpen(true)) },
             { key: 'eng', label: eng === 'google' ? 'Google map' : 'Free map', sub: eng === 'google' ? 'tap for Free map' : 'tap for Google', on: true, icon: <Icon name="map" size={19} />, onClick: switchMap },
             { key: 'traffic', label: 'Traffic', sub: eng === 'google' ? (st.trafficLayer ? 'On' : 'Off') : 'Google map only', on: eng === 'google' && st.trafficLayer, icon: <Icon name="traffic" size={19} />, onClick: () => (eng === 'google' ? st.set('trafficLayer', !st.trafficLayer) : setToast('Traffic needs the Google map')) },
             { key: 'off', label: 'Offline maps', sub: dlLabel.replace('Offline maps · ', '').replace('Offline maps', offReady ? 'Ready ✓' : 'Download'), on: dlRing != null || offReady, icon: <Icon name="download" size={19} />, onClick: openOffline },
           ]} />
-          <div className="absolute right-4 z-20" style={{ top: 'calc(env(safe-area-inset-top) + 128px)' }}><MusicBubble /></div>
-          <MusicMini style={{ top: 'calc(env(safe-area-inset-top) + 128px)', right: 72 }} />
+          <div className="absolute right-4 z-20" style={{ top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 128px)' }}><MusicBubble /></div>
+          <MusicMini style={{ top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 128px)', right: 72 }} />
         </>
       )}
-      {navigating && <MusicMini style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 26}px + env(safe-area-inset-bottom))` }} />}
+      {navigating && <MusicMini style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 26}px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))` }} />}
       {preview ? (
-        <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: preview ? 'calc(env(safe-area-inset-top) + 130px)' : 'calc(env(safe-area-inset-top) + 62px)' }}>
+        <div className="absolute right-3 z-10 flex flex-col gap-2" style={{ top: preview ? 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 130px)' : 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 62px)' }}>
           <button className={`fab press me-fab ${me ? 'on' : ''}`} onClick={showMe} aria-label="Me: show my current location"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 19-7-4-7 4z" /></svg></button>
           {eng === 'google' && <button className={`fab press ${st.trafficLayer ? 'on' : ''}`} onClick={() => st.set('trafficLayer', !st.trafficLayer)} aria-label="Traffic layer" aria-pressed={st.trafficLayer}><Icon name="traffic" /></button>}
           {eng === 'google' && <button className={`fab press ${st.mapType === 'hybrid' ? 'on' : ''}`} onClick={() => st.set('mapType', st.mapType === 'hybrid' ? 'roadmap' : 'hybrid')} aria-label="Satellite view"><Icon name="layers" /></button>}
@@ -402,11 +402,11 @@ export default function Navigate() {
           <Draggable storageKey="rl.northPos" resetEvent="rl:speed-reset" defaultStyle={{ left: 16, top: NAV_TOP }}>
             <NorthFab rotateDeg={heading ?? 0} onClick={() => setRecenter((n) => n + 1)} />
           </Draggable>
-          {showWx && <Draggable storageKey="rl.weatherPos" resetEvent="rl:speed-reset" defaultStyle={{ left: 16, top: 'calc(env(safe-area-inset-top) + 320px)' }}>
+          {showWx && <Draggable storageKey="rl.weatherPos" resetEvent="rl:speed-reset" defaultStyle={{ left: 16, top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 320px)' }}>
             <RideWeatherChip route={nav.routes[Math.max(0, nav.selected)]} />
           </Draggable>}
           <div className="absolute right-4 z-20" style={{ top: NAV_TOP }}><MusicBubble /></div>
-          <DotsFab label="Ride tools" style={{ right: 16, top: 'calc(env(safe-area-inset-top) + 222px)' }} onClick={() => setMenuOpen('tools')} ring={dlRing} />
+          <DotsFab label="Ride tools" style={{ right: 16, top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 222px)' }} onClick={() => setMenuOpen('tools')} ring={dlRing} />
           <ToolsSheet open={menuOpen === 'tools' && navigating} onClose={() => setMenuOpen(null)} title="Ride" accent="tools" tiles={[
             { key: 'share', label: 'Share trip', sub: 'Live link', icon: <Icon name="share" size={19} />, onClick: () => void share() },
             { key: 'voice', label: 'Voice', sub: st.voice ? 'On · tap to mute' : 'Muted', on: st.voice, icon: <Icon name={st.voice ? 'volume' : 'mute'} size={19} />, onClick: () => st.set('voice', !st.voice) },
@@ -420,11 +420,11 @@ export default function Navigate() {
 
       {/* re-center: only shows after you move/zoom the map yourself; sits just above the speed card's home spot */}
       {navigating && freeCam && (
-        <button className="recenter-pill pill-in press absolute left-3 z-20 !bg-panel !text-fg" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 30}px + env(safe-area-inset-bottom))` }}
+        <button className="recenter-pill pill-in press absolute left-3 z-20 !bg-panel !text-fg" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 30}px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))` }}
           onClick={() => setOverview((n) => n + 1)} aria-label="Show the whole route"><svg className="ov-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>Overview</button>
       )}
       {navigating && freeCam && (
-        <button className="recenter-pill pill-in press absolute right-3 z-20" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 30}px + env(safe-area-inset-bottom))` }}
+        <button className="recenter-pill pill-in press absolute right-3 z-20" style={{ bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 30}px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))` }}
           onClick={() => setRecenter((n) => n + 1)} aria-label="Re-center on my bike">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="rc-ic text-accent"><path d="M12 2l7 19-7-4-7 4z" /></svg>
           Re-center
@@ -439,7 +439,7 @@ export default function Navigate() {
       )}
       {showSpeed && navigating && (
         <Draggable key="nav" storageKey={navigating ? 'rl.speedPosNav' : 'rl.speedPos'} resetEvent="rl:speed-reset"
-          defaultStyle={navigating ? { left: 0, top: 'calc(env(safe-area-inset-top) + 236px)' } : { right: 12, bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10}px + var(--dock-space))` }}>
+          defaultStyle={navigating ? { left: 0, top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 236px)' } : { right: 12, bottom: `calc(${(snap === 'peek' ? sheetPeek : window.innerHeight * 0.5) + 10}px + var(--dock-space))` }}>
           <SpeedCard speedKmh={navigating ? s.speedKmh : nav.liveSpeedKmh} maxKmh={navigating ? nav.maxSpeed : undefined} plate={bike?.plate} simple />
         </Draggable>
       )}

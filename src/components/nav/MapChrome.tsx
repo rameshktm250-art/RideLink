@@ -1,5 +1,6 @@
 /** Waze-inspired map chrome (Dec 2026 mockups): music, profile, North, sound, turn banner, From/To card. */
 import { useEffect, useRef, useState } from 'react';
+import { isAndroid } from '../../lib/native/platform';
 import type React from 'react';
 import { createPortal } from 'react-dom';
 import { DragSheet } from '../DragSheet';
@@ -132,7 +133,7 @@ export function MusicPicker() {
   const apps = MUSIC_APPS.filter((a) => m.installed[a.id]);
   return createPortal(
     <div className="bp-wrap" style={{ zIndex: 3000 }} onClick={() => m.set({ pickerOpen: false })}>
-      <div className="bp-sheet sheet-up px-[18px] pb-[calc(env(safe-area-inset-bottom)+16px)]" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Music app">
+      <div className="bp-sheet sheet-up px-[18px] pb-[calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom))+16px)]" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Music app">
         <div className="grab-bar" />
         <div className="pb-2.5 pt-1 text-[15px] font-bold">Music app</div>
         {apps.map((a) => (
@@ -289,8 +290,8 @@ export function MusicMini({ style }: { style: React.CSSProperties }) {
     <div className="mm pop" style={style} role="dialog" aria-label="Music">
       <div className="mm-art" style={ok && a.art ? { backgroundImage: `url(${a.art})` } : undefined}>{!(ok && a.art) && <AppIcon app={m.app} size={26} />}</div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13.5px] font-bold">{ok ? a.title || 'Nothing playing' : apple ? 'Allow Apple Music' : info.name}</div>
-        <div className="truncate text-[11px] opacity-60">{ok ? a.artist || 'Apple Music' : apple ? 'Tap play to allow' : 'iPhone allows controls for Apple Music only'}</div>
+        <div className="truncate text-[13.5px] font-bold">{ok ? a.title || 'Nothing playing' : apple ? (isAndroid ? 'Allow music controls' : 'Allow Apple Music') : info.name}</div>
+        <div className="truncate text-[11px] opacity-60">{ok ? a.artist || (a as any).appName || (isAndroid ? 'Now playing' : 'Apple Music') : apple ? (isAndroid ? 'Tap play, then turn on Gen3 Connect' : 'Tap play to allow') : isAndroid ? 'Tap the music icon and pick “Now playing” for controls' : 'iPhone allows controls for Apple Music only'}</div>
       </div>
       {ok || apple ? (
         <div className="mm-ctl">

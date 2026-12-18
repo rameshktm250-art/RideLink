@@ -1,0 +1,104 @@
+# Builds the Android app (APK) on a free GitHub-hosted Linux runner and publishes it as release android-build-N.
+# Same web app, same TFT/Bluetooth code as the iPhone build; Android versions of the small native plugins live in native/*/android.
+# Signing: add two repository secrets once (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_B64       base64 of gen3-release.jks
+#   ANDROID_KEYSTORE_PASSWORD  its password
+# With them every APK is signed with the same key, so new versions install over the old one and keep your data.
+# Without them the build is signed with a throwaway test key (fine for trying it, but uninstall before switching to a release-signed APK).
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Which web build is this (same numbers as the iPhone builds, for in-app updates)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IOS=$(gh release list -R "$GITHUB_REPOSITORY" --limit 50 --json tagName -q '[.[].tagName | select(startswith("ios-build-")) | ltrimstr("ios-build-") | tonumber] | max // 0')
+          NATIVE_LEVEL=$(grep -oE 'NATIVE_LEVEL = [0-9]+' src/lib/native/updates.ts | grep -oE '[0-9]+$')
+          echo "WEB_BUILD=$IOS" >> "$GITHUB_ENV"
+          echo "NATIVE_LEVEL=$NATIVE_LEVEL" >> "$GITHUB_ENV"
+          echo "web build $IOS, native level $NATIVE_LEVEL"
+
+      - name: Build web bundle
+        env:
+          VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
+          VITE_GOOGLE_MAP_ID: ${{ secrets.VITE_GOOGLE_MAP_ID }}
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_BUILD: ${{ env.WEB_BUILD }}
+        run: npm run build
+
+      - name: Sync into the Android project
+        run: npx cap sync android
+
+      - name: Signing key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PW" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/gen3-release.jks"
+            echo "GEN3_KEYSTORE=$RUNNER_TEMP/gen3-release.jks" >> "$GITHUB_ENV"
+            echo "GEN3_KEYSTORE_PASSWORD=$KS_PW" >> "$GITHUB_ENV"
+            echo "APK_NAME=Gen3-Connect.apk" >> "$GITHUB_ENV"
+            echo "SIGNED=release" >> "$GITHUB_ENV"
+          else
+            echo "No signing secrets: using a throwaway test key"
+            echo "APK_NAME=Gen3-Connect-test.apk" >> "$GITHUB_ENV"
+            echo "SIGNED=test" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build APK
+        env:
+          GEN3_VERSION_CODE: ${{ github.run_number }}
+          GEN3_VERSION_NAME: 1.${{ env.NATIVE_LEVEL }}
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/$APK_NAME"
+          ls -lh "$GITHUB_WORKSPACE/$APK_NAME"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gen3-Connect-android
+          path: ${{ env.APK_NAME }}
+          retention-days: 14
+
+      - name: Publish as a GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-build-${{ github.run_number }}" "$APK_NAME" \
+            --title "Gen3 Connect Android build ${{ github.run_number }}" \
+            --notes "Android APK (${SIGNED} key). Open it on your phone and allow installing from this source. Web build ${WEB_BUILD}. Not affiliated with KTM."
