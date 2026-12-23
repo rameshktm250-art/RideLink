@@ -6,7 +6,12 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.view.View;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Handler;
@@ -37,6 +42,54 @@ public class LiveActivityPlugin extends Plugin {
     private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override public void load() { self = new WeakReference<>(this); }
+
+    // ---- keep navigating with the screen off / phone locked in a pocket ----
+    // Without this Android hides the WebView when the screen turns off: timers slow down, document.hidden is true
+    // (the dash auto-reconnect waits for the app to be visible) and the CPU may sleep between GPS fixes.
+    private PowerManager.WakeLock wl;
+    private boolean keep = false;
+    private final Runnable tick = new Runnable() { @Override public void run() { if (!keep) return; pokeWebView(); main.postDelayed(this, 10000); } };
+
+    private void pokeWebView() {
+        try { View v = getBridge().getWebView(); if (v != null) v.dispatchWindowVisibilityChanged(View.VISIBLE); } catch (Throwable t) { /* best effort */ }
+    }
+
+    private void keepAlive(final boolean on) {
+        main.post(() -> {
+            keep = on;
+            main.removeCallbacks(tick);
+            try {
+                if (on) {
+                    if (wl == null) {
+                        PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+                        wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Gen3Connect:ride");
+                        wl.setReferenceCounted(false);
+                    }
+                    if (!wl.isHeld()) wl.acquire(8L * 60 * 60 * 1000);
+                    main.postDelayed(tick, 1000);
+                } else if (wl != null && wl.isHeld()) wl.release();
+            } catch (Throwable t) { /* best effort */ }
+        });
+    }
+
+    /** One time: ask Android not to put the app to sleep while riding (some phone brands kill it otherwise). */
+    private void askBatteryExemption() {
+        try {
+            if (Build.VERSION.SDK_INT < 23) return;
+            Context c = getContext();
+            PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+            if (pm.isIgnoringBatteryOptimizations(c.getPackageName())) return;
+            SharedPreferences sp = c.getSharedPreferences("gen3_ride", Context.MODE_PRIVATE);
+            if (sp.getBoolean("batteryAsked", false)) return;
+            sp.edit().putBoolean("batteryAsked", true).apply();
+            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            main.postDelayed(() -> { try { c.startActivity(i); } catch (Throwable t) { /* no such screen */ } }, 2500);
+        } catch (Throwable t) { /* best effort */ }
+    }
+
+    @Override protected void handleOnStop() { if (keep) main.postDelayed(this::pokeWebView, 300); }
+    @Override protected void handleOnDestroy() { keepAlive(false); }
 
     static void deliver(String action) {
         LiveActivityPlugin p = self.get();
@@ -127,6 +180,8 @@ public class LiveActivityPlugin extends Plugin {
 
     private void doStart(PluginCall call) {
         destination = call.getString("destination", "");
+        keepAlive(true);
+        askBatteryExemption();
         JSObject r = new JSObject();
         if (!canPost()) { r.put("started", false); r.put("reason", "Notifications are off for Gen3 Connect"); call.resolve(r); return; }
         show(call.getObject("state"));
@@ -139,6 +194,7 @@ public class LiveActivityPlugin extends Plugin {
 
     @PluginMethod
     public void end(PluginCall call) {
+        keepAlive(false);
         JSObject st = call.getObject("state");
         boolean now = call.getBoolean("now", false);
         if (!now && st != null && "arrived".equals(st.optString("phase"))) {
