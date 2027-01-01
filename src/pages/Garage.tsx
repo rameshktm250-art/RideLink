@@ -37,6 +37,7 @@ export default function Garage() {
         <div className="grid grid-cols-2 gap-2.5">
           <Link to="/rides" className="kcard press !m-0"><div className="kic">🏍️</div><div className="min-w-0"><b>Ride timeline</b><span>{trips.items.filter((t) => !t.simulated).length} rides</span></div></Link>
           <Link to="/maintenance" className="kcard press !m-0"><div className="kic">⛽</div><div className="min-w-0"><b>Service log</b><span>Fuel & service</span></div></Link>
+          <Link to="/vault" className="kcard press !m-0 col-span-2"><div className="kic">📄</div><div className="min-w-0"><b>Document vault</b><span>CR, licence, insurance, revenue licence</span></div></Link>
         </div>
         <RiderProfiles />
         {bikes.items.length === 0 && !adding && (
