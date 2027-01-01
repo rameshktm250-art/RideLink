@@ -66,6 +66,9 @@ export interface MaintItem {
 }
 export interface ServiceRecord { id: string; bikeId: string; date: string; odometerKm: number; type: MaintType; notes: string; cost: number }
 export interface FuelEntry { id: string; bikeId: string; date: string; odometerKm: number; litres: number; cost: number }
+export type DocKind = 'registration' | 'licence' | 'insurance' | 'revenue' | 'other';
+/** A paper document (CR book, licence, insurance, revenue licence) kept on this phone. */
+export interface VaultDoc { id: string; bikeId?: string; kind: DocKind; title: string; fileIds: string[]; expires?: string; createdAt: number }
 export interface SavedRoute { id: string; name: string; from: SavedPlace | null; to: SavedPlace; via: SavedPlace[]; ts: number }
 
 /** A rider profile: who is riding, which bike, and what a helper needs to know in an emergency. */

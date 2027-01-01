@@ -12,6 +12,7 @@ import Connect from './pages/Connect';
 import Places from './pages/Places';
 import Rides from './pages/Rides';
 import Maintenance from './pages/Maintenance';
+import Vault from './pages/Vault';
 import Settings from './pages/Settings';
 import Offline from './pages/Offline';
 import { EdgeBack } from './components/EdgeBack';
@@ -128,6 +129,7 @@ export default function App() {
         <Route path="/about" element={<About />} />
         <Route path="/rides" element={<Rides />} />
         <Route path="/maintenance" element={<Maintenance />} />
+        <Route path="/vault" element={<Vault />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/offline" element={<Offline />} />
         <Route path="/updates" element={<Updates />} />

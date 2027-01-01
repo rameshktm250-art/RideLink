@@ -27,6 +27,12 @@ export async function savePhoto(file: Blob, maxSide = 1600): Promise<string> {
   await tx('readwrite', (s) => s.put(blob, id));
   return id;
 }
+/** Keep a file as it is (a PDF, for instance): no resizing. */
+export async function saveRaw(file: Blob): Promise<string> {
+  const id = `fl_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  await tx('readwrite', (s) => s.put(file, id));
+  return id;
+}
 export async function photoUrl(id: string): Promise<string | null> {
   if (urls.has(id)) return urls.get(id)!;
   try {

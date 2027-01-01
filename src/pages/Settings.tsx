@@ -175,6 +175,7 @@ export default function Settings() {
           <div>Map engine: {ENGINE_LABEL[engine()]}</div>
           <div>Cloud accounts: {firebaseConfigured ? 'configured' : 'not configured → on-device storage'}</div>
           <Link to="/maintenance" className="text-accent underline">Open service & fuel log</Link>
+          <Link to="/vault" className="block text-accent underline">Open document vault</Link>
         </div></Fold>
         </FoldGroup>
 

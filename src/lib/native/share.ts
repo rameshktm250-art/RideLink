@@ -27,3 +27,22 @@ export async function copyText(text: string): Promise<boolean> {
     const ok = document.execCommand('copy'); ta.remove(); return ok;
   } catch { return false; }
 }
+
+/** Share a file: the iOS / Android share sheet in the app, a download in a browser. */
+export async function shareFile(name: string, data: string, mime: string): Promise<'shared' | 'downloaded' | 'cancelled' | 'failed'> {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
+      const { Share } = await import('@capacitor/share');
+      const f = await Filesystem.writeFile({ path: name, data, directory: Directory.Cache, encoding: Encoding.UTF8 });
+      await Share.share({ title: name, url: f.uri, dialogTitle: name });
+      return 'shared';
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type: mime })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    return 'downloaded';
+  } catch (e: any) {
+    return /cancel|abort/i.test(String(e?.message ?? e?.name ?? '')) ? 'cancelled' : 'failed';
+  }
+}

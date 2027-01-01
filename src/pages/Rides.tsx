@@ -6,7 +6,8 @@ import { Page, PageHeader } from '../components/Header';
 import { Icon } from '../components/Icon';
 import { Expand } from '../components/Sheet';
 import { formatDuration, formatClock } from '../lib/format';
-import { shareText } from '../lib/native/share';
+import { shareText, shareFile } from '../lib/native/share';
+import { tripToGpx, gpxFileName } from '../lib/gpx';
 import { useSettings } from '../state/settings';
 import { MapView } from '../components/MapView';
 import { buildDay, placeStats, insights, type DayEntry } from '../lib/data/timeline';
@@ -149,9 +150,10 @@ export default function Rides() {
                   <Expand open={isOpen}>
                     <div className="space-y-3 border-t border-line p-3">
                       {t.track && t.track.length > 1 ? (<><TrackMap track={t.track} /><SpeedGraph track={t.track} max={t.maxSpeedKmh} /></>) : <div className="text-xs text-muted">No GPS track saved for this ride (recorded before the timeline update).</div>}
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-4 gap-2">
                         <button className="qa press justify-center" disabled={!t.destLocation} onClick={() => { if (t.destLocation) { nav.plan({ id: `trip-${t.id}`, name: t.destName, address: '', location: t.destLocation }); location.hash = '#/'; } }}><Icon name="route" size={14} />Go again</button>
                         <button className="qa press justify-center" onClick={() => shareText(`${t.destName}: ${t.distanceKm} km in ${formatDuration(t.movingS ?? t.durationS)}, avg ${t.avgSpeedKmh} km/h, top ${t.maxSpeedKmh} km/h · ${new Date(t.startedAt).toLocaleString()}`)}><Icon name="share" size={14} />Share</button>
+                        <button className="qa press justify-center" disabled={!t.track || t.track.length < 2} onClick={() => { const g = tripToGpx(t); if (g) void shareFile(gpxFileName(t), g, 'application/gpx+xml'); }}><Icon name="share" size={14} />GPX</button>
                         <button className="qa press justify-center" onClick={() => confirm('Delete this ride?') && trips.remove(t.id)}><Icon name="trash" size={14} />Delete</button>
                       </div>
                     </div>
