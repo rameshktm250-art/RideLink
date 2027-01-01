@@ -3,7 +3,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 const OUT = 'src/lib/ktm/ktm-news.json';
 const UA = { 'user-agent': 'Mozilla/5.0 (compatible; Gen3ConnectNews/1.0)' };
-const txt = async (u) => { const r = await fetch(u, { headers: UA }); if (!r.ok) throw new Error(`${r.status} ${u}`); return r.text(); };
+const txt = async (u, tries = 4) => {
+  for (let i = 1; ; i++) {
+    try { const r = await fetch(u, { headers: UA }); if (r.ok) return await r.text(); if (i >= tries || r.status === 404) throw new Error(`${r.status} ${u}`); } catch (e) { if (i >= tries) throw e; }
+    await new Promise((res) => setTimeout(res, 2500 * i)); // 503 / 429 from YouTube are usually short
+  }
+};
+// spec-sheet comparison pages ("A vs B: price, specs") are not news
+const isNews = (t) => !/\bvs\.?\b/i.test(t) && !/price,? spec/i.test(t);
 const dec = (s) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/<[^>]+>/g, '').trim();
 const tag = (x, t) => { const m = x.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`)); return m ? dec(m[1]) : ''; };
 
@@ -14,7 +21,7 @@ for (const q of QUERIES) {
     const xml = await txt(`https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:30d')}&hl=en&gl=LK&ceid=LK:en`);
     for (const it of xml.split('<item>').slice(1)) {
       const title = tag(it, 'title'), url = tag(it, 'link'), ts = Date.parse(tag(it, 'pubDate')) || 0, source = tag(it, 'source');
-      if (!title || !url) continue;
+      if (!title || !url || !isNews(title)) continue;
       const clean = source && title.endsWith(` - ${source}`) ? title.slice(0, -(source.length + 3)) : title;
       articles.set(url, { id: url.slice(-24), title: clean, source, url, ts });
     }
