@@ -8,9 +8,10 @@ import { haversine } from '../lib/geo';
 import { Icon } from '../components/Icon';
 import { useKtmShops, refreshGoogleShops, mergeShops, score } from '../lib/ktm/google';
 import { DragSheet } from '../components/DragSheet';
+import { NewsTab } from './KtmNews';
 
-type Seg = 'about' | 'riders' | 'bikes' | 'dealers';
-const SEGS: { k: Seg; label: string }[] = [{ k: 'bikes', label: 'Bikes' }, { k: 'dealers', label: 'Dealers' }, { k: 'riders', label: 'Riders' }, { k: 'about', label: 'About' }];
+type Seg = 'about' | 'riders' | 'bikes' | 'dealers' | 'news';
+const SEGS: { k: Seg; label: string }[] = [{ k: 'bikes', label: 'Bikes' }, { k: 'dealers', label: 'Dealers' }, { k: 'news', label: 'News' }, { k: 'riders', label: 'Riders' }, { k: 'about', label: 'About' }];
 
 /** Drawn bike, shown until (or if) the real DPMC photo cannot load */
 export function BikeArt({ className, style }: { className?: string; style?: React.CSSProperties }) {
@@ -60,6 +61,7 @@ export default function Ktm() {
         {seg === 'riders' && <Riders />}
         {seg === 'bikes' && <Bikes />}
         {seg === 'dealers' && <Dealers />}
+        {seg === 'news' && <NewsTab />}
       </div>
     </div>
   );

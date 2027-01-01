@@ -19,9 +19,12 @@ interface Plugin {
   start(o: { destination: string; state: LaState }): Promise<{ started: boolean; reason?: string }>;
   update(o: { state: LaState }): Promise<void>;
   end(o: { state?: LaState; now?: boolean }): Promise<void>;
+  takeCommand(): Promise<{ cmd?: string; q?: string }>;
   addListener(e: 'action', f: (d: { action: string }) => void): Promise<PluginListenerHandle>;
 }
 const LA = registerPlugin<Plugin>('LiveActivity');
+/** iOS: a Siri / Shortcuts request waiting for the app (see siri.ts) */
+export const takeSiriCommand = () => LA.takeCommand();
 
 /** What the Live Activity shows right now (exported for tests) */
 export function laState(): LaState | null {

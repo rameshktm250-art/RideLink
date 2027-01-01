@@ -1,4 +1,5 @@
 import { startLiveActivity } from './lib/native/liveActivity';
+import { startSiriCommands } from './lib/native/siri';
 import { OfflineJobPill } from './components/OfflineJobPill';
 import { Navigate as Redirect, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useRef } from 'react';
@@ -20,7 +21,7 @@ import Ktm, { KtmBike, KtmShop } from './pages/Ktm';
 import About from './pages/About';
 import { startUpdates } from './lib/native/updates';
 import { startRadio } from './lib/native/radio';
-startRadio(); startLiveActivity();
+startRadio(); startLiveActivity(); startSiriCommands();
 void startUpdates();
 import { useEffect, useState } from 'react';
 import { Splash } from './components/Splash';

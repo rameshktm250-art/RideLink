@@ -15,7 +15,8 @@ public class LiveActivityPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "available", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "takeCommand", returnType: CAPPluginReturnPromise)
     ]
 
     override public func load() {
@@ -46,6 +47,17 @@ public class LiveActivityPlugin: CAPPlugin, CAPBridgedPlugin {
             tft: s["tft"] as? Bool ?? false)
     }
     #endif
+
+    /// A Siri / Shortcuts request waiting for the web app (written by Gen3Intents.swift), read once.
+    @objc func takeCommand(_ call: CAPPluginCall) {
+        let key = "gen3.siri.cmd"
+        if let d = UserDefaults.standard.dictionary(forKey: key) as? [String: String] {
+            UserDefaults.standard.removeObject(forKey: key)
+            call.resolve(["cmd": d["cmd"] ?? "", "q": d["q"] ?? ""])
+        } else {
+            call.resolve([:])
+        }
+    }
 
     @objc func available(_ call: CAPPluginCall) {
         #if canImport(ActivityKit)

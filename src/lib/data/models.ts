@@ -24,6 +24,8 @@ const C = {
   blue: { name: 'Atlantic Blue', hex: '#1e40af', accent: '#ff6a00' },
   black: { name: 'Ebony Black', hex: '#141414', accent: '#ff6a00' },
   silver: { name: 'Metallic Silver', hex: '#a9adb3', accent: '#1a1a1a' },
+  silverMatte: { name: 'Silver Metallic Matte', hex: '#8f9499', accent: '#ff6a00' },
+  alpine: { name: 'Alpine Black', hex: '#0f1114', accent: '#ff6a00' },
   galvano: { name: 'Dark Galvano', hex: '#3b3f45', accent: '#ff6a00' },
 };
 
@@ -34,6 +36,8 @@ const C = {
 export const MODELS: BikeModel[] = [
   { id: 'duke125-gen3', label: '125 Duke', short: '125 Duke', group: 'Duke', dash: 'LCD', years: [2024, 2025, 2026], tftBluetooth: 'unverified', thirdPartyNav: 'unverified',
     colours: [C.orange, C.white], notes: 'Gen 3 platform. Most markets get an LCD dash, so turn-by-turn on the dash may not be available.' },
+  { id: 'duke160', label: '160 Duke (2025 · 2026)', short: '160 Duke', group: 'Duke', dash: 'LCD', years: [2026, 2025], tftBluetooth: 'unverified', thirdPartyNav: 'unverified',
+    colours: [C.orange, C.silverMatte, C.blue, C.alpine], notes: 'Launched in India in Aug 2025 with a 164.2cc engine and a 5" LCD dash; the 2026 update adds a quickshifter and traction control. Navigation, trips, garage and maintenance work on the phone. Turn-by-turn on the dash is built for the Gen 3 TFT (250 / 390) and is not claimed for this model.' },
   { id: 'duke200', label: '200 Duke (5" TFT)', short: '200 Duke', group: 'Duke', dash: 'TFT nav', years: [2024, 2025, 2026], tftBluetooth: 'official', thirdPartyNav: 'unverified',
     colours: [C.orange, C.galvano], notes: 'TFT derived from the Gen 3 390 Duke, per the manufacturer.' },
   { id: 'duke250-gen3', label: '250 Duke (5" TFT)', short: '250 Duke', group: 'Duke', dash: 'TFT nav', years: [2025, 2026], tftBluetooth: 'official', thirdPartyNav: 'community',

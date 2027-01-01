@@ -990,3 +990,24 @@ html.intro-on .pill-bar { transform: translateY(140%); opacity: 0; }
 .pmS .pm-row { padding: 8px 4px; gap: 10px; font-size: 13.5px; }
 .pmS .pm-ic { width: 28px; height: 28px; border-radius: 9px; }
 .pmS .bike-chip { font-size: 11.5px; padding: 3px 8px 3px 5px; }
+
+/* KTM news tab */
+.kn { display: grid; gap: 10px; padding-top: 6px; }
+.kn-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.kn-chips button { flex: none; padding: 7px 14px; border-radius: 999px; background: var(--panel); color: var(--muted); font: 600 12.5px var(--font-display, inherit); border: 0; }
+.kn-chips button.on { background: var(--accent); color: var(--accent-fg); }
+.kn-h { margin-top: 6px; font: 800 13px var(--font-display, inherit); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.kn-card { background: var(--panel); border-radius: 18px; overflow: hidden; }
+.kn-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px 0; }
+.kn-badge { font: 700 10.5px var(--font-display, inherit); padding: 3px 9px; border-radius: 999px; background: var(--panel2); color: var(--fg); }
+.kn-badge.youtube { color: #ff5b5b; } .kn-badge.instagram { color: #e879b8; } .kn-badge.facebook { color: #6ea8ff; } .kn-badge.tiktok { color: #5eead4; }
+.kn-x { border: 0; background: none; color: var(--muted); font-size: 14px; padding: 4px 8px; }
+.kn-play { display: grid; gap: 4px; place-items: center; align-content: center; width: 100%; min-height: 190px; padding: 18px; margin-top: 6px; border: 0; color: #fff; text-align: center; background: linear-gradient(135deg, #2a1608, #120a04) center/cover; }
+.kn-play b { font: 700 14px/1.3 var(--font-display, inherit); max-width: 30ch; } .kn-play small { opacity: .8; font-size: 11.5px; } .kn-play em { font-style: normal; font-size: 11px; color: var(--accent); }
+.kn-tri { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--accent); color: #111; font-size: 18px; box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 55%, transparent); }
+.kn-frame { display: block; width: 100%; border: 0; margin-top: 6px; background: #000; }
+.kn-frame.wide { aspect-ratio: 16 / 9; } .kn-frame.tall { height: min(640px, 78dvh); }
+.kn-add { display: flex; gap: 8px; } .kn-add .input { flex: 1; min-width: 0; }
+.kn-msg, .kn-empty, .kn-note { font-size: 12px; color: var(--muted); line-height: 1.5; } .kn-empty { padding: 14px; background: var(--panel); border-radius: 14px; }
+.kn-art { display: grid; gap: 3px; padding: 13px 14px; background: var(--panel); border-radius: 16px; color: var(--fg); text-decoration: none; }
+.kn-art b { font: 650 14px/1.35 var(--font-display, inherit); } .kn-art span { font-size: 11.5px; color: var(--muted); }
