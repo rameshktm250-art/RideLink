@@ -1,34 +1,6 @@
 {
- "updated": "2027-01-01T06:52:09.450Z",
+ "updated": "2027-01-01T07:01:04.962Z",
  "articles": [
-  {
-   "id": "3hGelZZUVZLQ3d0R29v?oc=5",
-   "title": "Hero Motocorp Xoom 160 vs Ktm 890 Duke R (2027): Price, Specs",
-   "source": "Autocar India",
-   "url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxNWlhpbnh3c2dSaWdnWGp0WjRqc2szUDFxZjY5WXJSMFBjTklSNl9pSXR6cUhWYWRESzM5enZRMW5Ja1VoLWQtSEJKVnYzV1FISW5YaThzRnhLQUoyOV9qSEJjcFVLdlpwY2QzR3IyQW1PU3U0YnJwUjVNbG10Y3hGelZZUVZLQ3d0R29v?oc=5",
-   "ts": 1798772814000
-  },
-  {
-   "id": "mpuMlM5YXNiNjZmSm1R?oc=5",
-   "title": "Ktm 390 Adventure vs Tvs Apache Rtr 160 4v (2027): Price, Specs",
-   "source": "Autocar India",
-   "url": "https://news.google.com/rss/articles/CBMijgFBVV95cUxPSkFDRWdvUUxOdV9EaTZ4Rl9sVzZZSmxnVG9lLTZadG0yQkdIS3E5azJiMHg2bjFRN3BkcHNrOXhIQkxKSlhsRUt3NUJ1LTJpVjI0MS1IX1dBSk85MWNYd0JNR0NnUkc5WTZPNTFsMTF3TDJQN2ViZjJNNUpNZjNhRmpuMlM5YXNiNjZmSm1R?oc=5",
-   "ts": 1798762879000
-  },
-  {
-   "id": "ZVBwbFhkNm9IblEzNHM?oc=5",
-   "title": "Ktm 1390 Super Duke R vs Tvs Apache Rtr 200 4v (2026): Price, Specs",
-   "source": "Autocar India",
-   "url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxNcFZBdmhMcXZVckk3QXEyVERDQVJEY19kNXdiRDRJbHkxWkkwREhJb1d2T2tGN1NkbmlGVDgxOWIxU3BOZzdkT0p4RXJVaXhQN2FlRWJtS09xR3VGdlR2bWpodjh0SXZvM0NUUjJTcVJUWlA2TTFkNzZBX1NJcjJ4MXVzdWcxZVBwbFhkNm9IblEzNHM?oc=5",
-   "ts": 1798746996000
-  },
-  {
-   "id": "Z2NyYnJsQVFiRGNVcFU?oc=5",
-   "title": "Ktm 250 Duke Gen 3 vs Royal Enfield Meteor 350 (2026): Price, Specs",
-   "source": "Autocar India",
-   "url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxPbUQ2N0lMMU1rWVZuVmItSHlMUjctU2NlS2tjLUtvUlFhbGc4VzNkdEFyMDNkY2txbWc2Zlo4NWZkN0x1QXVqOEh6RlpnZm1PbEdWNFZMMkZkYmhVNVBKZGhiTUZ4a0lNTWF3dU0wSDJLdGRLLVV0d2lvMVNDMVVpVV9XOW9GZ2NyYnJsQVFiRGNVcFU?oc=5",
-   "ts": 1798736003000
-  },
   {
    "id": "RGJMdmxkN1AzMWdRT0k?oc=5",
    "title": "Buying a new motorcycle in 2027? These are the bikes Indian riders should consider",
@@ -42,13 +14,6 @@
    "source": "Cobrapost",
    "url": "https://news.google.com/rss/articles/CBMipAFBVV95cUxNZXl4VzYwek1vSTY3WHRYZkN6QzNTQ3ktN3dGelJaWjRtQTdrMlVSZWhNU1plRUItcDM4WGlFZVZWZ2J6eVlEMUpoci1hOVdZZUpVTUk4dUMzVnh0OVJVbHFNcXlnRVdhOUdNOUJzNy0zOFlZN3ItV3hhOG05YlRQdmhRb0JMU1BKcEVQc2ZadHJscVZxMnpOcGc4ZmRkbmJhTU1USg?oc=5",
    "ts": 1798711899000
-  },
-  {
-   "id": "3V2WGpBcGgwUzFwbTdn?oc=5",
-   "title": "Updated KTM 160 Duke vs Yamaha MT-15: Which streetfighter offers better value? Prices, engine specs and more compared",
-   "source": "Livemint",
-   "url": "https://news.google.com/rss/articles/CBMi_gFBVV95cUxOSVRKU2dLOEprT2h5MGY5OFJyQ0tQNWs5VTFINVFyUllJX2ExVXRuZmJjV0diamtXR3c3RVhoN2Z1YWxWQnlZX2R6ZHlaTDA4YlZseE1hdFU1Z0pfWWU3RzBrRDZrNlNQaThQeEgtTkE2R01uM012V1RWY0l2LUFjYVJ6anNvaWoyVzlJMDMzcGtaZjZSTWFwemRwamhOc3NCMGdNd3QzM0lwNzJZTzY2ZjdPZ3lLelVwRmJORGdWcHJYX3FpYUNUYVhFUnEzNUFBMmpaRHByWDNhVWYwNFR6WUtzWXlnb2dxMWhFQnVKWWJ1WXhrSE5iR0xzN3NiQdIBgwJBVV95cUxNQVg5XzVkM2kxMXF2dW44a0o2VDN4Z0RXbG94dHlubS1HQTdTTkhWS0VqX25BSXdxR2FyU3dvSllra1hRYUdzeDBUZEVheDlyWUpDRDNVNFpQY2RBbnVEMF9JckxpbWdLTERFSXpMNU1wZTJDZjZWdlZPR0szeTNwbXVmaVMyTHpJYUdfaUlPXzk1M1ZVcTEwUExPZ05ld0JDcEE5S1F4bF93cW5JQUVFcmltazJfekxWX2hUbDliZ2xwQmdxek5YbVRxbzRNdDd5Q1FPYVlfYkpsR2FGU3VZUnBNNmhKd1FqdHU0OFRTZEtmTmNMU3V2WGpBcGgwUzFwbTdn?oc=5",
-   "ts": 1798711119000
   },
   {
    "id": "zhXam1pUldNb21yRk9p?oc=5",
@@ -93,32 +58,11 @@
    "ts": 1798675205000
   },
   {
-   "id": "1eVJZeE5fUG9id0FYdw?oc=5",
-   "title": "Ktm 390 Adventure X vs Yamaha Fz X (2026): Price, Specs",
-   "source": "Autocar India",
-   "url": "https://news.google.com/rss/articles/CBMigwFBVV95cUxNc3ZhVjRGYS1XVlpjNnV1UTY5czZRWU9MRFhlWHRXeFVEbXlRa293S3hBb0pQVy1aeU1tMVBpV2k3LXo1ZVVLWFMzNjhWbGszbjNOcG0zaUtWaExCM3QtWXBoOVdqdTExNjRzZXB1LVpQVGQ0dkk1eVJZeE5fUG9id0FYdw?oc=5",
-   "ts": 1798674434000
-  },
-  {
-   "id": "3otQ3dWakYyakRLNG13?oc=5",
-   "title": "Ktm 160 Duke vs Bajaj Dominar 250 (2026): Price, Specs",
-   "source": "Autocar India",
-   "url": "https://news.google.com/rss/articles/CBMiggFBVV95cUxNempWODhLZndlMlU1UGdVSnphbG54Q3lIZ3JEcExZSmwtZFRrSERfdkd6T1gxYm5fcXUtWE1fRUJqeU9qY01mWHUzQzhuYXJMblBlRHZJTEhUNlpDR0NHeGNIWWNoVUFPOXNRSmZjM3F5YWh6d3otQ3dWakYyakRLNG13?oc=5",
-   "ts": 1798651225000
-  },
-  {
    "id": "URvUjNhU1hZQW9YWklv?oc=5",
    "title": "Updated KTM 160 Duke Launched In India With Quickshifter, Traction Control And 20hp",
    "source": "BBC TopGear India",
    "url": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxONWpmZHEyODlLQ2tGVE5kTVBaNkN1SDhwRUJEeTVSd0xKT2hFV2oxT2pIN09TRUxvMW5FWHFHVjV0RS1na3JhNnRLdVh5R2dNWE5DM2ZmdGZydWZObUQ0MXBXTG51cjQtYmVFMnJBWFo1MWF2OTBNSG9vRjRIOURueDZaSDN1eUE2Tm1NTWhLNnpIY1hZSWhqV3ZZM0FsbHd5NUdCNl9NaTZTdG1FLURvUjNhU1hZQW9YWklv?oc=5",
    "ts": 1798631003000
-  },
-  {
-   "id": "FY1eGNCX1FySHVFYTJx?oc=5",
-   "title": "Duke 200 (2013 - 2024) vs 200 Duke (2024-2026): Price & Mileage",
-   "source": "ZigWheels.com",
-   "url": "https://news.google.com/rss/articles/CBMilAFBVV95cUxQb1VhRjVFY25PdWdDS0dUeXpGbjVKS0owLWZGY2VxVVNvQ19tSGRSZ1NPMnNLXzhJUW9wc0Y1QUtFWjJKOXl5bGF1YnptVkFMWGo5cTVmckk2R1dmV0ItSm1jdVk0Ui1xZmdfSk1FWDhtNE1KOVlfb1RJallwVjA2UUpFWmdrMFY1eGNCX1FySHVFYTJx?oc=5",
-   "ts": 1798619440000
   },
   {
    "id": "wajhFM2VOTHpnMUN1UQ?oc=5",
@@ -161,13 +105,6 @@
    "source": "Cartoq",
    "url": "https://news.google.com/rss/articles/CBMimwFBVV95cUxPOUUyZThGX19LTkhYUUlGel9aMUtjeHZvTDh2S1dFbEZ4bkNiS3N4eldSOVItOFRCQnRfWmpKbFk4WlNUVVg3cW8xbVVQWTR2OVlIMmNvdnlsZUNmZFJLakxZem1EYmx6MU91Vnl0emZkbGJnQXdsUDBoWHY3cDhJRVFDSXpsTEt4UlZNV19TNlZtT1hRN1hSWFlhdw?oc=5",
    "ts": 1798557544000
-  },
-  {
-   "id": "ZTEl1STV6eFgzMnp5QQ?oc=5",
-   "title": "Honda XR300 Rally vs KTM 160 Duke",
-   "source": "BikeWale",
-   "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTFBkbDJTT044NTB0MXFnQXcyLUhldXdMYzJFbk9PNWpIYlgwcTVNQjBvWHJ3UTZDT2VmR0U2SFB4OEJNYUZUZTM2V3JldENDcTVvcC13LXNmRWFJakNlRll3MkVwZGMyZkNtN1JKekY0bFlZTEl1STV6eFgzMnp5QQ?oc=5",
-   "ts": 1798553195000
   },
   {
    "id": "1Q1ZLQ29PblIxSHZyMw?oc=5",
@@ -219,13 +156,6 @@
    "ts": 1798543760000
   },
   {
-   "id": "TFraDk4MWFHVXA4YWN3?oc=5",
-   "title": "Hypevolt-R vs 200 Duke (2024-2026): Price, Mileage & Range",
-   "source": "ZigWheels.com",
-   "url": "https://news.google.com/rss/articles/CBMijgFBVV95cUxPOUNXVXFsN3FjZkROZmJLb3JnOXJCUHdQRFNxWkFoWHUzWWNreEoyYlh0c2tvWWU2cUFxdVozVEFkQkRac3k0cndOMS1lZ3daRXpSSGcxMFlfTE1jcVFkdUZrZEFRZGppVTlKb0YxUHozcHdxQXk2UHVyMjAyUGtKRTFraDk4MWFHVXA4YWN3?oc=5",
-   "ts": 1798542309000
-  },
-  {
    "id": "UJEeUhZaHVGS3pDNjNT?oc=5",
    "title": "2027 KTM 160 Duke Launched At Rs 1.93 Lakh - More Power & New Features",
    "source": "DriveSpark",
@@ -261,13 +191,6 @@
    "ts": 1798532612000
   },
   {
-   "id": "TzZkRVJhejEzcmE2X0E?oc=5",
-   "title": "Honda CB500 vs KTM 200 Duke (2024-2026): Price & Mileage",
-   "source": "ZigWheels.com",
-   "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxNcDhRV0loRkJJTHdmM3NKLWJkX0hBVkZOb3BuN3Y4bjNJdXlYS3NOTHZmRExreTB4cjJYY1o5dUFzc281OGJjN1BDZnZYTjFUYkpBaXdGdmhMYjNlUFJwSDBHUHZramlJRU53NkR0QldsZkRZUEphMW1CTzZkRVJhejEzcmE2X0E?oc=5",
-   "ts": 1798531536000
-  },
-  {
    "id": "QXZmcWdQc3hZeENmNmc?oc=5",
    "title": "Updated KTM 160 Duke Launched In India With Quickshifter And 10-Year Warranty",
    "source": "GaadiWale.com",
@@ -280,6 +203,83 @@
    "source": "CarAndBike",
    "url": "https://news.google.com/rss/articles/CBMijAFBVV95cUxQbTlsakdyamJzOUZPSFVJc3JsWERtRjlaZl9STmFLWGhMWTFPU0g0UFZ6VkMzMTNRXzN1MHhHTWpDcmp3ZHJvdHlqSzlKeGxtNXJyRFVpZXNKaW0xY2dHNEpEWGlxVXctaVZoQ0Y5anRtdzlXV19xN1lXUFkySDJGcWV3dC1yVTV5cHY2dNIBlAFBVV95cUxNWnhMRFotRC12OG4zTk9OZ1V6Y3ZzODBBMUJzSlM0eC1VM1pxd0VOVjZoeFJpVGdBRVJyQUJiQWJsYmJ5OU5jLUdvQXlNM0lGOV9XQThtX01OZV9vU3ViRnRBRWFLSGpJU2R1ajJnYzI1bk83YVNtNzAwVHB6RU53NHU3SkRHQjVWbXJIR1ZzaFpIMF9o?oc=5",
    "ts": 1798528104000
+  },
+  {
+   "id": "xVVhnTXV4a0llWGVfWQ?oc=5",
+   "title": "Updated KTM Duke 160 Launched In India For ₹1,92,653: Quickshifter, 10-Year Warranty",
+   "source": "The Daily Jagran",
+   "url": "https://news.google.com/rss/articles/CBMizAFBVV95cUxPcmxYanV4OVpyZFBBQl8xWFA2bVFQaEtnd0FLYVVXeUxWRnJUWHpNMUY4YmktTjhOZ2k3U2FKUW1pRThWN0lpWUlrRlE3QjJyMTRsYmlSSzE5cjVhY0lMRGltaWE4WDJSTzk4dDRzNW9KVEtYSWd0Z0xBTXN3U0xWVzZOWmk4VDF0V1c2cmd5ekRhM0lNLWQyNnQwbWJ4dk1YU24tMGJqUm1TMEdMQnRtUndrUjZHM2lNRTVZZG1WZS1xVVRBOUpHVWNoSzXSAdMBQVVfeXFMUERIWTZWWWk1UFl2OXAwWHBaRUNWWnN4Mlg1cTg5Zk5XdHc3Zk8tQ3pnTDVRY0djZy13NEN2SVl3eHFYSlgwenB4ckZGZWVsR29QTXJRSHgxVDAzcFVJZ3Z6MzlzdFU1MExyVkp1MUd6TXFIbHVzTWduYm5raW5Fbk1oakNQX1ZjMHl5enRKY2llSzhrMGtNTnJCSEFuSkNqOVZXaTZZXzI0d2VtQkZacllrS05vMkxGT1R1Y1Rtb0N0TDdlc3gxVVhnTXV4a0llWGVfWQ?oc=5",
+   "ts": 1798527840000
+  },
+  {
+   "id": "1RHVUajN2N3pwS3JLOA?oc=5",
+   "title": "Updated KTM 160 Duke Launched in India with Quickshifter and Bigger Fuel Tank",
+   "source": "autoX",
+   "url": "https://news.google.com/rss/articles/CBMivwFBVV95cUxOMVo3b1hBanFtYU5ZZ05XNVg0RUNqNlp4OGNWWW9LVUFDd2VLQ2FiRG1LYTZCVFBpaVF6aDFyYTFnSWdtckxvamRzZFFhYzhXc25wVExSY2xrY3JIQWVvN0ZpdE5jSUd4MUd2ODRrUUxvcC11bU83MWtnMHFkcndpZC1udWp6dUE0YUlKMEJTa2NLSTlwSEVYM2lwSHEwUUFTVGtoMERPYVZOMEZXakhRSDB1RHVUajN2N3pwS3JLOA?oc=5",
+   "ts": 1798526725000
+  },
+  {
+   "id": "pOHlTQUo1V0Nwa1lSQQ?oc=5",
+   "title": "Updated KTM 160 Duke gets more power, quickshifter",
+   "source": "India Today",
+   "url": "https://news.google.com/rss/articles/CBMisAFBVV95cUxQcGptUkMzZ3U4dlVxN3dkU0RQS1dZOGhPQkVyZ05vOGVETmVrUFlZQ0VBM2REN3pKYjNxLXhUMWxsbWZEOUx1Rm9nYTd4eVpwZWZfRHRMOWNWMGk5VjFkMWJMODZHM2hQY3MyOWpodndqNlYyYXhmYUZleDZudlJIa3puYndKSkhWWkw3QTdya0ZNLUZxMWpvSEJpamgyckc5NmRGM1ZkQTZwZmlLXzJ2WtIBtgFBVV95cUxQTWNVUVNkWTR5ZV8xaGluaWgyMEx2RG03Skg0aGNzSWh4TGQwVHE0SmNXc1I0MFgtZTJ1Ri1xTmJ4MGwwbzZGNkxMVEh4LW8yWUVCNzcwV1RZY29fZU9PcEd1WjZScnQweDZCREd5MnRwWWJlQ2t2bEtlakM5cmhHZlJuMVVzanVJdklEUFgzR2lmblNNMDF3T1F1WTJNRmZKVWhoci1OV2hpOHlTQUo1V0Nwa1lSQQ?oc=5",
+   "ts": 1798525813000
+  },
+  {
+   "id": "l84T1d1VlY0TEVDT3hU?oc=5",
+   "title": "Updated KTM 160 Duke launched at Rs 1.93 lakh",
+   "source": "Autocar India",
+   "url": "https://news.google.com/rss/articles/CBMilAFBVV95cUxOdEtXdC1FaE1iRDYwVXd6cXNmQ2hWNjNjSVNnVm9FSkdsOTF5cllVNUVKa3BLX3hDRWprQm5FUERYTFU5eVF1MTFfOEw2ZFBaYThnVW5BdWMyQ1c4cWJXZkhwVXRwNG4xVFVQVFhtb2d0aTlmazJXM1ZLVnBKdjlCd1Jwc1Vral84T1d1VlY0TEVDT3hU?oc=5",
+   "ts": 1798525724000
+  },
+  {
+   "id": "dnJkY0dsdWZTalNseEE?oc=5",
+   "title": "KTM updates 160 Duke in India with new features",
+   "source": "NewsBytes",
+   "url": "https://news.google.com/rss/articles/CBMilgFBVV95cUxPUS03WHVfcFozNmJoOXIyamxWdnc3MEg3NFVjUzg4VlBEMXBLQ1VqdXRmSTlvMVo4WjNiTThVTllTNk1fMHBMSlBpYVEzcTdIOWNpTkkyNkdZVmtaVkhFUGxlU25MaDhUZVl1RDZaNnNLRDR0dmJiM2ZhTFNBSlRVRXY2enp6VmdpdnJkY0dsdWZTalNseEE?oc=5",
+   "ts": 1798524514000
+  },
+  {
+   "id": "zTzVPQzduazlkSHBFZA?oc=5",
+   "title": "2027 KTM 160 Duke Launch Price Rs 1.93 Lakh in India",
+   "source": "BikeAdvice",
+   "url": "https://news.google.com/rss/articles/CBMigAFBVV95cUxQUWtHck1FQ0QzTGpueEVpd2hWM3pMeHBIaFNiY0RoT2ZZQ2t0Uk1CZmc0aUw4WFYtLXhJa18wZC11Z0J1X2xwZW5NYkh5bmhIazhILXlEb0o3bzdsOW5rY2MwelRFVmRJM3RhZEdCTzI0QUdzTzVPQzduazlkSHBFZA?oc=5",
+   "ts": 1798524197000
+  },
+  {
+   "id": "VemhPQ1E4YmRSQkQ3Vg?oc=5",
+   "title": "KTM 160 Duke Launched in India at Rs. 1.93 Lakh With Quickshifter and Traction Control",
+   "source": "BikeJunction",
+   "url": "https://news.google.com/rss/articles/CBMiiwFBVV95cUxOTl9kTnRsQTAtVUVic2Qydm90alNzcUxrYk81NGF5RFJCWUtvc2Z3RjhfMHRiRjV4emxrcUFLdzV3dWpYd3VaaDBGZmZ5cmlrREhiUS1udTUySDdsb1lZSEF1eVFhV0w3WGVzZ2l5UEd3R01qbnc4R2oxMzRWUkRvYnE3NUdwMm1UU3pZ0gGQAUFVX3lxTE9EcF9pMVJMZk9rYm1vY3NKQzJkS2dULWVxb0VFVEdkX2Z2QkhSTjdEOENCeW5KUDZrZVBIT3VZZlZUU21CY09XQWZfb2NRMXRaOFpraGVxVVVPNlRJLXN5cEVJbmZnUFdJYm51YlpKU0tyc0NtQU5HTWJNeldsSVJVSW5VemhPQ1E4YmRSQkQ3Vg?oc=5",
+   "ts": 1798524120000
+  },
+  {
+   "id": "Y2xZemN1TENtSF9zMXc?oc=5",
+   "title": "Updated KTM 160 Duke Launched in India At Rs 1.93 Lakh: Gets More Power, New Features",
+   "source": "Times Now",
+   "url": "https://news.google.com/rss/articles/CBMi3gFBVV95cUxOZ1UyRDJKbFlYeXhpSUluZXVzV2pVRDYxSHlUV05UMk9WLWR5b0N4Ni1rNTdrd3R4UHAwa2ZmcDNDUEt6STNSWDhkSDItLVFkQmVnTTNwQ2JBSVEwdFY3MjR5WlhqY1FxZHJxTVh2NUJVb3B2NmxGckdRQThoSk5Ea0JwcUw4bmV6aVBrMW1VQ29RakJXakNjaWlzSnhXdUVsNy0tdVZNZDhyUGk0M1k5TTJJS2YxOHFFajBZU0pVSkgxZlVBQ0xMV0x2V0JfaXpJNUZGZ29vX05DOFlId1HSAeMBQVVfeXFMT2hxTGpXZEpsUEJHeElFUTZGX1FRMUNUczlEQ2RSTWl4bk52Z0dDNXNteFdxc2xEeHh2LUpsZUtuM1NDUTNMOC1VZUhTYTR1bUxfbmIyQUstcEhyMDVqdjhybHNpUVp5aFVJNTVlemlwOW9lQS1HM0J4VnNRbWl4Zm5PYVpHVk5uRDdESVJDei1xWGJ6bDYteUo3QTdoeVRDd29ySExuNnFFSlk4dTdzWXA5eHJZc3dVOVV1a3QzXzFUYkxzdm0ycGNkZGxWSVdraHdlMFBRY2xZemN1TENtSF9zMXc?oc=5",
+   "ts": 1798523389000
+  },
+  {
+   "id": "FEwMEZQejZ2RG8xazJr?oc=5",
+   "title": "2027 KTM 160 Duke Launch Price Rs 1.93 L - 20 PS, Quickshifter, 10 Yr Warranty",
+   "source": "RushLane",
+   "url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxOTlpCVVhtOTNDb2lqaUlabURIREF4NjgyNFhkQTdreEdWQ3QxMjdCeE1mSlcwUEJ5LXJGemVzNEFUZFM3ODV4YjNjaF9jWDFYQ1lQTENRWXlhSXA4Nm84eVJ2ZTA1M01tVlJjSHJqS1ZhN3JJSTFlOHpqNGgzMkszMC1CWF9zR0JaLVNkZ0xzNlh0UTAwRlB6NnZEbzFrMmvSAZ8BQVVfeXFMTk5aQlVYbTkzQ29pamlJWm1ESERBeDY4MjRYZEE3a3hHVkN0MTI3QnhNZkpXMFBCeS1yRnplczRBVGRTNzg1eGIzY2hfY1gxWENZUExDUVl5YUlwODZvOHlSdmUwNTNNbVZSY0hyaktWYTdySUkxZTh6ajRoMzJLMzAtQlhfc0dCWi1TZGdMczZYdFEwMEZQejZ2RG8xazJr?oc=5",
+   "ts": 1798523378000
+  },
+  {
+   "id": "NbmhRVHVDdUhkX3lWeQ?oc=5",
+   "title": "KTM 160 Duke updated with new features; prices start at ₹1.93 lakh",
+   "source": "HT Auto",
+   "url": "https://news.google.com/rss/articles/CBMi0wFBVV95cUxPR24xdzc2d3RmdDB0U0Q0Y1FMRU9QWHV0ZDNoeVhSSVN0dkhITGVJcE1nUlpHVHZKWEYwMzN4NUNkeHdoeXlBR3RkMkdWaFlNZlUyTkR4V1ZnTnlqYVZGTW9pYzhSZEVpQjhmQkZoZkU3N0VlTFVGak5BX20xSk8zeVdhSnI4QVhOS3liVVhaSVc1WkFKT29zaVFxcjQwejN6ZTFIVVNVbTlrYWJTNUxnbFJVY0VOb0RxQ0hkYUxwQkk5ZzlfdWprS1JsbV9BR0JLWTg00gHYAUFVX3lxTE1fdFR0NnJnOGw0THN5bTdQTWNjZ0JrTDdnVVU3eTYzY3FXNzNINkJxdVJfaHMwdVZGbDdKNTFZUlNQRW9DV0FJQWVlc0ZNSWJVYmVIQUw1MkJocXo1b3RGa2NWN0hkaFZSeU5FaTNTUFduWGhCX3VQbDdYbDNMM1NaYmJJV09jY3lVWUlCbHRvVF9FSlpjQ3NWYXBHdFJRem41a215bDZxamRCdWJPR0U3XzlYckRXbE5aekdORnI1RmNxZGZHTy1BakdNbmhRVHVDdUhkX3lWeQ?oc=5",
+   "ts": 1798523349000
+  },
+  {
+   "id": "UczYlJRNG1XQWdKZGlk?oc=5",
+   "title": "KTM Updates 160 Duke with 20 PS Power, Quickshifter and 10-Year Warranty At INR 192,653",
+   "source": "Motoring Trends",
+   "url": "https://news.google.com/rss/articles/CBMixAFBVV95cUxPWFpUMjVmTE5IX1VITGZQXzljenRpTXlwVUJTYWl3Ylk2ZWZnVU5QNjZSdEJwdlhxTFFJWHlQMlUxYkRNMVNPcjE2dzcyWWFBRnJqWVpGLUdIS21iWEtRcmVHY1g2SW1mLUIxX2EybVBIRnVvQXVCMmx5MGdkV0lfLXhkOVZVc3JSSkt2Q3l4WjdrTUMxd1Q3b2JQalhiS3EyOVl4SlhrdnQ5TTNZUW9fU2s4Q255OUczYlJRNG1XQWdKZGlk?oc=5",
+   "ts": 1798523263000
   }
  ],
  "videos": []
